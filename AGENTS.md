@@ -1,5 +1,258 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+# Next.js: ALWAYS read docs before coding
+
+Before any Next.js work, find and read the relevant doc in `node_modules/next/dist/docs/`. Your training data is outdated — the docs are the source of truth.
+
 <!-- END:nextjs-agent-rules -->
+
+# Repository Guidelines
+
+## Project Structure & Module Organization
+
+- Next App Router in `app/` (landing at `app/page.tsx`; auth/onboarding at `app/(auth)/*`; authenticated area at `app/(app)/*` with routes like `<feature>/<subpage>`).
+- **Product domains** live in `src/domains/<domain>/`. New business code goes here, never in `src/lib`.
+- Each domain follows a consistent internal anatomy:
+  - `index.ts` — client-safe public API surface for pure business logic, schemas, types, constants, query keys, and UI-safe helpers.
+  - `queryKeys.ts` — TanStack Query key factory with two levels: exact parameterized keys and broad prefix keys for sweeping invalidation.
+  - `repositories/` — data-access layer (Supabase wiring). All database queries are encapsulated here.
+  - `services/` — pure business logic with no framework or database dependencies. Testable in isolation.
+  - `schemas/` — Zod validation schemas.
+  - `messaging/` — template-based message rendering (when applicable).
+  - `actions.ts` — server actions specific to the domain. Reusable actions live here; route-specific actions stay in `app/**/actions.ts`.
+- Imports from outside a domain must use only public domain surfaces:
+  - `@/domains/<domain>` for client-safe exports.
+  - `@/domains/<domain>/actions` for server actions.
+  - `@/domains/<domain>/server` for server-only helpers when a dedicated server surface is needed.
+- Domain barrels must stay lean. Never re-export server actions, repositories, Supabase clients, service-role code, or other server-only modules from `@/domains/<domain>`.
+- Internal imports within the same domain may use relative paths. External consumers must not import from domain internals such as `repositories/`, `services/`, or `schemas/` unless that subpath is explicitly documented as a public surface.
+- New product code must not import product behavior from `@/lib/supabase/*` or `@/lib/<feature>`. Use domains instead.
+- When migrating code from legacy locations to domains, use **shim modules**: files in the old location that re-export from the new domain. This keeps the app buildable at every intermediate step. Remove shims only after every consumer has been migrated.
+- Views follow your project's convention. Keep business logic in domain services, UI state in components.
+- Prefer colocating hooks/queries per screen while they are screen-specific. When the same hook/query is reused by 2+ screens, promote it to a shared domain or view-level surface instead of duplicating logic.
+- UI components, hooks, and shared utilities live in `src/` (`src/components`, `src/views/**` as client-side screen composition, `src/lib` restricted to cross-cutting utilities/infrastructure, styles in `src/index.css`).
+- `src/lib` must not contain product-specific business rules, product schemas, product query keys, product message templates, or Supabase queries for a product domain. Put those in `src/domains/<domain>/`.
+- Supabase clients and generated types in `src/integrations/supabase` (infrastructure). Static assets in `src/assets`.
+- `src/views/**/serverActions.ts` is a legacy pattern. Prefer `src/domains/<domain>/actions.ts` or `app/**/actions.ts`.
+
+## Build, Test, and Development Commands
+
+- `npm run dev` — start Next in dev mode.
+- `npm run build` — production build (SSR/ISR) with type checking.
+- `npm run lint` — ESLint across the entire repository.
+- `npm run test` — Jest with Testing Library.
+- Use Node 20 (version used in CI) and configure `.env` from `.env.example`.
+
+### CI Pipeline Defaults
+
+Recommended default pipeline:
+1. Install dependencies (`npm ci` or equivalent).
+2. Lint (`npm run lint`).
+3. Test with coverage enforcement (`npm test -- --coverage`).
+4. Build (`npm run build`).
+5. Security audit for production deps.
+
+Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
+
+### Branch Protection Defaults
+
+- Require PR for changes to protected branches.
+- Require CI passing before merge.
+- Require review for significant changes.
+
+## Coding Style & Naming Conventions
+
+- TypeScript + functional React. Use `next/link` and `next/navigation` (never React Router).
+- Tailwind utility classes. Reuse primitives in `src/components/ui` and layouts in `src/components/layouts`.
+- For UI components, always use shadcn/ui as the base, applying the design tokens defined in `src/index.css`.
+- TypeScript configuration: enable `noImplicitAny` and `strictNullChecks` at minimum. Avoid `any`.
+- Naming: `PascalCase` for components, `camelCase` for variables/functions, kebab-case for page files in `app/`.
+- Keep App Router route files named by convention (`page.tsx`, `layout.tsx`, `loading.tsx`, etc.). Extracted page-level components may be named `FeaturePage` when it improves readability.
+- Test files colocated in `__tests__/` subdirectories or as sibling `.test.ts(x)` files.
+- Comments only when necessary. Keep imports clean.
+
+## Frontend UX Rules
+
+### Skeletons and Loading States
+
+- Authenticated-area pages that fetch server data, stream content, or have meaningful loading latency should include a `loading.tsx` with a skeleton that mirrors the real layout hierarchy (same blocks/grids, spacing, and border-radius as the final layout). Very small static pages may skip it.
+- Use or create a `Skeleton` component in your UI library following your design system. Avoid generic spinners for page-level loading states.
+- Skeletons must be lightweight (no real graphics or data logic), respect layout spacing/typography, and not introduce excessive shimmer.
+- Deferred modules loaded via `next/dynamic` must include inline `loading:` callbacks that render shape-accurate skeletons matching the real component's container.
+
+### Mobile UX
+
+- **Touch targets**: minimum 44x44px for any interactive element. Apply `min-h-11 min-w-11` on mobile, reset with `md:h-10 md:w-10` on desktop. For elements with smaller visual size (checkboxes, switches), use invisible padding to expand the hit area without changing the visual.
+- **Surfaces**: mobile always uses `Drawer` (bottom sheet). Desktop can use `Dialog` or `Sheet`. Implement a `ResponsiveSurface` primitive for your project that handles mobile/desktop branching internally with consistent header/body/footer layout.
+- **Z-index scale**: bottom nav `z-40`, FAB `z-30`, sticky CTA `z-10`, toasts `z-50`.
+- **Microcopy**: no emojis in toasts, titles, or system messages. Follow a "Professional, Welcoming, and Direct" tone.
+- **Fixed elements**: never stack more than 2 fixed elements on mobile footer. Reserve `pb-24` on main content to compensate for bottom nav.
+- **Responsive rendering optimization**: use a nullable mobile hook that returns `undefined` during SSR (avoiding hidden DOM bloat from `md:hidden`), then `true/false` after hydration.
+
+### Toast and Feedback System
+
+- Use a single centralized feedback module (e.g., wrapping sonner). Never import toast directly in components.
+- The feedback module exposes a narrow public API: `showSuccess`, `showQuickSuccess`, `showError`, `showWarning`, `showInfo`, `showLoading`, `dismissToast`.
+- Error sanitization uses an allowlist approach: never leak raw technical messages to users. Check against a blocklist of technical indicators (Error types, URLs, HTTP codes, library names). Unrecognized messages get a generic localized fallback string.
+- Provider mounts only a single `<Toaster />` instance.
+
+## Security & Performance
+
+### Security
+
+- **Zod validation**: always chain `.max()` before `.regex()` on string schemas to fail fast on oversized inputs and prevent ReDoS. Enforce `.max()` on all `z.string()` and `z.array()` fields, even optional ones.
+- **Server actions**: catch blocks must return static, localized error strings. Never send `error.message` to the client. Log raw errors server-side only.
+- **Error boundaries**: in production, send only `error.digest` (hash) to analytics. Never log stack traces client-side in production.
+- **Content Security Policy**: implement via middleware (single source of truth, not `next.config`). Include all security headers (HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy). Resolve external origins from env vars at runtime.
+- **Row Level Security**: enable RLS on all tables. Use owner-scoped policies with `USING` and `WITH CHECK` clauses. Revoke `EXECUTE` from `PUBLIC` on functions, grant specific roles.
+- **Service role client**: first line must be `import "server-only"` to prevent client-side bundling. Use lazy initialization (Proxy-based singleton).
+- **Open redirect prevention**: block absolute URLs, protocol-relative URLs, collapse consecutive slashes, validate final path is within app-area prefixes.
+- **URL validation**: use `.url().refine()` with protocol whitelisting (only `http:` and `https:`) for any URL fields.
+- **Rate limiting**: fail-safe design — production blocks if rate limit service is unavailable; development allows through. Pre-configure named limit presets.
+
+### Performance
+
+- **Map/Set over nested loops**: in hot paths, large collections, or measured slow code, replace `Array.find()` inside loops with `Map`/`Set` lookups for O(N+M) instead of O(N*M). Keep simpler array code when collections are small and clarity is better.
+- **Single-pass algorithms**: in hot paths or large collections, replace repeated `.filter().length` passes with a single pass. Do not trade obvious readable code for cleverness without a real performance reason.
+- **String-based date comparison**: for guaranteed ISO-8601 dates in tight loops, prefer `.substring(0, 10)` string comparison instead of repeated `parseISO()` calls. Do not use this shortcut when the input format is uncertain.
+- **Lazy loading**: use `next/dynamic` for below-fold or heavy modules (e.g., chart libraries). Each loading skeleton must replicate the exact container shape to prevent layout shift.
+- **Lazy dialog loading**: load heavy dialogs on first open with dynamic import, keep mounted after first render for closing animations: `(isOpen || hasOpened) && <Dialog>`.
+- **Debounced search inputs**: wrap search state in `useDebounce` before passing to data-fetching hooks.
+- **Scroll throttling**: use `requestAnimationFrame` with `{ passive: true }` for scroll handlers.
+
+### Production Build Optimization
+
+- For larger apps or builds slowed by tests/specs/mocks/scripts, use a separate `tsconfig.build.json` that excludes non-production files. Small apps may keep a single `tsconfig.json` if the build remains clear and fast.
+- Keep barrel exports (`index.ts`) lean — avoid re-exporting server actions through domain barrel files.
+
+### Runtime Configuration
+
+- Use boot-time JavaScript injection for environment-dependent config (Supabase URLs, analytics host). An API route returns `window.__CONFIG__={...}` as a JavaScript snippet with XSS-safe JSON sanitization. The browser client reads from `window` first, falls back to `process.env` (SSR), then empty strings.
+- This enables a single deployment artifact across environments without rebuilds.
+
+### Middleware
+
+- Middleware handles three concerns in order: domain-based routing, auth guard (cookie-based session refresh on protected paths), and security headers on every response path.
+- All env vars read at module level as `process.env.NEXT_PUBLIC_*` (available on Edge Runtime). No async cookie store needed.
+- The matcher excludes static assets.
+
+## Hosting: Guara Cloud
+
+- Treat the project as a containerized web app deployed on Guara Cloud, with deploy via GitHub or Docker, automatic HTTPS, and default subdomain in the format `servico-projeto.guaracloud.com`.
+- For Next.js/Node:
+  - Set `engines.node` to `20.x` in `package.json` to match CI.
+  - Keep `build` and `start` scripts. Guara Cloud Buildpack relies on `start` for server-side Node applications.
+  - The application must listen on `process.env.PORT`, with local fallback to `3000`.
+- Build:
+  - Prefer Buildpack until there is a concrete need for a custom Dockerfile.
+  - If a Dockerfile is added, optimize layer cache, include a `.dockerignore`, use a lightweight runtime image, and avoid long-lived secrets as build args.
+  - In monorepos, configure the Guara Cloud service root directory and ensure the Dockerfile/build context live under that root.
+- Environment variables:
+  - Keep secrets in the Guara Cloud dashboard or CLI, never in the repository.
+  - Mark variables as build-time only when the build actually needs them, using the dashboard Build checkbox or `guara env set KEY=value --build`.
+  - Runtime variables stay runtime by default. Do not expose secrets as build args unless there is no safer option.
+- CI/CD:
+  - Store `GUARA_API_KEY` as a CI secret.
+  - In CI, run `guara deploy` with explicit `--project` and `--service`; do not depend on `.guara.json`.
+  - Use `--json` for automation that parses CLI output.
+- Observability:
+  - After deploy, validate health/deployment status, build logs, application logs, and CPU/memory metrics in the dashboard or CLI.
+  - Account for plan limits when planning releases: build minutes, log retention, CPU/memory, replicas, and number of services.
+
+## Testing Guidelines
+
+- Framework: Jest + Testing Library.
+- Place specs close to the code (`__tests__/` subdirectories or sibling `.test.ts(x)` files).
+- Cover critical flows: auth, redirects, forms, public pages.
+- Test types to include:
+  - **Domain/business logic**: pure unit tests with no mocks.
+  - **Server actions**: mock Supabase client and auth boundary to verify correct forwarding.
+  - **API routes**: integration tests covering HTTP status codes with mocked infrastructure.
+  - **React components**: rendering + interaction tests with mocked hooks and actions.
+  - **Accessibility**: dedicated `.a11y.test.tsx` files verifying ARIA attributes, focus states, and screen reader labels.
+  - **Security**: regression tests for schema validation, open redirect prevention, RLS, server action safety.
+  - **Skeleton/loading states**: verify skeleton structure matches real layout.
+- Test setup: auto-cleanup, clear mocks, mock browser APIs (ResizeObserver, matchMedia), set placeholder env vars.
+- Before PR: run `npm run test` and `npm run build`.
+
+## Commit & Pull Request Guidelines
+
+- Commits short and imperative with conventional prefixes: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, `test:`, `perf:`.
+- Prefer atomic commits: one logical change per commit. Never mix refactor, feature, and fix in the same commit.
+- PRs must include objective, test steps, screenshots for visual changes, and links to issues/tickets.
+- Rebase before requesting review. Remove `console.log` and unused imports.
+- Squash merge implied.
+
+### Recommended Automation Roles
+
+Consider using specialized automated agents for continuous quality improvement:
+
+- **Security scanner**: identifies and fixes vulnerabilities (input validation, ReDoS, open redirects, information exposure).
+- **Performance optimizer**: identifies algorithmic bottlenecks and replaces them with more efficient approaches.
+- **Accessibility/UX enhancer**: improves accessibility attributes, mobile UX, form interactions, focus states, and keyboard navigation.
+- **Refactoring agent**: handles large-scale structural changes and architectural cleanup.
+
+Each automated agent works in isolated git worktrees and submits PRs that go through the same review process. Document learnings in project wiki or shared journal.
+
+### Definition of Done for Refactors
+
+- The PR has a single architectural objective and does not mix refactor with feature/fix.
+- New product code imports point to `@/domains/*`, not legacy shims in `@/lib/*`.
+- Legacy shims remain until all consumers are migrated.
+- Tests cover any moved helper that carries business logic.
+- `npm run lint`, `npm run test`, and `npm run build` all pass.
+- No changes to schema, env vars, generated types, RLS, microcopy, or design are included in the refactor.
+
+## Security & Configuration
+
+- Never version `.env`. Use `.env.example` as reference.
+- Supabase: keep `NEXT_PUBLIC_SUPABASE_*` correct and update redirect URLs when changing domains.
+- Domains: align middleware/Vercel config with the app/marketing domain and verify DNS/SSL.
+
+## Documentation
+
+- Central documentation lives in `/docs`. Consult it before creating new interfaces or flows.
+- Maintain `AGENTS.md` updated with new rules discovered during development.
+
+## Anti-Patterns: What NOT to Do
+
+### Next.js
+
+- `useEffect` for data fetching → Server Components or React Query
+- `fetch` without `cache` option → ISR/CSR distinction
+- Mixing `'use server'` and `'use client'` in same file → Separate files
+- `next/image` without size props → Always specify dimensions
+- `dangerouslySetInnerHTML` without sanitization → XSS risk
+- Repeated prop drilling across ownership boundaries → Context, Zustand, URL state, or a narrower component boundary
+- Dynamic imports without `loading:` callbacks → Layout shift
+- Using `<a>` instead of `<Link>` → Full page reload
+
+### Supabase/Backend
+
+- `supabase.auth.getSession()` in client components → Middleware + cookies
+- Direct `supabase` client in components → Repository layer in domain
+- `.then()` chains for async data → async/await
+- Not handling loading/error states → Throw + error boundaries
+- Skipping Zod validation on form data → Always validate
+- Exposing service role key to client → server-only
+- Not enabling RLS on tables → Security vulnerability
+- Not using `.max()` before `.regex()` in Zod → ReDoS risk
+
+### React/TypeScript
+
+- `any` type usage → Explicit types or `unknown`
+- Unchecked `as` casts → Discriminated unions
+- Mutating state directly → Immer or functional updates
+- `console.log` in production → Proper logging library
+- Inline styles → Tailwind or CSS modules
+- Default exports without named export → Named exports
+- Missing `key` prop in lists → Reconciliation issues
+- Creating bundles of props with `useMemo`/`useCallback` prematurely → Profile first
+
+### Testing
+
+- Testing implementation details → Test behavior/user flows
+- No coverage for critical paths → Cover auth, forms, redirects
+- Mocking everything → Real infra for critical tests
+- `sleep` in tests → `waitFor` from Testing Library
+- Not cleaning up mocks between tests → Test pollution
