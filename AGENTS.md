@@ -203,6 +203,19 @@ Each automated agent works in isolated git worktrees and submits PRs that go thr
 - `npm run lint`, `npm run test`, and `npm run build` all pass.
 - No changes to schema, env vars, generated types, RLS, microcopy, or design are included in the refactor.
 
+## Database Migrations
+
+- **Every migration must be committed to the repository before being executed against the database.** This ensures:
+  - All migrations are version-controlled and reviewable.
+  - Rollback is always possible from the repository.
+  - Team members can apply migrations in order.
+- Workflow:
+  1. Create migration: `supabase migration new <name>`
+  2. Write the SQL in the generated file under `supabase/migrations/`
+  3. Commit the migration file to git: `git add supabase/migrations/ && git commit -m "feat: add <name> migration"`
+  4. Only then apply: `supabase db push` or `supabase migration up`
+- Never run `supabase db push` with uncommitted migrations.
+
 ## Security & Configuration
 
 - Never version `.env`. Use `.env.example` as reference.
