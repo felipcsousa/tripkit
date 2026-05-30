@@ -133,7 +133,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
         <Sheet>
           <SheetTrigger
             render={
-              <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" className="min-h-11 min-w-11 md:h-10 md:w-10">
                 <Menu />
                 <span className="sr-only">Abrir menu</span>
               </Button>

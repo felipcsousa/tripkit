@@ -12,18 +12,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (data?.claims) {
     const userId = data.claims.sub as string
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", userId)
-      .single()
+    const [profileResult, membershipResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userId)
+        .single(),
+      supabase
+        .from("agency_members")
+        .select("agency_id, agencies(name)")
+        .eq("user_id", userId)
+        .limit(1)
+        .single(),
+    ])
 
-    const { data: membership } = await supabase
-      .from("agency_members")
-      .select("agency_id, agencies(name)")
-      .eq("user_id", userId)
-      .limit(1)
-      .single()
+    const profile = profileResult.data
+    const membership = membershipResult.data
 
     if (profile?.full_name) {
       userName = profile.full_name
