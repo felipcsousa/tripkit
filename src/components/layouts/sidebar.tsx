@@ -10,6 +10,7 @@ import {
   DollarSign,
   Settings,
   Menu,
+  LogOut,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -23,6 +24,15 @@ import {
 } from "@/components/ui/sheet"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { logout } from "@/app/(app)/actions"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -32,7 +42,13 @@ const navItems = [
   { href: "/configuracoes", label: "Configuracoes", icon: Settings },
 ]
 
-function NavContent({ onLinkClick }: { onLinkClick?: () => void }) {
+interface SidebarProps {
+  userName?: string
+  agencyName?: string
+  userInitials?: string
+}
+
+function NavContent({ onLinkClick, userName, agencyName, userInitials }: SidebarProps & { onLinkClick?: () => void }) {
   const pathname = usePathname()
 
   return (
@@ -69,23 +85,48 @@ function NavContent({ onLinkClick }: { onLinkClick?: () => void }) {
       <Separator />
 
       <div className="flex items-center gap-3 p-4">
-        <Avatar size="sm">
-          <AvatarFallback>AE</AvatarFallback>
-        </Avatar>
-        <div className="flex flex-col">
-          <span className="text-sm font-medium">Agencia Exemplo</span>
-          <span className="text-xs text-muted-foreground">Plano Pro</span>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="flex items-center gap-3 outline-none rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Avatar size="sm">
+              <AvatarFallback>{userInitials ?? "U"}</AvatarFallback>
+            </Avatar>
+            <div className="flex flex-col items-start text-left">
+              <span className="text-sm font-medium">{agencyName ?? "TripKit"}</span>
+              {userName && (
+                <span className="text-xs text-muted-foreground">{userName}</span>
+              )}
+            </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start">
+            <DropdownMenuLabel>
+              <div className="flex flex-col">
+                <span>{userName ?? "Usuario"}</span>
+                <span className="text-xs text-muted-foreground">{agencyName ?? "TripKit"}</span>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>
+              <form action={logout}>
+                <button type="submit" className="flex w-full items-center gap-2 text-sm">
+                  <LogOut className="size-4" />
+                  Sair
+                </button>
+              </form>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   )
 }
 
-export function Sidebar() {
+export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
   return (
     <>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-background md:block">
-        <NavContent />
+        <NavContent userName={userName} agencyName={agencyName} userInitials={userInitials} />
       </aside>
 
       <div className="fixed top-0 left-0 right-0 z-20 flex h-14 items-center border-b bg-background px-4 md:hidden">
@@ -102,7 +143,7 @@ export function Sidebar() {
             <SheetHeader className="sr-only">
               <SheetTitle>Menu de navegacao</SheetTitle>
             </SheetHeader>
-            <NavContent />
+            <NavContent userName={userName} agencyName={agencyName} userInitials={userInitials} />
           </SheetContent>
         </Sheet>
         <div className="flex items-center gap-2 pl-2">
