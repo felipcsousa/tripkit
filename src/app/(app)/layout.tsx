@@ -36,9 +36,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
 
     if (membership) {
-      const agency = membership.agencies as { name: string } | null
-      if (agency?.name) {
-        agencyName = agency.name
+      const agencies = membership.agencies as unknown as { name: string }[] | { name: string } | null
+      const agencyNameFromDb = Array.isArray(agencies) ? agencies[0]?.name : agencies?.name
+      if (agencyNameFromDb) {
+        agencyName = agencyNameFromDb
       }
     }
   }

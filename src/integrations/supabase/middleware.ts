@@ -26,18 +26,18 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const { data: { claims } } = await supabase.auth.getClaims()
+  const { data } = await supabase.auth.getClaims()
 
   const { pathname } = request.nextUrl
   const isAuthRoute = pathname.startsWith("/login")
 
-  if (!claims && !isAuthRoute) {
+  if (!data?.claims && !isAuthRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
     return NextResponse.redirect(url)
   }
 
-  if (claims && isAuthRoute) {
+  if (data?.claims && isAuthRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/dashboard"
     return NextResponse.redirect(url)
