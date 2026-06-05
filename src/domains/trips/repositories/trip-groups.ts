@@ -151,3 +151,23 @@ export async function checkSlugUnique(
   if (error) throw error
   return (data ?? []).length === 0
 }
+
+export interface TripGroupWithAgencyRow extends TripGroupRow {
+  agency_slug: string
+}
+
+export async function selectTripGroupWithAgencyById(
+  id: string
+): Promise<TripGroupWithAgencyRow | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trip_groups")
+    .select("*, agencies!inner(slug)")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle()
+  if (error && error.code !== "PGRST116") throw error
+  if (!data) return null
+  const row = data as TripGroupRow & { agencies: { slug: string } }
+  return { ...row, agency_slug: row.agencies.slug }
+}

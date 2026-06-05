@@ -40,7 +40,7 @@ export async function addFormField(
     sort_order: parsed.sortOrder,
     options: parsed.options ?? null,
   })
-  revalidatePath(`/trips/${parsed.tripGroupId}`)
+  revalidatePath(`/trips/${parsed.tripGroupId}`, "layout")
   return row
 }
 
@@ -48,7 +48,8 @@ export async function editFormField(
   input: Parameters<typeof updateFormFieldSchema.parse>[0]
 ): Promise<FormFieldRow> {
   const parsed = updateFormFieldSchema.parse(input)
-  const { id, ...rest } = parsed
+  const { id, tripGroupId, ...rest } = parsed
+  if (!tripGroupId) throw new Error("tripGroupId required for edit")
   const patch: Record<string, unknown> = {}
   if (rest.type !== undefined) patch.type = rest.type
   if (rest.label !== undefined) patch.label = rest.label
@@ -58,24 +59,24 @@ export async function editFormField(
   if (rest.sortOrder !== undefined) patch.sort_order = rest.sortOrder
   if (rest.options !== undefined) patch.options = rest.options
   const result = await updateFormField(id, patch)
-  revalidatePath(`/trips/${rest.tripGroupId ?? ""}`)
+  revalidatePath(`/trips/${tripGroupId}`, "layout")
   return result
 }
 
 export async function archiveFormField(id: string, tripGroupId: string): Promise<void> {
   await softDeleteFormField(id)
-  revalidatePath(`/trips/${tripGroupId}`)
+  revalidatePath(`/trips/${tripGroupId}`, "layout")
 }
 
 export async function reinstateFormField(id: string, tripGroupId: string): Promise<void> {
   await restoreFormField(id)
-  revalidatePath(`/trips/${tripGroupId}`)
+  revalidatePath(`/trips/${tripGroupId}`, "layout")
 }
 
 export async function reorderFormFields(tripGroupId: string, orderedIds: string[]): Promise<void> {
   reorderFormFieldsSchema.parse({ tripGroupId, orderedIds })
-  for (let i = 0; i < orderedIds.length; i++) {
-    await updateFormField(orderedIds[i], { sort_order: i })
-  }
-  revalidatePath(`/trips/${tripGroupId}`)
+  await Promise.all(
+    orderedIds.map((id, i) => updateFormField(id, { sort_order: i }))
+  )
+  revalidatePath(`/trips/${tripGroupId}`, "layout")
 }
