@@ -3,27 +3,16 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Briefcase,
   LayoutDashboard,
   Users,
   UserCircle,
   DollarSign,
   Settings,
-  Menu,
   LogOut,
+  ChevronsUpDown,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Separator } from "@/components/ui/separator"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { logout } from "@/app/(app)/actions"
 
 const navItems = [
@@ -48,109 +38,85 @@ interface SidebarProps {
   userInitials?: string
 }
 
-function NavContent({ onLinkClick, userName, agencyName, userInitials }: SidebarProps & { onLinkClick?: () => void }) {
+export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
   const pathname = usePathname()
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2 px-4">
-        <Briefcase className="size-5" />
-        <span className="text-base font-semibold tracking-tight">TripKit</span>
-      </div>
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-border bg-card md:flex">
+      <Link
+        href="/dashboard"
+        className="flex h-[72px] items-center gap-2.5 px-6"
+        aria-label="TripKit — ir para o dashboard"
+      >
+        <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <span className="text-[13px] font-bold leading-none">T</span>
+        </div>
+        <span className="text-[15px] font-semibold tracking-tight text-foreground">TripKit</span>
+      </Link>
 
-      <Separator />
-
-      <nav className="flex-1 space-y-1 p-2">
+      <nav className="flex-1 space-y-0.5 p-3">
         {navItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
           return (
             <Link
               key={item.href}
               href={item.href}
-              onClick={onLinkClick}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition-colors",
                 isActive
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               )}
             >
-              <item.icon className="size-4" />
+              {isActive && (
+                <div className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-r-full bg-primary" />
+              )}
+              <item.icon className="size-[17px] stroke-[1.75]" />
               {item.label}
             </Link>
           )
         })}
       </nav>
 
-      <Separator />
-
-      <div className="flex items-center gap-3 p-4">
+      <div className="p-3">
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="flex items-center gap-3 outline-none rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+            className="group/user flex w-full items-center gap-2.5 rounded-md p-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Avatar size="sm">
               <AvatarFallback>{userInitials ?? "U"}</AvatarFallback>
             </Avatar>
-            <div className="flex flex-col items-start text-left">
-              <span className="text-sm font-medium">{agencyName ?? "TripKit"}</span>
-              {userName && (
-                <span className="text-xs text-muted-foreground">{userName}</span>
-              )}
+            <div className="flex min-w-0 flex-1 flex-col items-start">
+              <span className="truncate text-[13px] font-medium text-foreground">
+                {userName ?? "Usuario"}
+              </span>
+              <span className="truncate text-[11px] text-muted-foreground">
+                {agencyName ?? "TripKit"}
+              </span>
             </div>
+            <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/60" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start">
+          <DropdownMenuContent side="top" align="start" className="w-56">
             <DropdownMenuLabel>
               <div className="flex flex-col">
-                <span>{userName ?? "Usuario"}</span>
-                <span className="text-xs text-muted-foreground">{agencyName ?? "TripKit"}</span>
+                <span className="text-sm">{userName ?? "Usuario"}</span>
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  {agencyName ?? "TripKit"}
+                </span>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
-              <form action={logout}>
-                <button type="submit" className="flex w-full items-center gap-2 text-sm">
-                  <LogOut className="size-4" />
-                  Sair
+              <form action={logout} className="w-full">
+                <button type="submit" className="flex w-full items-center gap-2 text-[13px]">
+                  <LogOut className="size-3.5" />
+                  Sair da conta
                 </button>
               </form>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </div>
-  )
-}
-
-export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
-  return (
-    <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-background md:block">
-        <NavContent userName={userName} agencyName={agencyName} userInitials={userInitials} />
-      </aside>
-
-      <div className="fixed top-0 left-0 right-0 z-20 flex h-14 items-center border-b bg-background px-4 md:hidden">
-        <Sheet>
-          <SheetTrigger
-            render={
-              <Button variant="ghost" size="icon" className="min-h-11 min-w-11 md:h-10 md:w-10">
-                <Menu />
-                <span className="sr-only">Abrir menu</span>
-              </Button>
-            }
-          />
-          <SheetContent side="left" className="w-64 p-0">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Menu de navegacao</SheetTitle>
-            </SheetHeader>
-            <NavContent userName={userName} agencyName={agencyName} userInitials={userInitials} />
-          </SheetContent>
-        </Sheet>
-        <div className="flex items-center gap-2 pl-2">
-          <Briefcase className="size-4" />
-          <span className="text-sm font-semibold">TripKit</span>
-        </div>
-      </div>
-    </>
+    </aside>
   )
 }
