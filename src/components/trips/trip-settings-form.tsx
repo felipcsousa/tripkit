@@ -1,0 +1,95 @@
+"use client"
+
+import { useActionState } from "react"
+import { Lock } from "lucide-react"
+import type { updateTripGroupAction } from "@/domains/trips/actions"
+import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+
+interface Props {
+  trip: TripGroupRow
+  isPublished: boolean
+  action: typeof updateTripGroupAction
+}
+
+function fmtBRL(cents: number) {
+  return (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+const inputClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+export function TripSettingsForm({ trip, isPublished, action }: Props) {
+  const [state, formAction, pending] = useActionState(action, null)
+
+  return (
+    <form action={formAction} className="space-y-5 rounded-lg border border-border bg-card p-5">
+      {state?.error && (
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {state.error}
+        </div>
+      )}
+      <div className="space-y-2">
+        <label htmlFor="name" className="text-sm font-medium">Nome do grupo</label>
+        <input id="name" name="name" defaultValue={trip.name} minLength={2} maxLength={120} className={inputClass} />
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="destination" className="text-sm font-medium">Destino</label>
+        <input id="destination" name="destination" defaultValue={trip.destination} minLength={2} maxLength={120} className={inputClass} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida</label>
+          <input id="departureDate" name="departureDate" type="date" defaultValue={trip.departure_date} className={inputClass} />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta</label>
+          <input id="returnDate" name="returnDate" type="date" defaultValue={trip.return_date} className={inputClass} />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais</label>
+          <input id="totalSpots" name="totalSpots" type="number" min={1} defaultValue={trip.total_spots} className={inputClass} />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
+            <input id="pricePerPerson" name="pricePerPerson" type="text" inputMode="decimal"
+              defaultValue={fmtBRL(trip.price_per_person_cents)}
+              onChange={(e) => {
+                const d = e.target.value.replace(/\D/g, "")
+                e.target.value = fmtBRL(Math.round(Number(d)))
+              }}
+              className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="coverImageUrl" className="text-sm font-medium">URL da imagem de capa (opcional)</label>
+        <input id="coverImageUrl" name="coverImageUrl" type="url" defaultValue={trip.cover_image_url ?? ""} placeholder="https://exemplo.com/imagem.jpg" className={inputClass} />
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="publicDescription" className="text-sm font-medium">Descrição pública (opcional)</label>
+        <textarea id="publicDescription" name="publicDescription" defaultValue={trip.public_description ?? ""} maxLength={2000} rows={4} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="interestDeadline" className="text-sm font-medium">Prazo para manifestações (opcional)</label>
+        <input id="interestDeadline" name="interestDeadline" type="date" defaultValue={trip.interest_deadline ?? ""} className={inputClass} />
+      </div>
+      {isPublished && (
+        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
+          <div>
+            <p className="font-medium text-foreground">Slug e moeda travados após publicação</p>
+            <p className="mt-0.5">A URL pública <span className="font-mono">/f/{trip.agency_id}/{trip.slug}</span> já pode ter sido compartilhada.</p>
+          </div>
+        </div>
+      )}
+      <div className="flex justify-end pt-2">
+        <button type="submit" disabled={pending} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+          {pending ? "Salvando…" : "Salvar alterações"}
+        </button>
+      </div>
+    </form>
+  )
+}
