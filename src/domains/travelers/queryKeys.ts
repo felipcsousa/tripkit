@@ -3,7 +3,7 @@ export const travelerKeys = {
   lists: () => [...travelerKeys.all, "list"] as const,
   list: (filters?: Record<string, unknown>) => [...travelerKeys.all, "list", filters ?? {}] as const,
   details: () => [...travelerKeys.all, "detail"] as const,
-  byId: (id: string) => [...travelerKeys.all, "byId", id] as const,
+  detail: (id: string) => [...travelerKeys.details(), id] as const,
   byEmail: (agencyId: string, email: string) =>
-    [...travelerKeys.all, "byEmail", agencyId, email] as const,
+    [...travelerKeys.details(), "byEmail", agencyId, email] as const,
 }

@@ -1,11 +1,11 @@
 import { z } from "zod"
 
 export const travelerSchema = z.object({
-  id: z.string().uuid(),
-  agencyId: z.string().uuid(),
-  fullName: z.string(),
-  email: z.string().email(),
-  phone: z.string(),
+  id: z.string().uuid().max(36),
+  agencyId: z.string().uuid().max(36),
+  fullName: z.string().max(120),
+  email: z.string().email().max(255),
+  phone: z.string().max(20),
 })
 
 export const publicSubmissionSchema = z.object({
