@@ -70,3 +70,14 @@ export const publishTripGroupSchema = createTripGroupSchema.extend({
       "Slug deve conter apenas letras minúsculas, números e hífens."
     ),
 })
+
+export function tripGroupStatusLabel(status: TripGroupStatus): string {
+  return {
+    draft: "Rascunho",
+    capturing: "Captando",
+    negotiating: "Em negociação",
+    attention: "Atenção",
+    confirmed: "Confirmada",
+    closed: "Encerrada",
+  }[status]
+}

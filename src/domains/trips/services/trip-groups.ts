@@ -142,14 +142,3 @@ export async function restoreTrip(tripId: string): Promise<void> {
   await restoreTripGroup(tripId)
   revalidatePath("/trips")
 }
-
-export function tripGroupStatusLabel(status: TripGroupStatus): string {
-  return {
-    draft: "Rascunho",
-    capturing: "Captando",
-    negotiating: "Em negociação",
-    attention: "Atenção",
-    confirmed: "Confirmada",
-    closed: "Encerrada",
-  }[status]
-}
