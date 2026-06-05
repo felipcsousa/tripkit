@@ -7,3 +7,4 @@ export {
   statusLabel,
   type LeadStage,
 } from "./services/lead-pipeline"
+export type { SubmissionWithTraveler } from "./repositories/submissions"
