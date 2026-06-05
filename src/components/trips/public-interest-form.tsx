@@ -1,12 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
+import { createClient } from "@/integrations/supabase/client"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import { publicSubmissionPayloadSchema } from "@/domains/leads"
 
 interface Props {
   trip: TripGroupRow
   fields: FormFieldRow[]
+  agencySlug: string
 }
 
 function FieldInput({ field }: { field: FormFieldRow }) {
@@ -49,12 +52,56 @@ function FieldInput({ field }: { field: FormFieldRow }) {
   }
 }
 
-export function PublicInterestForm({ trip, fields }: Props) {
-  void trip
+function extractCustomValues(formData: FormData, fields: FormFieldRow[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const field of fields) {
+    const key = `field_${field.id}`
+    if (field.type === "multi_choice") {
+      out[field.id] = formData.getAll(key)
+    } else if (field.type === "single_choice") {
+      out[field.id] = formData.get(key) ?? null
+    } else {
+      out[field.id] = formData.get(key) ?? null
+    }
+  }
+  return out
+}
+
+export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
   const [submitted, setSubmitted] = useState(false)
-  const submitNoop = (e: React.FormEvent) => {
+  const [error, setError] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  const supabase = createClient()
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setSubmitted(true)
+    setError(null)
+    const formData = new FormData(e.currentTarget)
+    const fixed = {
+      full_name: String(formData.get("full_name") ?? ""),
+      email: String(formData.get("email") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
+      party_size: Number(formData.get("party_size") ?? 1),
+      notes: formData.get("notes") ? String(formData.get("notes")) : undefined,
+    }
+    const custom = extractCustomValues(formData, fields)
+    const parsed = publicSubmissionPayloadSchema.safeParse({ fixed, custom })
+    if (!parsed.success) {
+      setError("Verifique os campos e tente novamente.")
+      return
+    }
+    startTransition(async () => {
+      const { data, error: rpcErr } = await supabase.rpc("submit_public_interest", {
+        p_agency_slug: agencySlug,
+        p_trip_slug: trip.slug,
+        p_payload: parsed.data,
+      })
+      if (rpcErr || !data) {
+        setError("Não foi possível enviar. Tente novamente em instantes.")
+        return
+      }
+      setSubmitted(true)
+    })
   }
 
   if (submitted) {
@@ -67,8 +114,13 @@ export function PublicInterestForm({ trip, fields }: Props) {
   }
 
   return (
-    <form onSubmit={submitNoop} className="space-y-5 rounded-lg border border-border bg-card p-6">
+    <form onSubmit={submit} className="space-y-5 rounded-lg border border-border bg-card p-6">
       <h2 className="text-base font-semibold">Demonstrar interesse</h2>
+      {error && (
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      )}
       <div className="space-y-2">
         <label htmlFor="full_name" className="text-sm font-medium">Nome completo</label>
         <input id="full_name" name="full_name" required minLength={2} maxLength={120} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" />
@@ -103,8 +155,8 @@ export function PublicInterestForm({ trip, fields }: Props) {
           ))}
         </div>
       )}
-      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
-        Quero participar
+      <button type="submit" disabled={pending} className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+        {pending ? "Enviando…" : "Quero participar"}
       </button>
     </form>
   )

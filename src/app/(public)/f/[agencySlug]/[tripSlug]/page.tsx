@@ -46,7 +46,7 @@ export default async function PublicFormPage({ params }: {
         )}
       </header>
       <div className="mt-8">
-        <PublicInterestForm trip={trip} fields={fields} />
+        <PublicInterestForm trip={trip} fields={fields} agencySlug={agencySlug} />
       </div>
     </div>
   )
