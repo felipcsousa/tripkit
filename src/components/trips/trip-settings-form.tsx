@@ -2,13 +2,15 @@
 
 import { useActionState } from "react"
 import { Lock } from "lucide-react"
-import type { updateTripGroupAction } from "@/domains/trips/actions"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+
+type UpdateActionState = { error?: string } | null
+type UpdateAction = (_prev: UpdateActionState, formData: FormData) => Promise<UpdateActionState>
 
 interface Props {
   trip: TripGroupRow
   isPublished: boolean
-  action: typeof updateTripGroupAction
+  action: UpdateAction
 }
 
 function fmtBRL(cents: number) {
@@ -18,7 +20,7 @@ function fmtBRL(cents: number) {
 const inputClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 export function TripSettingsForm({ trip, isPublished, action }: Props) {
-  const [state, formAction, pending] = useActionState(action, null)
+  const [state, formAction, pending] = useActionState<UpdateActionState, FormData>(action, null)
 
   return (
     <form action={formAction} className="space-y-5 rounded-lg border border-border bg-card p-5">

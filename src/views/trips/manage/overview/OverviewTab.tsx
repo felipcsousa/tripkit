@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 function brl(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100)
@@ -21,14 +22,20 @@ export function OverviewTab({ trip }: { trip: TripGroupRow }) {
               : "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/trips/${trip.id}?tab=form`}>Configurar formulário</Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <a href={`/f/${trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer">
-                Ver formulário
-              </a>
-            </Button>
+            <Link
+              href={`/trips/${trip.id}?tab=form`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Configurar formulário
+            </Link>
+            <a
+              href={`/f/${trip.agency_id}/${trip.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Ver formulário
+            </a>
           </div>
         </div>
       </div>

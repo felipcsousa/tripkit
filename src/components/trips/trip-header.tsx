@@ -69,11 +69,7 @@ export function TripHeader({ trip }: { trip: TripGroupRow }) {
 
       {trip.status === "capturing" && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm">
-              Fechar captação
-              <ChevronDown className="size-3.5" />
-            </Button>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm">Fechar captação <ChevronDown className="size-3.5" /></Button>}>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={async () => { await closeTripGroupAction(trip.id); router.refresh() }}>

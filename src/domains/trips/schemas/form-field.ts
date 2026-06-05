@@ -17,7 +17,7 @@ export const formFieldOptionSchema = z.object({
   label: z.string().min(1).max(200),
 })
 
-export const createFormFieldSchema = z.object({
+const formFieldBaseSchema = z.object({
   tripGroupId: z.string().uuid(),
   type: formFieldTypeSchema,
   label: z.string().min(1).max(200),
@@ -26,7 +26,9 @@ export const createFormFieldSchema = z.object({
   isRequired: z.boolean().default(false),
   sortOrder: z.number().int().min(0),
   options: z.array(formFieldOptionSchema).max(50).nullable().optional(),
-}).refine(
+})
+
+export const createFormFieldSchema = formFieldBaseSchema.refine(
   (d) =>
     d.type === "single_choice" || d.type === "multi_choice"
       ? Array.isArray(d.options) && d.options.length >= 1
@@ -34,7 +36,7 @@ export const createFormFieldSchema = z.object({
   { message: "Campos de escolha precisam de ao menos uma opção.", path: ["options"] }
 )
 
-export const updateFormFieldSchema = createFormFieldSchema.partial().extend({
+export const updateFormFieldSchema = formFieldBaseSchema.partial().extend({
   id: z.string().uuid(),
 })
 
