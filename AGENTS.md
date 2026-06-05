@@ -35,6 +35,14 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 - Supabase clients and generated types in `src/integrations/supabase` (infrastructure). Static assets in `src/assets`.
 - `src/views/**/serverActions.ts` is a legacy pattern. Prefer `src/domains/<domain>/actions.ts` or `app/**/actions.ts`.
 
+## Domain Architecture
+
+- Three product domains for the trip group feature: `src/domains/trips/`, `src/domains/leads/`, `src/domains/travelers/`. Each follows: `index.ts` (lean barrel — schemas, types, constants, queryKeys only), `queryKeys.ts`, `actions.ts` (server actions), `schemas/`, `repositories/`, `services/`.
+- **Lean barrel rule**: `index.ts` must NOT re-export `actions`, repositories, services, or Supabase clients. Consumers import from `@/domains/<name>` for client-safe types and from `@/domains/<name>/actions` for server actions.
+- **Public form submission** goes through the `submit_public_interest` RPC (`security definer`). Direct `anon` INSERT is denied by RLS; the RPC carries the validation (trip exists, trip is in a capturable status, traveler find-or-create).
+- **Lead status** is hard-coded in `LEAD_STAGES` constant in `src/domains/leads/services/lead-pipeline.ts` (v1). The DB column `trip_submissions.status` is `text` with no CHECK constraint — allows v2 per-agency customization.
+- **Public route allow-list** lives in `src/integrations/supabase/middleware.ts`: paths starting with `/f/` skip auth and skip Supabase session refresh, but still apply security headers via `withSecurityHeaders`. All other paths under `(app)/*` require a valid session.
+
 ## Build, Test, and Development Commands
 
 - `npm run dev` — start Next in dev mode.
