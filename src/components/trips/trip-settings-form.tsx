@@ -7,8 +7,10 @@ import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 type UpdateActionState = { error?: string } | null
 type UpdateAction = (_prev: UpdateActionState, formData: FormData) => Promise<UpdateActionState>
 
+type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
+
 interface Props {
-  trip: TripGroupRow
+  trip: TripWithAgency
   isPublished: boolean
   action: UpdateAction
 }
@@ -83,7 +85,7 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
           <Lock className="mt-0.5 size-3.5 shrink-0" />
           <div>
             <p className="font-medium text-foreground">Slug e moeda travados após publicação</p>
-            <p className="mt-0.5">A URL pública <span className="font-mono">/f/{trip.agency_id}/{trip.slug}</span> já pode ter sido compartilhada.</p>
+            <p className="mt-0.5">A URL pública <span className="font-mono">/f/{trip.agencies?.slug ?? trip.agency_id}/{trip.slug}</span> já pode ter sido compartilhada.</p>
           </div>
         </div>
       )}
