@@ -1,78 +1,70 @@
-import { Badge } from "@/components/ui/badge"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Progress, ProgressTrack, ProgressIndicator } from "@/components/ui/progress"
-import { mockGroups, formatCurrency, formatDate, type GroupStatus } from "@/lib/mock-data"
+import Link from "next/link"
+import { ChevronRight, MapPin } from "lucide-react"
+import { mockGroups, formatCurrency, formatDateRange, type GroupStatus } from "@/lib/mock-data"
+import { cn } from "@/lib/utils"
 
-const statusConfig: Record<GroupStatus, { label: string; variant: "default" | "secondary" | "outline"; className?: string }> = {
-  budget: { label: "Orcamento", variant: "secondary" },
-  confirmed: { label: "Confirmado", variant: "default", className: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20" },
-  preparing: { label: "Em preparacao", variant: "outline" },
-  traveling: { label: "Em viagem", variant: "default", className: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" },
-  completed: { label: "Concluido", variant: "default", className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+const statusConfig: Record<GroupStatus, { label: string; dot: string; pill: string }> = {
+  capturing: { label: "Captando interesse", dot: "bg-success", pill: "text-success" },
+  negotiating: { label: "Em negociação", dot: "bg-warning", pill: "text-warning" },
+  attention: { label: "Atenção necessária", dot: "bg-destructive", pill: "text-destructive" },
+  confirmed: { label: "Confirmada", dot: "bg-success", pill: "text-success" },
+  draft: { label: "Rascunho", dot: "bg-muted-foreground/50", pill: "text-muted-foreground" },
+  closed: { label: "Encerrada", dot: "bg-muted-foreground/50", pill: "text-muted-foreground" },
 }
 
 export function GroupsTable() {
-  const activeGroups = mockGroups.filter((g) => g.status !== "completed")
-
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Grupo</TableHead>
-          <TableHead>Data</TableHead>
-          <TableHead>Viajantes</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Receita</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {activeGroups.map((group) => {
-          const config = statusConfig[group.status]
-          const revenuePercent = Math.round((group.revenue / group.targetRevenue) * 100)
-          return (
-            <TableRow key={group.id}>
-              <TableCell>
-                <div>
-                  <p className="font-medium">{group.name}</p>
-                  <p className="text-xs text-muted-foreground">{group.destination}</p>
+    <ul>
+      {mockGroups.map((group) => {
+        const config = statusConfig[group.status]
+        const spotsPercent = Math.round((group.filledSpots / group.totalSpots) * 100)
+        return (
+          <li key={group.id} className="border-b border-border-subtle last:border-b-0">
+            <Link
+              href={`/grupos/${group.id}`}
+              className="group/row -mx-2 grid grid-cols-[1fr_auto] items-center gap-3 rounded-md px-2 py-3.5 transition-colors hover:bg-row-hover md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,.55fr)_minmax(0,.7fr)_minmax(0,.7fr)_auto] md:gap-6"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-[13px] font-semibold text-foreground">
+                  {group.name[0]}
                 </div>
-              </TableCell>
-              <TableCell>
-                <span className="text-sm">
-                  {formatDate(group.departureDate)} - {formatDate(group.returnDate)}
-                </span>
-              </TableCell>
-              <TableCell>
-                <span className="text-sm">
-                  {group.travelers}/{group.maxTravelers}
-                </span>
-              </TableCell>
-              <TableCell>
-                <Badge variant={config.variant} className={config.className}>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">{group.name}</p>
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                    <MapPin className="size-3 stroke-[2]" />
+                    {formatDateRange(group.departureDate, group.returnDate)} &middot; {group.totalSpots} vagas
+                  </p>
+                </div>
+              </div>
+              <div className="hidden md:flex md:items-center">
+                <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", config.pill)}>
+                  <span className={cn("size-1.5 rounded-full", config.dot)} />
                   {config.label}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <div className="space-y-1">
-                  <span className="text-sm font-medium">{formatCurrency(group.revenue)}</span>
-                  <Progress value={revenuePercent}>
-                    <ProgressTrack className="h-1.5">
-                      <ProgressIndicator />
-                    </ProgressTrack>
-                  </Progress>
+                </span>
+              </div>
+              <div className="hidden text-right md:block">
+                <span className="text-sm tabular-nums text-foreground">{group.interestedCount}</span>
+              </div>
+              <div className="hidden md:block">
+                <div className="flex items-center justify-end gap-3">
+                  <span className="text-sm tabular-nums text-foreground">
+                    {group.filledSpots}/{group.totalSpots}
+                  </span>
+                  <div className="h-1.5 w-12 overflow-hidden rounded-full bg-progress-track">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${spotsPercent}%` }} />
+                  </div>
                 </div>
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
+              </div>
+              <div className="text-right">
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  {formatCurrency(group.revenue)}
+                </span>
+              </div>
+              <ChevronRight className="hidden size-4 text-muted-foreground/0 transition-colors group-hover/row:text-muted-foreground md:block" />
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
