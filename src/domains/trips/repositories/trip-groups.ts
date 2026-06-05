@@ -46,16 +46,18 @@ export async function insertTripGroup(
   return data as TripGroupRow
 }
 
-export async function selectTripGroupById(id: string): Promise<TripGroupRow> {
+export async function selectTripGroupById(
+  id: string
+): Promise<TripGroupRow & { agencies: { slug: string } }> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
-    .select("*")
+    .select("*, agencies!inner(slug)")
     .eq("id", id)
     .is("deleted_at", null)
     .single()
   if (error) throw error
-  return data as TripGroupRow
+  return data as TripGroupRow & { agencies: { slug: string } }
 }
 
 export async function selectTripGroupPublic(

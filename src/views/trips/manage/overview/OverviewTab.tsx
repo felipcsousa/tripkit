@@ -5,6 +5,8 @@ import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 import { getStats } from "@/domains/leads/services/submissions"
 import Link_ from "next/link"
 
+type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
+
 function brl(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100)
 }
@@ -12,7 +14,7 @@ function fmt(d: string) {
   return new Date(d + "T00:00:00").toLocaleDateString("pt-BR")
 }
 
-export async function OverviewTab({ trip }: { trip: TripGroupRow }) {
+export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
   const stats = await getStats(trip.id)
   const occupancyPct = trip.total_spots > 0
     ? Math.min(100, Math.round((stats.partySizeSum / trip.total_spots) * 100))
@@ -32,7 +34,7 @@ export async function OverviewTab({ trip }: { trip: TripGroupRow }) {
             <Link_ href={`/trips/${trip.id}?tab=form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               Configurar formulário
             </Link_>
-            <a href={`/f/${trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer"
+            <a href={`/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               Ver formulário
             </a>

@@ -15,10 +15,12 @@ import {
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 import { TripStatusBadge } from "./trip-status-badge"
 
-export function TripHeader({ trip }: { trip: TripGroupRow }) {
+type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
+
+export function TripHeader({ trip }: { trip: TripWithAgency }) {
   const router = useRouter()
   const [copied, setCopied] = useState(false)
-  const publicHref = `/f/${trip.agency_id}/${trip.slug}`
+  const publicHref = `/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`
 
   const copy = async () => {
     await navigator.clipboard.writeText(`${window.location.origin}${publicHref}`)
