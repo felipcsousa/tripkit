@@ -16,6 +16,11 @@ function withSecurityHeaders(response: NextResponse): NextResponse {
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
+  const { pathname } = request.nextUrl
+  if (pathname.startsWith("/f/")) {
+    return withSecurityHeaders(supabaseResponse)
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
@@ -40,7 +45,6 @@ export async function updateSession(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims()
 
-  const { pathname } = request.nextUrl
   const isAuthRoute = pathname.startsWith("/login")
 
   if (!data?.claims && !isAuthRoute) {
