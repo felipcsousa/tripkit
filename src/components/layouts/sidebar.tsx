@@ -26,7 +26,7 @@ import { logout } from "@/app/(app)/actions"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/grupos", label: "Grupos", icon: Users },
+  { href: "/trips", label: "Viagens", icon: Users },
   { href: "/clientes", label: "Clientes", icon: UserCircle },
   { href: "/recebimentos", label: "Recebimentos", icon: DollarSign },
   { href: "/configuracoes", label: "Configuracoes", icon: Settings },
