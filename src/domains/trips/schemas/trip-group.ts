@@ -22,12 +22,51 @@ export const createTripGroupSchema = z.object({
   path: ["returnDate"],
 })
 
-export const updateTripGroupSchema = createTripGroupSchema.partial().extend({
-  coverImageUrl: z.string().url().max(2000).nullable().optional(),
+export const updateTripGroupSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(2).max(120).optional(),
+  destination: z.string().min(2).max(120).optional(),
+  departureDate: z.coerce.date().optional(),
+  returnDate: z.coerce.date().optional(),
+  totalSpots: z.number().int().min(1).max(9999).optional(),
+  pricePerPersonCents: z.number().int().min(1).optional(),
+  coverImageUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .refine(
+      (url) => {
+        try {
+          const p = new URL(url).protocol
+          return p === "http:" || p === "https:"
+        } catch {
+          return false
+        }
+      },
+      { message: "URL deve usar protocolo http ou https." }
+    )
+    .nullable()
+    .optional(),
   publicDescription: z.string().max(2000).nullable().optional(),
   interestDeadline: z.coerce.date().nullable().optional(),
-})
+}).refine(
+  (d) => {
+    if (!d.departureDate || !d.returnDate) return true
+    return d.returnDate >= d.departureDate
+  },
+  {
+    message: "Data de volta deve ser igual ou posterior à data de ida.",
+    path: ["returnDate"],
+  }
+)
 
 export const publishTripGroupSchema = createTripGroupSchema.extend({
-  slug: z.string().min(2).max(120),
+  slug: z
+    .string()
+    .min(2)
+    .max(120)
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug deve conter apenas letras minúsculas, números e hífens."
+    ),
 })
