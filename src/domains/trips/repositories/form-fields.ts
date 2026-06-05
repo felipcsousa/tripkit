@@ -19,7 +19,7 @@ export interface FormFieldRow {
 export async function selectFormFieldsByTrip(
   tripGroupId: string,
   includeDeleted = false
-) {
+): Promise<FormFieldRow[]> {
   const supabase = await createClient()
   let query = supabase
     .from("form_fields")
@@ -37,7 +37,7 @@ export async function insertFormField(
     FormFieldRow,
     "id" | "created_at" | "updated_at" | "deleted_at"
   >
-) {
+): Promise<FormFieldRow> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("form_fields")
@@ -50,8 +50,11 @@ export async function insertFormField(
 
 export async function updateFormField(
   id: string,
-  patch: Partial<FormFieldRow>
-) {
+  patch: Omit<
+    Partial<FormFieldRow>,
+    "id" | "trip_group_id" | "created_at" | "deleted_at"
+  >
+): Promise<FormFieldRow> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("form_fields")
@@ -63,7 +66,7 @@ export async function updateFormField(
   return data as FormFieldRow
 }
 
-export async function softDeleteFormField(id: string) {
+export async function softDeleteFormField(id: string): Promise<void> {
   const supabase = await createClient()
   const { error } = await supabase
     .from("form_fields")
@@ -72,7 +75,7 @@ export async function softDeleteFormField(id: string) {
   if (error) throw error
 }
 
-export async function restoreFormField(id: string) {
+export async function restoreFormField(id: string): Promise<void> {
   const supabase = await createClient()
   const { error } = await supabase
     .from("form_fields")
@@ -81,7 +84,9 @@ export async function restoreFormField(id: string) {
   if (error) throw error
 }
 
-export async function countSubmissionsByField(tripGroupId: string) {
+export async function countSubmissionsByField(
+  tripGroupId: string
+): Promise<Record<string, number>> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_submissions")

@@ -35,7 +35,7 @@ export async function insertTripGroup(
       | "price_per_person_cents"
       | "slug"
     >
-) {
+): Promise<TripGroupRow> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
@@ -46,7 +46,7 @@ export async function insertTripGroup(
   return data as TripGroupRow
 }
 
-export async function selectTripGroupById(id: string) {
+export async function selectTripGroupById(id: string): Promise<TripGroupRow> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
@@ -61,7 +61,7 @@ export async function selectTripGroupById(id: string) {
 export async function selectTripGroupPublic(
   agencySlug: string,
   tripSlug: string
-) {
+): Promise<(TripGroupRow & { agencies: { slug: string; name: string } }) | null> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
@@ -69,16 +69,16 @@ export async function selectTripGroupPublic(
     .eq("agencies.slug", agencySlug)
     .eq("slug", tripSlug)
     .is("deleted_at", null)
-    .single()
-  if (error) return null
-  return data as TripGroupRow & { agencies: { slug: string; name: string } }
+    .maybeSingle()
+  if (error && error.code !== "PGRST116") throw error
+  return (data as (TripGroupRow & { agencies: { slug: string; name: string } }) | null)
 }
 
 export async function selectTripGroupsByAgency(
   agencyId: string,
   limit = 20,
-  cursor?: string
-) {
+  cursor?: { departureDate: string; id: string }
+): Promise<TripGroupRow[]> {
   const supabase = await createClient()
   let query = supabase
     .from("trip_groups")
@@ -86,14 +86,25 @@ export async function selectTripGroupsByAgency(
     .eq("agency_id", agencyId)
     .is("deleted_at", null)
     .order("departure_date", { ascending: true })
+    .order("id", { ascending: true })
     .limit(limit)
-  if (cursor) query = query.lt("departure_date", cursor)
+  if (cursor) {
+    query = query.or(
+      `departure_date.lt.${cursor.departureDate},and(departure_date.eq.${cursor.departureDate},id.lt.${cursor.id})`
+    )
+  }
   const { data, error } = await query
   if (error) throw error
   return (data ?? []) as TripGroupRow[]
 }
 
-export async function updateTripGroup(id: string, patch: Partial<TripGroupRow>) {
+export async function updateTripGroup(
+  id: string,
+  patch: Omit<
+    Partial<TripGroupRow>,
+    "id" | "agency_id" | "created_at" | "deleted_at"
+  >
+): Promise<TripGroupRow> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
@@ -105,7 +116,7 @@ export async function updateTripGroup(id: string, patch: Partial<TripGroupRow>) 
   return data as TripGroupRow
 }
 
-export async function softDeleteTripGroup(id: string) {
+export async function softDeleteTripGroup(id: string): Promise<void> {
   const supabase = await createClient()
   const { error } = await supabase
     .from("trip_groups")
@@ -114,11 +125,20 @@ export async function softDeleteTripGroup(id: string) {
   if (error) throw error
 }
 
+export async function restoreTripGroup(id: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from("trip_groups")
+    .update({ deleted_at: null })
+    .eq("id", id)
+  if (error) throw error
+}
+
 export async function checkSlugUnique(
   agencyId: string,
   slug: string,
   excludeId?: string
-) {
+): Promise<boolean> {
   const supabase = await createClient()
   let query = supabase
     .from("trip_groups")
