@@ -7,7 +7,8 @@ import { createClient } from "@/integrations/supabase/server"
 import { getAuthErrorMessage } from "@/lib/auth-errors"
 import { generateSlug } from "@/lib/slug"
 
-type ActionState = { error?: string } | null
+type AuthValues = { email?: string; fullName?: string; agencyName?: string }
+type ActionState = { error?: string; values?: AuthValues } | null
 
 const loginSchema = z.object({
   email: z.string().max(255).email(),
@@ -21,14 +22,21 @@ const signupSchema = z.object({
   agencyName: z.string().max(200).min(1),
 })
 
+function safeFormValue(v: FormDataEntryValue | null): string {
+  return typeof v === "string" ? v : ""
+}
+
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = safeFormValue(formData.get("email"))
+  const values: AuthValues = { email }
+
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   })
 
   if (!parsed.success) {
-    return { error: "Email ou senha invalidos." }
+    return { error: "Email ou senha invalidos.", values }
   }
 
   const supabase = await createClient()
@@ -39,7 +47,7 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
   })
 
   if (error) {
-    return { error: getAuthErrorMessage(error) }
+    return { error: getAuthErrorMessage(error), values }
   }
 
   revalidatePath("/", "layout")
@@ -47,6 +55,11 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
 }
 
 export async function signup(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = safeFormValue(formData.get("email"))
+  const fullName = safeFormValue(formData.get("fullName"))
+  const agencyName = safeFormValue(formData.get("agencyName"))
+  const values: AuthValues = { email, fullName, agencyName }
+
   const parsed = signupSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -55,7 +68,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
   })
 
   if (!parsed.success) {
-    return { error: "Dados invalidos. Verifique os campos e tente novamente." }
+    return { error: "Dados invalidos. Verifique os campos e tente novamente.", values }
   }
 
   const supabase = await createClient()
@@ -66,7 +79,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
   })
 
   if (error) {
-    return { error: getAuthErrorMessage(error) }
+    return { error: getAuthErrorMessage(error), values }
   }
 
   if (data.user) {
@@ -79,7 +92,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
     })
 
     if (rpcError) {
-      return { error: "Nao foi possivel criar a agencia. Tente novamente." }
+      return { error: "Nao foi possivel criar a agencia. Tente novamente.", values }
     }
   }
 

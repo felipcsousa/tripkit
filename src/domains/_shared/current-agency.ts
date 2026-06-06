@@ -1,7 +1,7 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 
-export async function getCurrentAgencyId(): Promise<string> {
+export async function getCurrentAgencyId(): Promise<string | null> {
   const supabase = await createClient()
   const { data: claims } = await supabase.auth.getClaims()
   if (!claims?.claims) throw new Error("unauthenticated")
@@ -12,8 +12,13 @@ export async function getCurrentAgencyId(): Promise<string> {
     .eq("user_id", userId)
     .limit(1)
     .single()
-  if (error || !data) throw new Error("no_agency_membership")
-  return data.agency_id
+  // PGRST116 = .single() returned no rows. This is the only "no agency" case.
+  // Any other error (RLS denial, network, API failure, etc.) must propagate
+  // so the caller can distinguish it from a legitimate no-membership state.
+  if (error && error.code !== "PGRST116") {
+    throw error
+  }
+  return data?.agency_id ?? null
 }
 
 export async function getCurrentUserId(): Promise<string> {

@@ -1,8 +1,10 @@
 "use server"
 
+import { ZodError } from "zod"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
+import { logoutWithReason } from "@/app/(app)/actions"
 import {
   addFormField, archiveFormField, editFormField,
   reinstateFormField, reorderFormFields,
@@ -13,34 +15,79 @@ import {
   updateTripGroupSettings,
 } from "./services/trip-groups"
 
-type ActionState = { error?: string } | null
+type ActionState = { error?: string; values?: Record<string, string> } | null
+
+const TRIP_FORM_KEYS = [
+  "name",
+  "destination",
+  "departureDate",
+  "returnDate",
+  "totalSpots",
+  "pricePerPerson",
+] as const
+
+function extractFormValues(formData: FormData, keys: readonly string[]): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (const key of keys) {
+    const v = formData.get(key)
+    if (typeof v === "string") values[key] = v
+  }
+  return values
+}
+
+function parseBRLToCents(input: string | null | undefined): number {
+  if (!input) return 0
+  const digits = input.replace(/\D/g, "")
+  if (!digits) return 0
+  const cents = parseInt(digits, 10)
+  return Number.isFinite(cents) ? cents : 0
+}
 
 export async function createTripGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const agencyId = await getCurrentAgencyId()
+  if (!agencyId) {
+    await logoutWithReason("no_agency")
+    return null
+  }
+  const values = extractFormValues(formData, TRIP_FORM_KEYS)
   try {
     const trip = await createTripGroupDraft({
-      agencyId,
+      agencyId: agencyId as string,
       name: String(formData.get("name") ?? ""),
       destination: String(formData.get("destination") ?? ""),
       departureDate: new Date(String(formData.get("departureDate") ?? "")),
       returnDate: new Date(String(formData.get("returnDate") ?? "")),
       totalSpots: Number(formData.get("totalSpots") ?? 0),
-      pricePerPersonCents: Math.round(Number(formData.get("pricePerPerson") ?? 0)),
+      pricePerPersonCents: parseBRLToCents(String(formData.get("pricePerPerson") ?? "")),
     })
     revalidatePath("/trips")
     redirect(`/trips/${trip.id}`)
   } catch (err) {
     if (err instanceof Error && err.message === "NEXT_REDIRECT") throw err
-    return { error: "Não foi possível criar a viagem. Verifique os campos." }
+    if (err instanceof ZodError) {
+      console.error("createTripGroupAction validation failed:", err.issues)
+      return { error: "Confira os campos obrigatórios.", values }
+    }
+    if (err instanceof Error && err.message === "slug_collision") {
+      return { error: "Já existe uma viagem com esse nome." }
+    }
+    console.error("createTripGroupAction failed:", err)
+    return { error: "Erro ao salvar. Tente novamente.", values }
   }
 }
 
 export async function updateTripGroupAction(tripId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const values = extractFormValues(formData, [
+    ...TRIP_FORM_KEYS,
+    "coverImageUrl",
+    "publicDescription",
+    "interestDeadline",
+  ])
+  const rawPrice = formData.get("pricePerPerson")
+  const priceCents = typeof rawPrice === "string" && rawPrice.trim() !== ""
+    ? parseBRLToCents(rawPrice)
+    : undefined
   try {
-    const rawPrice = formData.get("pricePerPerson")
-    const priceCents = typeof rawPrice === "string" && rawPrice
-      ? Math.round(Number(rawPrice.replace(/[^\d]/g, "")))
-      : undefined
     await updateTripGroupSettings(tripId, {
       id: tripId,
       name: formData.get("name") ? String(formData.get("name")) : undefined,
@@ -54,8 +101,13 @@ export async function updateTripGroupAction(tripId: string, _prev: ActionState, 
       interestDeadline: formData.get("interestDeadline") ? new Date(String(formData.get("interestDeadline"))) : null,
     })
     return null
-  } catch {
-    return { error: "Não foi possível salvar as alterações." }
+  } catch (err) {
+    if (err instanceof ZodError) {
+      console.error("updateTripGroupAction validation failed:", err.issues)
+      return { error: "Confira os campos obrigatórios.", values }
+    }
+    console.error("updateTripGroupAction failed:", err)
+    return { error: "Erro ao salvar as alterações. Tente novamente.", values }
   }
 }
 
