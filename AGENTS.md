@@ -8,6 +8,45 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 
 # Repository Guidelines
 
+## Workflow & Process Skills
+
+The following skills are mandatory when their triggers apply. Load them
+with the Skill tool before starting the relevant work.
+
+- `using-superpowers` — load first in any session; governs how to find
+  and use other skills.
+- `brainstorming` — load before any creative work (features,
+  components, new functionality, behavior changes). Explores intent
+  and design before code.
+- `writing-plans` — load when a spec or requirements cover a
+  multi-step task, before touching code.
+- `test-driven-development` — load before implementing any feature or
+  bugfix. Write the test first, watch it fail, write minimal code to
+  pass.
+- `systematic-debugging` — load when encountering any bug, test
+  failure, or unexpected behavior.
+- `verification-before-completion` — load before claiming work is
+  complete, fixed, or passing. Evidence before assertions.
+- `using-git-worktrees` — load before starting feature work that
+  needs isolation. **Use only when work fits one of: parallel
+  subagents dispatching independent tasks, executing a plan in a
+  separate session, or work that must run alongside an active
+  session.** Do not create a worktree for solo linear work on the
+  active branch — work directly in the primary worktree instead.
+- `dispatching-parallel-agents` / `subagent-driven-development` /
+  `executing-plans` — load when the task matches their triggers
+  (parallel independent tasks, current-session plan execution, or
+  separate-session plan execution respectively).
+
+Worktree policy:
+- Default to working in the primary worktree
+  (`/Users/felipesousa/Projetos/tripkit`).
+- Create a worktree only when the work is parallelizable, must run
+  isolated from the active session, or follows the `using-git-worktrees`
+  skill's safety verification.
+- After worktree work is merged, always run `git worktree remove` and
+  `git worktree prune`. Never leave stray sibling directories.
+
 ## Project Structure & Module Organization
 
 - Next App Router in `app/` (landing at `app/page.tsx`; auth/onboarding at `app/(auth)/*`; authenticated area at `app/(app)/*` with routes like `<feature>/<subpage>`).
