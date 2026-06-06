@@ -21,6 +21,7 @@ const inputClass = "h-10 w-full rounded-md border border-input bg-card px-3 text
 
 export function CreateTripForm({ action }: Props) {
   const [state, formAction, pending] = useActionState(action, null)
+  const v = state?.values
 
   return (
     <form action={formAction} className="space-y-5">
@@ -32,29 +33,29 @@ export function CreateTripForm({ action }: Props) {
 
       <div className="space-y-2">
         <label htmlFor="name" className="text-sm font-medium">Nome do grupo</label>
-        <input id="name" name="name" required minLength={2} maxLength={120} placeholder="Ex.: Jalapão Aventura" className={inputClass} />
+        <input id="name" name="name" required minLength={2} maxLength={120} defaultValue={v?.name ?? ""} placeholder="Ex.: Jalapão Aventura" className={inputClass} />
       </div>
 
       <div className="space-y-2">
         <label htmlFor="destination" className="text-sm font-medium">Destino</label>
-        <input id="destination" name="destination" required minLength={2} maxLength={120} placeholder="Ex.: Palmas, TO" className={inputClass} />
+        <input id="destination" name="destination" required minLength={2} maxLength={120} defaultValue={v?.destination ?? ""} placeholder="Ex.: Palmas, TO" className={inputClass} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <label htmlFor="departureDate" className="text-sm font-medium">Data de ida</label>
-          <input id="departureDate" name="departureDate" type="date" required className={inputClass} />
+          <input id="departureDate" name="departureDate" type="date" required defaultValue={v?.departureDate ?? ""} className={inputClass} />
         </div>
         <div className="space-y-2">
           <label htmlFor="returnDate" className="text-sm font-medium">Data de volta</label>
-          <input id="returnDate" name="returnDate" type="date" required className={inputClass} />
+          <input id="returnDate" name="returnDate" type="date" required defaultValue={v?.returnDate ?? ""} className={inputClass} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais</label>
-          <input id="totalSpots" name="totalSpots" type="number" min={1} max={9999} required placeholder="Ex.: 20" className={inputClass} />
+          <input id="totalSpots" name="totalSpots" type="number" min={1} max={9999} required defaultValue={v?.totalSpots ?? ""} placeholder="Ex.: 20" className={inputClass} />
         </div>
         <div className="space-y-2">
           <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
@@ -67,6 +68,7 @@ export function CreateTripForm({ action }: Props) {
               inputMode="decimal"
               required
               placeholder="0,00"
+              defaultValue={v?.pricePerPersonDisplay ?? ""}
               onChange={(e) => {
                 const cents = brlToCents(e.target.value)
                 e.target.value = fmtBRL(cents)
