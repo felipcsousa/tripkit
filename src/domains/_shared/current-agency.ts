@@ -1,7 +1,7 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 
-export async function getCurrentAgencyId(): Promise<string> {
+export async function getCurrentAgencyId(): Promise<string | null> {
   const supabase = await createClient()
   const { data: claims } = await supabase.auth.getClaims()
   if (!claims?.claims) throw new Error("unauthenticated")
@@ -12,7 +12,7 @@ export async function getCurrentAgencyId(): Promise<string> {
     .eq("user_id", userId)
     .limit(1)
     .single()
-  if (error || !data) throw new Error("no_agency_membership")
+  if (error || !data) return null
   return data.agency_id
 }
 
