@@ -27,7 +27,7 @@ export default function DashboardPage() {
           >
             <Bell className="size-[18px] stroke-[1.75]" />
           </Link>
-          <Button size="lg">
+          <Button size="lg" render={<Link href="/trips/new" />}>
             <Plus />
             Criar viagem
           </Button>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TripKit Architecture Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 900px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; } .card-dot.emerald { background: #34d399; } .card-dot.violet { background: #a78bfa; } .card-dot.amber { background: #fbbf24; } .card-dot.rose { background: #fb7185; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>TripKit Architecture</h1>
+      </div>
+      <p class="subtitle">Group Travel Management SaaS — Brazilian Female-Owned Travel Agencies · MVP Overview</p>
+    </div>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 780">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b" /></marker>
+          <marker id="arrowhead-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" /></marker>
+          <marker id="arrowhead-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399" /></marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+        <!-- GuaraCloud Boundary -->
+        <rect x="200" y="35" width="270" height="425" rx="12" fill="rgba(251, 191, 36, 0.04)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="215" y="55" fill="#fbbf24" font-size="10" font-weight="600">☁ GuaraCloud</text>
+        <text x="215" y="68" fill="#fbbf24" font-size="7" font-weight="400" opacity="0.7">Brazilian Hosting &amp; Deploy</text>
+        <!-- Supabase Boundary -->
+        <rect x="530" y="35" width="370" height="425" rx="12" fill="rgba(52, 211, 153, 0.04)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="545" y="55" fill="#34d399" font-size="10" font-weight="600">⚡ Supabase</text>
+        <text x="545" y="68" fill="#34d399" font-size="7" font-weight="400" opacity="0.7">Backend-as-a-Service</text>
+        <!-- Arrows -->
+        <line x1="160" y1="200" x2="218" y2="168" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead-cyan)"/>
+        <text x="180" y="175" fill="#94a3b8" font-size="8" text-anchor="middle">HTTPS</text>
+        <line x1="160" y1="325" x2="218" y2="230" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead-cyan)"/>
+        <text x="180" y="282" fill="#94a3b8" font-size="8" text-anchor="middle">HTTPS</text>
+        <line x1="450" y1="125" x2="553" y2="108" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead)"/>
+        <text x="498" y="110" fill="#fb7185" font-size="8" text-anchor="middle">Auth</text>
+        <line x1="450" y1="195" x2="553" y2="228" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="498" y="205" fill="#94a3b8" font-size="8" text-anchor="middle">Queries</text>
+        <path d="M 450 225 L 500 225 Q 520 225 520 205 L 520 215 Q 520 218 540 218 L 728 218" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <text x="600" y="214" fill="#94a3b8" font-size="8" text-anchor="middle">WebSocket</text>
+        <line x1="450" y1="155" x2="738" y2="108" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="610" y="125" fill="#94a3b8" font-size="8" text-anchor="middle">Upload</text>
+        <path d="M 728 240 L 530 240 Q 520 240 520 250 L 520 250 Q 520 250 508 250 L 450 250" fill="none" stroke="#34d399" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+        <text x="600" y="248" fill="#34d399" font-size="7" text-anchor="middle" opacity="0.7">live updates</text>
+        <!-- Users -->
+        <rect x="25" y="155" width="135" height="95" rx="6" fill="#0f172a"/>
+        <rect x="25" y="155" width="135" height="95" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="92" y="188" fill="white" font-size="11" font-weight="600" text-anchor="middle">Viajantes</text>
+        <text x="92" y="206" fill="#94a3b8" font-size="9" text-anchor="middle">(Travelers)</text>
+        <text x="92" y="222" fill="#94a3b8" font-size="8" text-anchor="middle">Browser / Mobile</text>
+        <text x="92" y="237" fill="#22d3ee" font-size="7" text-anchor="middle">trip.kit/agency/slug</text>
+        <rect x="25" y="290" width="135" height="70" rx="6" fill="#0f172a"/>
+        <rect x="25" y="290" width="135" height="70" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="92" y="320" fill="white" font-size="11" font-weight="600" text-anchor="middle">Agência Admin</text>
+        <text x="92" y="338" fill="#94a3b8" font-size="9" text-anchor="middle">Dashboard Login</text>
+        <text x="92" y="350" fill="#22d3ee" font-size="7" text-anchor="middle">admin.tripkit.com.br</text>
+        <!-- Next.js -->
+        <rect x="220" y="80" width="230" height="190" rx="8" fill="#0f172a"/>
+        <rect x="220" y="80" width="230" height="190" rx="8" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="335" y="105" fill="white" font-size="12" font-weight="600" text-anchor="middle">Next.js Web App</text>
+        <line x1="235" y1="112" x2="435" y2="112" stroke="#22d3ee" stroke-width="0.5" opacity="0.3"/>
+        <text x="335" y="130" fill="#94a3b8" font-size="9" text-anchor="middle">▸ Landing Page Builder</text>
+        <text x="335" y="147" fill="#94a3b8" font-size="9" text-anchor="middle">▸ Agency Dashboard</text>
+        <text x="335" y="164" fill="#94a3b8" font-size="9" text-anchor="middle">▸ Trip Pages + Checkout</text>
+        <text x="335" y="181" fill="#94a3b8" font-size="9" text-anchor="middle">▸ Document Upload Portal</text>
+        <text x="335" y="200" fill="#94a3b8" font-size="9" text-anchor="middle">▸ Payment Status View</text>
+        <text x="335" y="218" fill="#22d3ee" font-size="8" text-anchor="middle">PWA · Responsive · SSR</text>
+        <text x="335" y="232" fill="#22d3ee" font-size="7" text-anchor="middle">TypeScript · Tailwind CSS</text>
+        <!-- Background Workers -->
+        <rect x="220" y="305" width="108" height="60" rx="6" fill="#0f172a"/>
+        <rect x="220" y="305" width="108" height="60" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="274" y="330" fill="white" font-size="10" font-weight="600" text-anchor="middle">Background</text>
+        <text x="274" y="346" fill="#94a3b8" font-size="8" text-anchor="middle">Workers / Cron</text>
+        <!-- CDN -->
+        <rect x="342" y="305" width="100" height="60" rx="6" fill="#0f172a"/>
+        <rect x="342" y="305" width="100" height="60" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="392" y="330" fill="white" font-size="10" font-weight="600" text-anchor="middle">CDN</text>
+        <text x="392" y="346" fill="#94a3b8" font-size="8" text-anchor="middle">Static Assets</text>
+        <line x1="274" y1="270" x2="274" y2="303" stroke="#34d399" stroke-width="1" marker-end="url(#arrowhead)" opacity="0.6"/>
+        <line x1="392" y1="270" x2="392" y2="303" stroke="#fbbf24" stroke-width="1" marker-end="url(#arrowhead)" opacity="0.6"/>
+        <!-- Auth -->
+        <rect x="555" y="80" width="155" height="65" rx="6" fill="#0f172a"/>
+        <rect x="555" y="80" width="155" height="65" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="632" y="105" fill="white" font-size="11" font-weight="600" text-anchor="middle">Auth</text>
+        <text x="632" y="121" fill="#94a3b8" font-size="8" text-anchor="middle">Agência + Viajante</text>
+        <text x="632" y="135" fill="#fb7185" font-size="7" text-anchor="middle">JWT · Row Level Security</text>
+        <!-- Storage -->
+        <rect x="740" y="80" width="145" height="65" rx="6" fill="#0f172a"/>
+        <rect x="740" y="80" width="145" height="65" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="812" y="105" fill="white" font-size="11" font-weight="600" text-anchor="middle">Storage</text>
+        <text x="812" y="121" fill="#94a3b8" font-size="8" text-anchor="middle">Docs · Contracts · Photos</text>
+        <text x="812" y="135" fill="#fbbf24" font-size="7" text-anchor="middle">S3-compatible Buckets</text>
+        <!-- PostgreSQL -->
+        <rect x="555" y="185" width="155" height="100" rx="6" fill="#0f172a"/>
+        <rect x="555" y="185" width="155" height="100" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="632" y="210" fill="white" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
+        <line x1="570" y1="218" x2="695" y2="218" stroke="#a78bfa" stroke-width="0.5" opacity="0.3"/>
+        <text x="632" y="236" fill="#94a3b8" font-size="8" text-anchor="middle">trips · payments</text>
+        <text x="632" y="251" fill="#94a3b8" font-size="8" text-anchor="middle">travelers · agencies</text>
+        <text x="632" y="266" fill="#94a3b8" font-size="8" text-anchor="middle">documents · installments</text>
+        <text x="632" y="280" fill="#a78bfa" font-size="7" text-anchor="middle">Row Level Security</text>
+        <!-- Realtime -->
+        <rect x="740" y="185" width="145" height="70" rx="6" fill="#0f172a"/>
+        <rect x="740" y="185" width="145" height="70" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="812" y="210" fill="white" font-size="11" font-weight="600" text-anchor="middle">Realtime</text>
+        <text x="812" y="228" fill="#94a3b8" font-size="8" text-anchor="middle">Trip Updates</text>
+        <text x="812" y="243" fill="#94a3b8" font-size="8" text-anchor="middle">Payment Status</text>
+        <!-- Edge Functions -->
+        <rect x="555" y="305" width="330" height="95" rx="6" fill="#0f172a"/>
+        <rect x="555" y="305" width="330" height="95" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="720" y="330" fill="white" font-size="11" font-weight="600" text-anchor="middle">Edge Functions</text>
+        <line x1="570" y1="337" x2="870" y2="337" stroke="#34d399" stroke-width="0.5" opacity="0.3"/>
+        <text x="720" y="355" fill="#94a3b8" font-size="9" text-anchor="middle">Webhooks · Notifications · Payment Processing</text>
+        <text x="720" y="372" fill="#94a3b8" font-size="9" text-anchor="middle">Document Validation · Integration Layer</text>
+        <text x="720" y="392" fill="#34d399" font-size="7" text-anchor="middle">Deno Runtime · TypeScript</text>
+        <!-- Internal arrows -->
+        <line x1="710" y1="112" x2="738" y2="112" stroke="#94a3b8" stroke-width="1" opacity="0.4"/>
+        <line x1="710" y1="235" x2="738" y2="220" stroke="#94a3b8" stroke-width="1" opacity="0.4"/>
+        <line x1="632" y1="285" x2="632" y2="303" stroke="#a78bfa" stroke-width="1" opacity="0.5" marker-end="url(#arrowhead)"/>
+        <line x1="812" y1="255" x2="812" y2="303" stroke="#34d399" stroke-width="1" opacity="0.5" marker-end="url(#arrowhead-emerald)"/>
+        <!-- External Integrations -->
+        <text x="555" y="530" fill="white" font-size="10" font-weight="600">External Integrations</text>
+        <line x1="555" y1="536" x2="880" y2="536" stroke="#1e293b" stroke-width="1"/>
+        <rect x="555" y="553" width="155" height="70" rx="6" fill="#0f172a"/>
+        <rect x="555" y="553" width="155" height="70" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="632" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">PIX Payments</text>
+        <text x="632" y="596" fill="#94a3b8" font-size="8" text-anchor="middle">Mercado Pago</text>
+        <text x="632" y="612" fill="#94a3b8" font-size="7" text-anchor="middle">Instant · Split · Installments</text>
+        <rect x="730" y="553" width="155" height="70" rx="6" fill="#0f172a"/>
+        <rect x="730" y="553" width="155" height="70" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="807" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">WhatsApp</text>
+        <text x="807" y="596" fill="#94a3b8" font-size="8" text-anchor="middle">Business API</text>
+        <text x="807" y="612" fill="#94a3b8" font-size="7" text-anchor="middle">Broadcast · Templates</text>
+        <line x1="632" y1="400" x2="632" y2="551" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="618" y="480" fill="#94a3b8" font-size="7" text-anchor="end">API</text>
+        <line x1="720" y1="400" x2="807" y2="551" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+        <text x="774" y="480" fill="#94a3b8" font-size="7" text-anchor="middle">API</text>
+        <text x="200" y="530" fill="white" font-size="10" font-weight="600">Transactional Email</text>
+        <line x1="200" y1="536" x2="400" y2="536" stroke="#1e293b" stroke-width="1"/>
+        <rect x="200" y="553" width="155" height="70" rx="6" fill="#0f172a"/>
+        <rect x="200" y="553" width="155" height="70" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="277" y="580" fill="white" font-size="11" font-weight="600" text-anchor="middle">Resend</text>
+        <text x="277" y="596" fill="#94a3b8" font-size="8" text-anchor="middle">Transactional Email</text>
+        <text x="277" y="612" fill="#94a3b8" font-size="7" text-anchor="middle">Confirmations · Receipts</text>
+        <line x1="555" y1="370" x2="357" y2="580" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="440" y="478" fill="#94a3b8" font-size="7" text-anchor="middle">SMTP</text>
+        <!-- Legend -->
+        <rect x="25" y="440" width="145" height="180" rx="8" fill="rgba(15, 23, 42, 0.8)" stroke="#1e293b" stroke-width="1"/>
+        <text x="40" y="460" fill="white" font-size="9" font-weight="600">Legend</text>
+        <rect x="40" y="472" width="14" height="9" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="60" y="480" fill="#94a3b8" font-size="8">Frontend</text>
+        <rect x="40" y="490" width="14" height="9" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="60" y="498" fill="#94a3b8" font-size="8">Backend</text>
+        <rect x="40" y="508" width="14" height="9" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="60" y="516" fill="#94a3b8" font-size="8">Database</text>
+        <rect x="40" y="526" width="14" height="9" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="60" y="534" fill="#94a3b8" font-size="8">Cloud / Storage</text>
+        <rect x="40" y="544" width="14" height="9" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="60" y="552" fill="#94a3b8" font-size="8">Security / Auth</text>
+        <rect x="40" y="562" width="14" height="9" rx="2" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1"/>
+        <text x="60" y="570" fill="#94a3b8" font-size="8">External Service</text>
+        <line x1="40" y1="585" x2="54" y2="585" stroke="#fb7185" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="60" y="588" fill="#94a3b8" font-size="8">Auth Flow</text>
+        <rect x="40" y="596" width="14" height="9" rx="2" fill="transparent" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="60" y="604" fill="#94a3b8" font-size="8">Boundary</text>
+        <!-- MVP Feature Badges -->
+        <text x="555" y="665" fill="white" font-size="10" font-weight="600">MVP Features</text>
+        <line x1="555" y1="671" x2="880" y2="671" stroke="#1e293b" stroke-width="1"/>
+        <rect x="555" y="680" width="100" height="40" rx="4" fill="rgba(8, 51, 68, 0.3)" stroke="#22d3ee" stroke-width="1" opacity="0.7"/>
+        <text x="605" y="697" fill="#22d3ee" font-size="7" font-weight="600" text-anchor="middle">Landing +</text>
+        <text x="605" y="710" fill="#94a3b8" font-size="7" text-anchor="middle">Checkout</text>
+        <rect x="665" y="680" width="100" height="40" rx="4" fill="rgba(76, 29, 149, 0.3)" stroke="#a78bfa" stroke-width="1" opacity="0.7"/>
+        <text x="715" y="697" fill="#a78bfa" font-size="7" font-weight="600" text-anchor="middle">Payment</text>
+        <text x="715" y="710" fill="#94a3b8" font-size="7" text-anchor="middle">Tracking</text>
+        <rect x="775" y="680" width="100" height="40" rx="4" fill="rgba(6, 78, 59, 0.3)" stroke="#34d399" stroke-width="1" opacity="0.7"/>
+        <text x="825" y="697" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">Document</text>
+        <text x="825" y="710" fill="#94a3b8" font-size="7" text-anchor="middle">Collection</text>
+        <rect x="555" y="727" width="100" height="40" rx="4" fill="rgba(251, 146, 60, 0.2)" stroke="#fb923c" stroke-width="1" opacity="0.7"/>
+        <text x="605" y="744" fill="#fb923c" font-size="7" font-weight="600" text-anchor="middle">WhatsApp</text>
+        <text x="605" y="757" fill="#94a3b8" font-size="7" text-anchor="middle">Broadcast</text>
+        <rect x="665" y="727" width="100" height="40" rx="4" fill="rgba(136, 19, 55, 0.3)" stroke="#fb7185" stroke-width="1" opacity="0.7"/>
+        <text x="715" y="744" fill="#fb7185" font-size="7" font-weight="600" text-anchor="middle">Agency</text>
+        <text x="715" y="757" fill="#94a3b8" font-size="7" text-anchor="middle">Dashboard</text>
+      </svg>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>Frontend — Next.js + PWA</h3></div>
+        <ul>
+          <li>• Responsive landing pages per trip</li>
+          <li>• Agency dashboard with trip management</li>
+          <li>• Traveler portal for docs &amp; payments</li>
+          <li>• Checkout flow with PIX + card support</li>
+          <li>• PWA for mobile-first experience</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Backend — Supabase BaaS</h3></div>
+        <ul>
+          <li>• PostgreSQL with Row Level Security</li>
+          <li>• Auth for agencies &amp; travelers (JWT)</li>
+          <li>• Storage for documents, contracts, photos</li>
+          <li>• Edge Functions (Deno) for integrations</li>
+          <li>• Realtime subscriptions for live updates</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot amber"></div><h3>Hosting — GuaraCloud</h3></div>
+        <ul>
+          <li>• Next.js SSR deployment (Brazilian infra)</li>
+          <li>• Low-latency for Brazilian users</li>
+          <li>• Background workers for scheduled tasks</li>
+          <li>• CDN for static assets &amp; images</li>
+          <li>• PIX via Mercado Pago integration</li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer">TripKit · Group Travel Management SaaS · Architecture v1.0 MVP · 2025</p>
+  </div>
+</body>
+</html>
