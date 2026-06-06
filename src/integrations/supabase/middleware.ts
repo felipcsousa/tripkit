@@ -17,18 +17,49 @@ import { env } from "@/lib/env"
  *   trade-off; the same CSP is shipped to production (no
  *   environment branching) so the surface is predictable.
  * - `frame-ancestors 'none'` supersedes the legacy `X-Frame-Options`
- *   header for modern browsers — we ship both for compatibility.
- * - `connect-src` allows Supabase over HTTPS and WSS so realtime
- *   subscriptions work; the public form posts go to the same origin.
+ *   header for modern browsers - we ship both for compatibility.
+ * - `connect-src` includes BOTH the configured `NEXT_PUBLIC_SUPABASE_URL`
+ *   origin AND its `ws(s)://` equivalent, so a local dev Supabase
+ *   (`http://127.0.0.1:54321`) or a self-hosted Supabase on a
+ *   custom domain still works. The `*.supabase.co` wildcard stays
+ *   as a safety net for the hosted case and Supabase CDN assets.
  */
+
+interface SupabaseOrigins {
+  httpOrigin: string
+  wsOrigin: string
+}
+
+let cachedOrigins: SupabaseOrigins | null = null
+
+function supabaseOrigins(): SupabaseOrigins {
+  if (cachedOrigins) return cachedOrigins
+  // `env` already validated that NEXT_PUBLIC_SUPABASE_URL is a URL,
+  // so this parse cannot fail in production.
+  const u = new URL(env.NEXT_PUBLIC_SUPABASE_URL)
+  const wsScheme = u.protocol === "https:" ? "wss:" : "ws:"
+  const httpScheme = u.protocol === "https:" ? "https:" : "http:"
+  // Reconstruct to keep any non-default port (`http://host:54321`).
+  cachedOrigins = {
+    httpOrigin: `${httpScheme}//${u.host}`,
+    wsOrigin: `${wsScheme}//${u.host}`,
+  }
+  return cachedOrigins
+}
+
 function buildCsp(): string {
+  const { httpOrigin, wsOrigin } = supabaseOrigins()
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    // Configured origin (works for local dev + self-hosted) PLUS the
+    // hosted Supabase wildcard (covers the hosted project + storage
+    // CDN if the configured origin is the same). Order matters only
+    // for readability; the browser matches any token.
+    `connect-src 'self' ${httpOrigin} ${wsOrigin} https://*.supabase.co wss://*.supabase.co`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

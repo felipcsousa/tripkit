@@ -85,3 +85,29 @@ describe("updateSession (proxy / middleware)", () => {
     expect(getClaimsMock).not.toHaveBeenCalled()
   })
 })
+
+describe("updateSession CSP (regression: Codex P2 - allow configured Supabase origin)", () => {
+  beforeEach(() => {
+    getClaimsMock.mockReset()
+    createServerClientMock.mockReset()
+  })
+
+  it("includes the configured NEXT_PUBLIC_SUPABASE_URL origin in connect-src (regression: Codex P2)", async () => {
+    // The vitest.setup.ts placeholder is `https://placeholder.supabase.co`,
+    // which is the configured origin. The CSP must include that exact
+    // origin so a future local dev (http://127.0.0.1:54321) or
+    // self-hosted Supabase on a custom domain is not blocked.
+    const response = await updateSession(makeRequest("/f/agencia/trip"))
+    const csp = response.headers.get("Content-Security-Policy") ?? ""
+    expect(csp).toMatch(/connect-src[^;]*https:\/\/placeholder\.supabase\.co/)
+    // And the wss counterpart for realtime subscriptions.
+    expect(csp).toMatch(/connect-src[^;]*wss:\/\/placeholder\.supabase\.co/)
+  })
+
+  it("includes the wildcard supabase.co hosts as a safety net (regression: hosted case)", async () => {
+    const response = await updateSession(makeRequest("/f/agencia/trip"))
+    const csp = response.headers.get("Content-Security-Policy") ?? ""
+    expect(csp).toMatch(/connect-src[^;]*https:\/\/\*\.supabase\.co/)
+    expect(csp).toMatch(/connect-src[^;]*wss:\/\/\*\.supabase\.co/)
+  })
+})
