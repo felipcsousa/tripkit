@@ -11,9 +11,10 @@ import { logoutWithReason } from "@/app/(app)/actions"
 export default async function TripsPage() {
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
-    logoutWithReason("no_agency")
+    await logoutWithReason("no_agency")
+    return null
   }
-  const trips = await listTripGroups(agencyId as string)
+  const trips = await listTripGroups(agencyId)
 
   return (
     <div className="space-y-6">

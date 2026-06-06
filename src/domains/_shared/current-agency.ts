@@ -12,8 +12,13 @@ export async function getCurrentAgencyId(): Promise<string | null> {
     .eq("user_id", userId)
     .limit(1)
     .single()
-  if (error || !data) return null
-  return data.agency_id
+  // PGRST116 = .single() returned no rows. This is the only "no agency" case.
+  // Any other error (RLS denial, network, API failure, etc.) must propagate
+  // so the caller can distinguish it from a legitimate no-membership state.
+  if (error && error.code !== "PGRST116") {
+    throw error
+  }
+  return data?.agency_id ?? null
 }
 
 export async function getCurrentUserId(): Promise<string> {

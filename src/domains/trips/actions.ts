@@ -47,6 +47,7 @@ export async function createTripGroupAction(_prev: ActionState, formData: FormDa
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
     await logoutWithReason("no_agency")
+    return null
   }
   const values = extractFormValues(formData, TRIP_FORM_KEYS)
   try {

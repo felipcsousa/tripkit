@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 const mocks = vi.hoisted(() => ({
   getCurrentAgencyId: vi.fn(),
   listTripGroups: vi.fn(),
-  logout: vi.fn((_reason?: string) => {
+  logout: vi.fn(async (_reason?: string) => {
     throw new Error("NEXT_REDIRECT")
   }),
   redirect: vi.fn((url: string) => {
@@ -57,7 +57,8 @@ describe("TripsPage", () => {
     mocks.redirect.mockReset()
     mocks.TripsList.mockClear()
     mocks.TripsEmptyState.mockClear()
-    mocks.logout.mockImplementation(() => {
+    mocks.logout.mockReset()
+    mocks.logout.mockImplementation(async () => {
       throw new Error("NEXT_REDIRECT")
     })
   })
