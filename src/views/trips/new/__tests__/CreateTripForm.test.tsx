@@ -62,7 +62,7 @@ describe("CreateTripForm preserves values on action error", () => {
           departureDate: "2026-08-01",
           returnDate: "2026-08-15",
           totalSpots: "20",
-          pricePerPersonDisplay: "50,00",
+          pricePerPerson: "50,00",
         },
       },
       vi.fn(),
@@ -74,7 +74,7 @@ describe("CreateTripForm preserves values on action error", () => {
     const allDepInputs = container.querySelectorAll("input[name=departureDate]")
     const allRetInputs = container.querySelectorAll("input[name=returnDate]")
     const allSpotInputs = container.querySelectorAll("input[name=totalSpots]")
-    const allPriceInputs = container.querySelectorAll("input[name=pricePerPersonDisplay]")
+    const allPriceInputs = container.querySelectorAll("input[name=pricePerPerson]")
 
     expect((allNameInputs[0] as HTMLInputElement).value).toBe("Europa 2026")
     expect((allDestInputs[0] as HTMLInputElement).value).toBe("Paris")

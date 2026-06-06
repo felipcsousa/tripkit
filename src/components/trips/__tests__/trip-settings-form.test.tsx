@@ -72,7 +72,7 @@ describe("TripSettingsForm preserves values on action error", () => {
           departureDate: "2026-09-01",
           returnDate: "2026-09-15",
           totalSpots: "30",
-          pricePerPersonDisplay: "75,00",
+          pricePerPerson: "75,00",
         },
       },
       vi.fn(),

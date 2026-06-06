@@ -60,10 +60,10 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
           <div className="relative">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
             <input id="pricePerPerson" name="pricePerPerson" type="text" inputMode="decimal"
-              defaultValue={v?.pricePerPersonDisplay ?? fmtBRL(trip.price_per_person_cents)}
+              defaultValue={v?.pricePerPerson ?? fmtBRL(trip.price_per_person_cents)}
               onChange={(e) => {
                 const d = e.target.value.replace(/\D/g, "")
-                e.target.value = fmtBRL(Math.round(Number(d)))
+                e.target.value = d ? fmtBRL(parseInt(d, 10)) : ""
               }}
               className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </div>

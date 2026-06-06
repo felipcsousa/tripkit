@@ -82,14 +82,57 @@ describe("createTripGroupAction", () => {
       departureDate: "2026-08-01",
       returnDate: "2026-08-15",
       totalSpots: "20",
-      pricePerPerson: "5000",
+      pricePerPerson: "50,00",
     })
 
     await expect(createTripGroupAction(null, fd)).rejects.toThrow("NEXT_REDIRECT")
 
     expect(mocks.createTripGroupDraft).toHaveBeenCalledTimes(1)
+    expect(mocks.createTripGroupDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ pricePerPersonCents: 5000 })
+    )
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips")
     expect(mocks.redirect).toHaveBeenCalledWith("/trips/trip-1")
+  })
+
+  it("parses BRL-formatted price from a single text input (no hidden input needed)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.createTripGroupDraft.mockResolvedValue({ id: "trip-2" })
+
+    const fd = makeFormData({
+      name: "Trip",
+      destination: "Paris",
+      departureDate: "2026-08-01",
+      returnDate: "2026-08-15",
+      totalSpots: "10",
+      pricePerPerson: "1.234,56",
+    })
+
+    await expect(createTripGroupAction(null, fd)).rejects.toThrow("NEXT_REDIRECT")
+    expect(mocks.createTripGroupDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ pricePerPersonCents: 123456 })
+    )
+  })
+
+  it("returns error when price is empty or zero (preserves user-typed values)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.createTripGroupDraft.mockRejectedValue(
+      new ZodError([{ path: ["pricePerPersonCents"], message: "Number must be greater than 0", code: "too_small", origin: "number", minimum: 1, inclusive: true } as never])
+    )
+
+    const fd = makeFormData({
+      name: "Trip",
+      destination: "Paris",
+      departureDate: "2026-08-01",
+      returnDate: "2026-08-15",
+      totalSpots: "10",
+      pricePerPerson: "",
+    })
+
+    const result = await createTripGroupAction(null, fd)
+
+    expect(result?.error).toMatch(/confira os campos/i)
+    expect(result?.values?.pricePerPerson).toBe("")
   })
 
   it("preserves form values and returns validation error when schema fails", async () => {
@@ -104,8 +147,7 @@ describe("createTripGroupAction", () => {
       departureDate: "2026-08-01",
       returnDate: "2026-08-15",
       totalSpots: "20",
-      pricePerPerson: "5000",
-      pricePerPersonDisplay: "50,00",
+      pricePerPerson: "50,00",
     })
 
     const result = await createTripGroupAction(null, fd)
@@ -118,7 +160,7 @@ describe("createTripGroupAction", () => {
         departureDate: "2026-08-01",
         returnDate: "2026-08-15",
         totalSpots: "20",
-        pricePerPersonDisplay: "50,00",
+        pricePerPerson: "50,00",
       },
     })
   })
@@ -155,8 +197,7 @@ describe("createTripGroupAction", () => {
       departureDate: "2026-08-01",
       returnDate: "2026-08-15",
       totalSpots: "20",
-      pricePerPerson: "5000",
-      pricePerPersonDisplay: "50,00",
+      pricePerPerson: "50,00",
     })
 
     const result = await createTripGroupAction(null, fd)
@@ -168,7 +209,7 @@ describe("createTripGroupAction", () => {
       departureDate: "2026-08-01",
       returnDate: "2026-08-15",
       totalSpots: "20",
-      pricePerPersonDisplay: "50,00",
+      pricePerPerson: "50,00",
     })
     expect(consoleSpy).toHaveBeenCalled()
     consoleSpy.mockRestore()

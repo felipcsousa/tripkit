@@ -10,7 +10,7 @@ interface Props {
 
 function brlToCents(v: string) {
   const d = v.replace(/\D/g, "")
-  return Math.round(Number(d))
+  return d ? parseInt(d, 10) : 0
 }
 
 function fmtBRL(cents: number) {
@@ -63,20 +63,17 @@ export function CreateTripForm({ action }: Props) {
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
             <input
               id="pricePerPerson"
-              name="pricePerPersonDisplay"
+              name="pricePerPerson"
               type="text"
               inputMode="decimal"
               required
               placeholder="0,00"
-              defaultValue={v?.pricePerPersonDisplay ?? ""}
+              defaultValue={v?.pricePerPerson ?? ""}
               onChange={(e) => {
-                const cents = brlToCents(e.target.value)
-                e.target.value = fmtBRL(cents)
-                ;(e.currentTarget.form?.elements.namedItem("pricePerPerson") as HTMLInputElement).value = String(cents)
+                e.target.value = fmtBRL(brlToCents(e.target.value))
               }}
               className="h-10 w-full rounded-md border border-input bg-card pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <input type="hidden" name="pricePerPerson" />
           </div>
         </div>
       </div>
