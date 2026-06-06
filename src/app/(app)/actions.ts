@@ -8,3 +8,9 @@ export async function logout() {
   await supabase.auth.signOut()
   redirect("/login")
 }
+
+export async function logoutWithReason(reason: "no_agency") {
+  const supabase = await createClient()
+  await supabase.auth.signOut()
+  redirect(`/login?reason=${reason}`)
+}

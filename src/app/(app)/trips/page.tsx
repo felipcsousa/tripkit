@@ -6,10 +6,14 @@ import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { listTripGroups } from "@/domains/trips/services/trip-groups"
 import { TripsList } from "@/views/trips/list/TripsList"
 import { TripsEmptyState } from "@/components/trips/empty-state"
+import { logoutWithReason } from "@/app/(app)/actions"
 
 export default async function TripsPage() {
   const agencyId = await getCurrentAgencyId()
-  const trips = await listTripGroups(agencyId)
+  if (!agencyId) {
+    logoutWithReason("no_agency")
+  }
+  const trips = await listTripGroups(agencyId as string)
 
   return (
     <div className="space-y-6">
