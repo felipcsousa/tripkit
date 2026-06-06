@@ -72,7 +72,9 @@ export function GroupsTable({ trips }: GroupsTableProps) {
                 </span>
               </div>
               <div className="hidden text-right md:block">
-                <p className="text-sm font-semibold tabular-nums text-foreground">0</p>
+                <p className="text-sm font-semibold tabular-nums text-foreground">
+                  {trip.interestedCount}
+                </p>
                 <p className="text-[11px] text-muted-foreground">interessados</p>
               </div>
               <div className="hidden md:block">

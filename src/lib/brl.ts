@@ -1,7 +1,3 @@
-// @vitest-environment jsdom
-
-import { describe, it, expect, vi, beforeEach } from "vitest"
-
 /**
  * BRL helpers — single source of truth used by both the form mask
  * and the server action. Treats user input as REAIS (decimal currency,
