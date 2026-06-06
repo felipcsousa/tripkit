@@ -44,3 +44,34 @@ export const reorderFormFieldsSchema = z.object({
   tripGroupId: z.string().uuid(),
   orderedIds: z.array(z.string().uuid()).min(1).max(50),
 })
+
+/**
+ * Result of parsing a `options` form field. Used by the server actions
+ * to communicate three outcomes to the UI without throwing:
+ * - `ok: true` with a validated list, OR
+ * - `ok: false` with a stable i18n-safe key the caller can map to text.
+ */
+export type ParseOptionsResult =
+  | { ok: true; value: Array<{ value: string; label: string }> }
+  | { ok: false }
+
+/**
+ * Safely parse the `options` form field. Wraps `JSON.parse` in a
+ * try/catch (raw JSON.parse throws on malformed input) and then
+ * validates the parsed shape with Zod. The `options` column is allowed
+ * to be empty/null for non-choice fields.
+ */
+export function parseFormFieldOptions(raw: FormDataEntryValue | null): ParseOptionsResult {
+  if (raw === null || raw === "") return { ok: true, value: [] }
+  if (typeof raw !== "string") return { ok: false }
+
+  let json: unknown
+  try {
+    json = JSON.parse(raw)
+  } catch {
+    return { ok: false }
+  }
+  const parsed = z.array(formFieldOptionSchema).max(50).safeParse(json)
+  if (!parsed.success) return { ok: false }
+  return { ok: true, value: parsed.data }
+}

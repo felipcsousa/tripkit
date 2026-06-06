@@ -41,4 +41,11 @@ describe("Responsive navigation classes (regression: dogfood bug #9)", () => {
     const source = readSource("app/(app)/layout.tsx")
     expect(source).toMatch(/<main[^>]*className=[\s\S]*?md:ml-\[248px\]/)
   })
+
+  it("mobile header buttons meet the 44px touch target minimum (regression: a11y audit)", () => {
+    const source = readSource("app/(app)/layout.tsx")
+    // The notification button in the mobile-only header was 36px (size-9);
+    // AGENTS.md requires min-h-11/min-w-11 (44px) for mobile touch targets.
+    expect(source).toMatch(/min-h-11[\s\S]*?min-w-11/)
+  })
 })

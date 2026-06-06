@@ -1,9 +1,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import { getCurrentUserId } from "@/domains/_shared/current-agency"
-import { updateSubmissionStatusSchema } from "./schemas/submission"
+import {
+  bulkUpdateSubmissionStatusSchema,
+  updateSubmissionStatusSchema,
+} from "./schemas/submission"
 
 export async function updateSubmissionStatusAction(submissionId: string, formData: FormData): Promise<void> {
   const parsed = updateSubmissionStatusSchema.parse({
@@ -19,13 +23,21 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
     .select("status, trip_group_id")
     .eq("id", submissionId)
     .single()
-  if (readErr || !current) throw new Error("submission_not_found")
+  // Static, localized user-facing message. The original error (if any)
+  // is only logged server-side so the user never sees Supabase codes.
+  if (readErr || !current) {
+    console.error("updateSubmissionStatusAction read failed:", readErr)
+    throw new Error("Submissao nao encontrada.")
+  }
 
   const { error: updateErr } = await supabase
     .from("trip_submissions")
     .update({ status: parsed.toStatus })
     .eq("id", submissionId)
-  if (updateErr) throw updateErr
+  if (updateErr) {
+    console.error("updateSubmissionStatusAction update failed:", updateErr)
+    throw new Error("Nao foi possivel atualizar o status.")
+  }
 
   const { error: historyErr } = await supabase.from("submission_status_history").insert({
     submission_id: submissionId,
@@ -33,7 +45,10 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
     to_status: parsed.toStatus,
     changed_by_user_id: userId,
   })
-  if (historyErr) throw historyErr
+  if (historyErr) {
+    console.error("updateSubmissionStatusAction history insert failed:", historyErr)
+    throw new Error("Nao foi possivel registrar a alteracao.")
+  }
 
   revalidatePath(`/trips/${current.trip_group_id}`, "layout")
 }
@@ -43,26 +58,47 @@ export async function bulkUpdateSubmissionStatusAction(
   toStatus: string,
   tripId: string
 ): Promise<void> {
-  if (submissionIds.length === 0) return
+  // Validate all inputs BEFORE any database call so a bad payload never
+  // partially mutates the table. ZodError is caught and converted to a
+  // static, localized user-facing message.
+  let parsed
+  try {
+    parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds })
+  } catch (err) {
+    if (err instanceof ZodError) {
+      console.error("bulkUpdateSubmissionStatusAction validation failed:", err.issues)
+    }
+    throw new Error("Selecao invalida para atualizacao em massa.")
+  }
+
   const supabase = await createClient()
   const userId = await getCurrentUserId()
   const { data: rows, error: readErr } = await supabase
     .from("trip_submissions")
     .select("id, status")
-    .in("id", submissionIds)
-  if (readErr) throw readErr
+    .in("id", parsed.submissionIds)
+  if (readErr) {
+    console.error("bulkUpdateSubmissionStatusAction read failed:", readErr)
+    throw new Error("Nao foi possivel carregar as submissoes.")
+  }
   for (const row of rows ?? []) {
-    if (row.status === toStatus) continue
-    const { error: updateErr } = await supabase.from("trip_submissions").update({ status: toStatus }).eq("id", row.id)
-    if (updateErr) throw updateErr
+    if (row.status === parsed.toStatus) continue
+    const { error: updateErr } = await supabase.from("trip_submissions").update({ status: parsed.toStatus }).eq("id", row.id)
+    if (updateErr) {
+      console.error("bulkUpdateSubmissionStatusAction update failed:", updateErr)
+      throw new Error("Nao foi possivel atualizar todas as submissoes.")
+    }
 
     const { error: historyErr } = await supabase.from("submission_status_history").insert({
       submission_id: row.id,
       from_status: row.status,
-      to_status: toStatus,
+      to_status: parsed.toStatus,
       changed_by_user_id: userId,
     })
-    if (historyErr) throw historyErr
+    if (historyErr) {
+      console.error("bulkUpdateSubmissionStatusAction history insert failed:", historyErr)
+      throw new Error("Nao foi possivel registrar todas as alteracoes.")
+    }
   }
-  revalidatePath(`/trips/${tripId}`, "layout")
+  revalidatePath(`/trips/${parsed.tripId}`, "layout")
 }

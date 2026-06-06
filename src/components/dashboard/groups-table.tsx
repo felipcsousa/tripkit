@@ -1,10 +1,11 @@
 import Link from "next/link"
 import { ChevronRight, MapPin } from "lucide-react"
-import { formatDateRange, formatCurrency, type GroupStatus } from "@/lib/mock-data"
+import { formatDateRange, formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { type TripGroupStatus } from "@/domains/trips"
 import type { DashboardTrip } from "@/domains/trips/services/dashboard"
 
-const statusConfig: Record<GroupStatus, { label: string; dot: string; pill: string }> = {
+const statusConfig: Record<TripGroupStatus, { label: string; dot: string; pill: string }> = {
   capturing: { label: "Captando interesse", dot: "bg-success", pill: "text-success" },
   negotiating: { label: "Em negociação", dot: "bg-warning", pill: "text-warning" },
   attention: { label: "Atenção necessária", dot: "bg-destructive", pill: "text-destructive" },

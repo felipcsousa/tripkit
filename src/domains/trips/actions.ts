@@ -15,6 +15,7 @@ import {
   reopenTripGroup, softDeleteTrip, unpublishTripGroup,
   updateTripGroupSettings,
 } from "./services/trip-groups"
+import { parseFormFieldOptions } from "./schemas/form-field"
 
 type ActionState = { error?: string; values?: Record<string, string> } | null
 
@@ -143,8 +144,10 @@ export async function softDeleteTripGroupAction(tripId: string): Promise<void> {
 
 export async function addFormFieldAction(tripId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const optionsRaw = formData.get("options")
-    const options = optionsRaw ? (JSON.parse(String(optionsRaw)) as { value: string; label: string }[]) : null
+    const parsedOptions = parseFormFieldOptions(formData.get("options"))
+    if (!parsedOptions.ok) {
+      return { error: "Opcoes invalidas. Verifique a lista e tente novamente." }
+    }
     await addFormField({
       tripGroupId: tripId,
       type: String(formData.get("type") ?? "short_text") as never,
@@ -153,18 +156,21 @@ export async function addFormFieldAction(tripId: string, _prev: ActionState, for
       helpText: (formData.get("helpText") as string) || null,
       isRequired: formData.get("isRequired") === "on",
       sortOrder: formData.get("sortOrder") ? Number(formData.get("sortOrder")) : 0,
-      options,
+      options: parsedOptions.value,
     })
     return null
-  } catch {
-    return { error: "Não foi possível adicionar o campo." }
+  } catch (err) {
+    console.error("addFormFieldAction failed:", err)
+    return { error: "Nao foi possivel adicionar o campo." }
   }
 }
 
 export async function editFormFieldAction(tripId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const optionsRaw = formData.get("options")
-    const options = optionsRaw ? (JSON.parse(String(optionsRaw)) as { value: string; label: string }[]) : undefined
+    const parsedOptions = parseFormFieldOptions(formData.get("options"))
+    if (!parsedOptions.ok) {
+      return { error: "Opcoes invalidas. Verifique a lista e tente novamente." }
+    }
     await editFormField({
       id: String(formData.get("id") ?? ""),
       tripGroupId: tripId,
@@ -172,11 +178,12 @@ export async function editFormFieldAction(tripId: string, _prev: ActionState, fo
       placeholder: formData.get("placeholder") !== null ? (formData.get("placeholder") as string) : undefined,
       helpText: formData.get("helpText") !== null ? (formData.get("helpText") as string) : undefined,
       isRequired: formData.get("isRequired") !== null ? formData.get("isRequired") === "on" : undefined,
-      options,
+      options: parsedOptions.value,
     })
     return null
-  } catch {
-    return { error: "Não foi possível salvar o campo." }
+  } catch (err) {
+    console.error("editFormFieldAction failed:", err)
+    return { error: "Nao foi possivel salvar o campo." }
   }
 }
 

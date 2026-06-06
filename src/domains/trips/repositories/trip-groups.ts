@@ -1,26 +1,10 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 import type { TripGroupStatus } from "../schemas/trip-group"
+import { tripGroupCursorSchema } from "../schemas/trip-group"
+import type { TripGroupRow } from "../types"
 
-export interface TripGroupRow {
-  id: string
-  agency_id: string
-  name: string
-  destination: string
-  departure_date: string
-  return_date: string
-  total_spots: number
-  price_per_person_cents: number
-  currency: string
-  status: TripGroupStatus
-  slug: string
-  cover_image_url: string | null
-  public_description: string | null
-  interest_deadline: string | null
-  deleted_at: string | null
-  created_at: string
-  updated_at: string
-}
+export type { TripGroupRow }
 
 export async function insertTripGroup(
   row: Partial<TripGroupRow> &
@@ -81,6 +65,9 @@ export async function selectTripGroupsByAgency(
   limit = 20,
   cursor?: { departureDate: string; id: string }
 ): Promise<TripGroupRow[]> {
+  // Validate the cursor BEFORE interpolating it into a PostgREST
+  // filter - see tripGroupCursorSchema for the allowed shapes.
+  const parsedCursor = cursor ? tripGroupCursorSchema.parse(cursor) : undefined
   const supabase = await createClient()
   let query = supabase
     .from("trip_groups")
@@ -90,9 +77,11 @@ export async function selectTripGroupsByAgency(
     .order("departure_date", { ascending: true })
     .order("id", { ascending: true })
     .limit(limit)
-  if (cursor) {
+  if (parsedCursor) {
+    // Ordering is ASC, so the "next page" starts AFTER the cursor:
+    // either a later departure_date, or the same date with a later id.
     query = query.or(
-      `departure_date.lt.${cursor.departureDate},and(departure_date.eq.${cursor.departureDate},id.lt.${cursor.id})`
+      `departure_date.gt.${parsedCursor.departureDate},and(departure_date.eq.${parsedCursor.departureDate},id.gt.${parsedCursor.id})`
     )
   }
   const { data, error } = await query

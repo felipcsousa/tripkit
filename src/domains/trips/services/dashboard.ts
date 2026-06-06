@@ -30,14 +30,24 @@ export interface DashboardData {
   hasData: boolean
 }
 
+export type NowProvider = () => Date
+
+const defaultNow: NowProvider = () => new Date()
+
 /**
  * Fetches the data the dashboard needs. Returns sensible zeros (not
  * mocks) for fresh accounts. The dogfood session surfaced bug #3
- * because the previous implementation used hardcoded mock data —
- * every account, including a brand-new one, saw the same fake
- * numbers ("Novos interessados: 48", "R$ 28.400" etc).
+ * because the previous implementation used hardcoded mock data — every
+ * account, including a brand-new one, saw the same fake numbers
+ * ("Novos interessados: 48", "R$ 28.400" etc).
+ *
+ * `nowProvider` is injectable so tests can fix "today" and verify the
+ * monthly-revenue filter (only submissions in the current month count)
+ * without depending on the wall clock.
  */
-export async function loadDashboardData(): Promise<DashboardData> {
+export async function loadDashboardData(
+  nowProvider: NowProvider = defaultNow
+): Promise<DashboardData> {
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
     return emptyDashboard()
@@ -47,6 +57,12 @@ export async function loadDashboardData(): Promise<DashboardData> {
 
   // Trip groups: use the domain service for consistent behavior.
   const tripRows = await listTripGroups(agencyId, undefined).catch(() => [])
+
+  // Precompute per-trip price for O(1) lookup in the aggregation loop.
+  const tripPriceById = new Map<string, number>()
+  for (const t of tripRows) {
+    tripPriceById.set(t.id, t.price_per_person_cents)
+  }
 
   // Interested count per trip (sum of submissions for now).
   // Kept cheap: a single aggregation query. RLS limits to the agency.
@@ -64,10 +80,12 @@ export async function loadDashboardData(): Promise<DashboardData> {
 
   const interestedByTrip = new Map<string, number>()
   const closedByTrip = new Map<string, number>()
+  const monthlyRevenueCentsByTrip = new Map<string, number>()
   let newLeads = 0
   let closedClients = 0
   let pendingFollowUps = 0
-  const now = new Date()
+
+  const now = nowProvider()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
 
   interface SubmissionRow {
@@ -77,6 +95,9 @@ export async function loadDashboardData(): Promise<DashboardData> {
     submitted_at?: string
   }
 
+  // Single pass: per-trip counters, global counters, and per-trip
+  // monthly revenue (when the submission is closed AND in the current
+  // month) all fall out of the same iteration.
   for (const raw of submissionAgg ?? []) {
     const sub = raw as SubmissionRow
     const tripId = sub.trip_group_id
@@ -86,6 +107,16 @@ export async function loadDashboardData(): Promise<DashboardData> {
     if (status === "closed" || status === "won") {
       closedByTrip.set(tripId, (closedByTrip.get(tripId) ?? 0) + partySize)
       closedClients += 1
+      if (sub.submitted_at && sub.submitted_at >= monthStart) {
+        const priceCents = tripPriceById.get(tripId) ?? 0
+        const addCents = partySize * priceCents
+        if (addCents > 0) {
+          monthlyRevenueCentsByTrip.set(
+            tripId,
+            (monthlyRevenueCentsByTrip.get(tripId) ?? 0) + addCents
+          )
+        }
+      }
     } else if (status === "pending_followup") {
       pendingFollowUps += 1
     } else {
@@ -96,19 +127,7 @@ export async function loadDashboardData(): Promise<DashboardData> {
   const trips: DashboardTrip[] = tripRows.map((t) => {
     const interested = interestedByTrip.get(t.id) ?? 0
     const closed = closedByTrip.get(t.id) ?? 0
-    // Revenue = price × pax, only counting submissions submitted this month.
-    const monthlyClosed = (submissionAgg ?? []).reduce((acc, raw) => {
-      const sub = raw as SubmissionRow
-      if (
-        (sub.status === "closed" || sub.status === "won") &&
-        sub.trip_group_id === t.id &&
-        sub.submitted_at &&
-        sub.submitted_at >= monthStart
-      ) {
-        return acc + (sub.party_size ?? 1) * (t.price_per_person_cents ?? 0)
-      }
-      return acc
-    }, 0)
+    const monthlyCents = monthlyRevenueCentsByTrip.get(t.id) ?? 0
     return {
       id: t.id,
       name: t.name,
@@ -118,7 +137,7 @@ export async function loadDashboardData(): Promise<DashboardData> {
       filledSpots: Math.min(closed, t.total_spots),
       interestedCount: interested,
       status: t.status,
-      revenue: monthlyClosed / 100,
+      revenue: monthlyCents / 100,
     }
   })
 
@@ -126,16 +145,17 @@ export async function loadDashboardData(): Promise<DashboardData> {
   const closedCount = trips.filter((t) => t.status === "confirmed" || t.status === "closed").length
   const conversionRate = trips.length > 0 ? Math.round((closedCount / trips.length) * 1000) / 10 : 0
 
+  const totalMonthlyRevenueCents = Array.from(
+    monthlyRevenueCentsByTrip.values()
+  ).reduce((acc, cents) => acc + cents, 0)
+
   return {
     trips,
     metrics: {
       newLeads,
       pendingFollowUps,
       closedClients,
-      monthlyRevenueCents: trips.reduce((acc, t) => {
-        // Aggregate total monthly revenue across all trips
-        return acc + Math.round(t.revenue * 100)
-      }, 0),
+      monthlyRevenueCents: totalMonthlyRevenueCents,
       pipelineCount,
       conversionRatePercent: conversionRate,
     },

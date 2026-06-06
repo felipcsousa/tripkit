@@ -1,20 +1,8 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
+import type { FormFieldRow } from "../types"
 
-export interface FormFieldRow {
-  id: string
-  trip_group_id: string
-  type: string
-  label: string
-  placeholder: string | null
-  help_text: string | null
-  is_required: boolean
-  sort_order: number
-  options: { value: string; label: string }[] | null
-  deleted_at: string | null
-  created_at: string
-  updated_at: string
-}
+export type { FormFieldRow }
 
 export async function selectFormFieldsByTrip(
   tripGroupId: string,
