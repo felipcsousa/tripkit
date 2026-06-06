@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { createClient } from "@/integrations/supabase/client"
-import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
-import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import { type FormFieldRow, type TripGroupRow } from "@/domains/trips"
 import { publicSubmissionPayloadSchema, validateRequiredCustomFields } from "@/domains/leads"
 
 interface Props {

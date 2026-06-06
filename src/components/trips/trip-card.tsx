@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ChevronRight, MapPin, CalendarDays } from "lucide-react"
-import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import { type TripGroupRow } from "@/domains/trips"
 import { TripStatusBadge } from "./trip-status-badge"
 
 function formatDate(d: string) {

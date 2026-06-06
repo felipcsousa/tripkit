@@ -1,26 +1,9 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 import type { TripGroupStatus } from "../schemas/trip-group"
+import type { TripGroupRow } from "../types"
 
-export interface TripGroupRow {
-  id: string
-  agency_id: string
-  name: string
-  destination: string
-  departure_date: string
-  return_date: string
-  total_spots: number
-  price_per_person_cents: number
-  currency: string
-  status: TripGroupStatus
-  slug: string
-  cover_image_url: string | null
-  public_description: string | null
-  interest_deadline: string | null
-  deleted_at: string | null
-  created_at: string
-  updated_at: string
-}
+export type { TripGroupRow }
 
 export async function insertTripGroup(
   row: Partial<TripGroupRow> &
