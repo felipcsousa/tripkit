@@ -164,3 +164,144 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
     expect(tripB?.interestedCount).toBe(1)
   })
 })
+
+describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", () => {
+  beforeEach(() => {
+    mocks.getCurrentAgencyId.mockReset()
+    mocks.listTripGroups.mockReset()
+    mocks.createClient.mockReset()
+  })
+
+  it("falls back to party_size=1 when the column is null (closed submissions still count for revenue)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 50000 }),
+    ])
+    setupSupabaseMock([
+      makeSubmission({ status: "closed", party_size: null as unknown as number }),
+    ])
+    const result = await loadDashboardData()
+    // 1 pax (null fallback) × R$ 500,00 = R$ 500,00 = 50000 cents
+    expect(result.metrics.monthlyRevenueCents).toBe(50000)
+    const trip = result.trips[0]
+    expect(trip.filledSpots).toBe(1)
+  })
+
+  it("counts 'won' submissions as closed (revenue + closedClients + filledSpots)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
+    ])
+    setupSupabaseMock([
+      makeSubmission({ status: "won", party_size: 3 }),
+    ])
+    const result = await loadDashboardData()
+    expect(result.metrics.closedClients).toBe(1)
+    expect(result.metrics.monthlyRevenueCents).toBe(300000)
+    expect(result.trips[0].filledSpots).toBe(3)
+  })
+
+  it("monthly revenue excludes closed submissions from previous months (nowProvider injection)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
+    ])
+    setupSupabaseMock([
+      // 2026-01-15 is in January — when "now" is February, it should be excluded
+      makeSubmission({
+        status: "closed",
+        party_size: 2,
+        submitted_at: "2026-01-15T10:00:00.000Z",
+      }),
+    ])
+    // "Now" is fixed at Feb 15 2026 → January is previous month → revenue must be 0
+    const result = await loadDashboardData(() => new Date("2026-02-15T10:00:00.000Z"))
+    expect(result.metrics.monthlyRevenueCents).toBe(0)
+    // closedClients and filledSpots still count (the submission did happen, just not this month)
+    expect(result.metrics.closedClients).toBe(1)
+    expect(result.trips[0].filledSpots).toBe(2)
+  })
+
+  it("monthly revenue includes closed submissions from the current month (nowProvider injection)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
+    ])
+    setupSupabaseMock([
+      // Feb 10 — same month as "now" (Feb 15) → revenue must be counted
+      makeSubmission({
+        status: "closed",
+        party_size: 2,
+        submitted_at: "2026-02-10T10:00:00.000Z",
+      }),
+    ])
+    const result = await loadDashboardData(() => new Date("2026-02-15T10:00:00.000Z"))
+    expect(result.metrics.monthlyRevenueCents).toBe(200000)
+  })
+
+  it("monthly revenue across multiple trips is the sum of each trip's monthly revenue (single pass)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-A", price_per_person_cents: 100000 }),
+      makeTripRow({ id: "trip-B", price_per_person_cents: 200000 }),
+    ])
+    setupSupabaseMock([
+      makeSubmission({ trip_group_id: "trip-A", status: "closed", party_size: 2 }),
+      makeSubmission({ trip_group_id: "trip-B", status: "won", party_size: 1 }),
+    ])
+    const result = await loadDashboardData()
+    // 2 × R$ 1.000 + 1 × R$ 2.000 = R$ 4.000
+    expect(result.metrics.monthlyRevenueCents).toBe(400000)
+  })
+
+  it("pipelineCount excludes draft and closed trips", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "t1", status: "draft" }),
+      makeTripRow({ id: "t2", status: "capturing" }),
+      makeTripRow({ id: "t3", status: "negotiating" }),
+      makeTripRow({ id: "t4", status: "confirmed" }),
+      makeTripRow({ id: "t5", status: "closed" }),
+    ])
+    setupSupabaseMock([])
+    const result = await loadDashboardData()
+    // capturing, negotiating, confirmed = 3 in pipeline
+    expect(result.metrics.pipelineCount).toBe(3)
+  })
+
+  it("conversionRatePercent is 0 when there are no trips", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([])
+    setupSupabaseMock([])
+    const result = await loadDashboardData()
+    expect(result.metrics.conversionRatePercent).toBe(0)
+  })
+
+  it("conversionRatePercent counts confirmed+closed trips against total trips", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "t1", status: "confirmed" }),
+      makeTripRow({ id: "t2", status: "closed" }),
+      makeTripRow({ id: "t3", status: "capturing" }),
+      makeTripRow({ id: "t4", status: "draft" }),
+    ])
+    setupSupabaseMock([])
+    const result = await loadDashboardData()
+    // 2 closed-or-confirmed / 4 total = 50.0
+    expect(result.metrics.conversionRatePercent).toBe(50)
+  })
+
+  it("filledSpots never exceeds totalSpots (visual cap)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", total_spots: 5, price_per_person_cents: 100000 }),
+    ])
+    setupSupabaseMock([
+      makeSubmission({ status: "closed", party_size: 4 }),
+      makeSubmission({ status: "closed", party_size: 4 }),
+    ])
+    const result = await loadDashboardData()
+    // 4+4=8 closed, but totalSpots=5, so filledSpots is capped at 5
+    expect(result.trips[0].filledSpots).toBe(5)
+  })
+})
