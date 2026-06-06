@@ -1,8 +1,13 @@
 import "@testing-library/jest-dom/vitest"
 
 const placeholderEnv: Record<string, string> = {
+  // Use the same variable names the production code reads. The
+  // previous setup file declared ANON_KEY (legacy) and silently let
+  // PUBLISHABLE_KEY stay undefined, which the old `process.env.X!`
+  // pattern masked. The new typed env helper fails loudly when the
+  // real name is missing — so the test placeholders must match.
   NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "placeholder-publishable-key",
 }
 
 for (const [key, value] of Object.entries(placeholderEnv)) {
