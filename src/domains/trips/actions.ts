@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { logoutWithReason } from "@/app/(app)/actions"
+import { brlToCents } from "@/lib/brl"
 import {
   addFormField, archiveFormField, editFormField,
   reinstateFormField, reorderFormFields,
@@ -35,14 +36,6 @@ function extractFormValues(formData: FormData, keys: readonly string[]): Record<
   return values
 }
 
-function parseBRLToCents(input: string | null | undefined): number {
-  if (!input) return 0
-  const digits = input.replace(/\D/g, "")
-  if (!digits) return 0
-  const cents = parseInt(digits, 10)
-  return Number.isFinite(cents) ? cents : 0
-}
-
 export async function createTripGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
@@ -58,7 +51,7 @@ export async function createTripGroupAction(_prev: ActionState, formData: FormDa
       departureDate: new Date(String(formData.get("departureDate") ?? "")),
       returnDate: new Date(String(formData.get("returnDate") ?? "")),
       totalSpots: Number(formData.get("totalSpots") ?? 0),
-      pricePerPersonCents: parseBRLToCents(String(formData.get("pricePerPerson") ?? "")),
+      pricePerPersonCents: brlToCents(String(formData.get("pricePerPerson") ?? "")),
     })
     revalidatePath("/trips")
     redirect(`/trips/${trip.id}`)
@@ -85,7 +78,7 @@ export async function updateTripGroupAction(tripId: string, _prev: ActionState, 
   ])
   const rawPrice = formData.get("pricePerPerson")
   const priceCents = typeof rawPrice === "string" && rawPrice.trim() !== ""
-    ? parseBRLToCents(rawPrice)
+    ? brlToCents(rawPrice)
     : undefined
   try {
     await updateTripGroupSettings(tripId, {

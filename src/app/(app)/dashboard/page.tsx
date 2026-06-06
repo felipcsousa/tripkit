@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { CalendarDays, ChevronDown, Plus, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
@@ -5,18 +6,18 @@ import { MetricCards } from "@/components/dashboard/metric-cards"
 import { GroupsTable } from "@/components/dashboard/groups-table"
 import { Pipeline } from "@/components/dashboard/pipeline"
 import { PaymentsTable } from "@/components/dashboard/payments-table"
-import { mockGroups, pipelineStages } from "@/lib/mock-data"
-import Link from "next/link"
+import { loadDashboardData } from "@/domains/trips/services/dashboard"
 
-export default function DashboardPage() {
-  const totalPipelineCount = pipelineStages.reduce((acc, s) => acc + s.count, 0)
+export default async function DashboardPage() {
+  const { trips, metrics } = await loadDashboardData()
+  const totalPipelineCount = metrics.pipelineCount
 
   return (
     <div className="space-y-6 md:space-y-7">
       <div className="flex items-center justify-between gap-3">
         <Button variant="outline">
           <CalendarDays />
-          Maio 2026
+          {new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
           <ChevronDown />
         </Button>
         <div className="flex items-center gap-2">
@@ -34,15 +35,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <MetricCards />
+      <MetricCards metrics={metrics} />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel
           title="Grupos ativos"
-          counter={mockGroups.length}
+          counter={trips.length}
           action={
             <Link
-              href="/grupos"
+              href="/trips"
               className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               Ver todos
@@ -50,7 +51,7 @@ export default function DashboardPage() {
           }
           className="lg:col-span-3"
         >
-          <GroupsTable />
+          <GroupsTable trips={trips} />
         </Panel>
         <Panel
           title="Pipeline consolidado"
@@ -65,7 +66,7 @@ export default function DashboardPage() {
           }
           className="lg:col-span-2"
         >
-          <Pipeline />
+          <Pipeline conversionRate={metrics.conversionRatePercent} />
         </Panel>
       </div>
 
@@ -73,14 +74,14 @@ export default function DashboardPage() {
         title="Recebimentos"
         action={
           <Link
-            href="/recebimentos"
+            href="#"
             className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Ver todos
           </Link>
         }
       >
-        <PaymentsTable />
+        <PaymentsTable monthlyRevenueCents={metrics.monthlyRevenueCents} />
       </Panel>
     </div>
   )

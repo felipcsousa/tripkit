@@ -13,11 +13,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { logout } from "@/app/(app)/actions"
+import { computeInitials } from "@/lib/initials"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   let userName: string | undefined
   let agencyName: string | undefined
-  let userInitials: string | undefined
 
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
@@ -44,12 +44,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
     if (profile?.full_name) {
       userName = profile.full_name
-      const parts = profile.full_name.trim().split(/\s+/)
-      if (parts.length >= 2) {
-        userInitials = (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-      } else {
-        userInitials = parts[0][0].toUpperCase()
-      }
     }
 
     if (membership) {
@@ -60,6 +54,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     }
   }
+
+  const userInitials = computeInitials(userName)
 
   return (
     <>

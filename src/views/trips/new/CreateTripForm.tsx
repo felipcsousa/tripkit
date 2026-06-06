@@ -3,18 +3,10 @@
 import { useActionState } from "react"
 import Link from "next/link"
 import type { createTripGroupAction } from "@/domains/trips/actions"
+import { brlToCents, fmtBRL } from "@/lib/brl"
 
 interface Props {
   action: typeof createTripGroupAction
-}
-
-function brlToCents(v: string) {
-  const d = v.replace(/\D/g, "")
-  return d ? parseInt(d, 10) : 0
-}
-
-function fmtBRL(cents: number) {
-  return (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const inputClass = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -24,7 +16,7 @@ export function CreateTripForm({ action }: Props) {
   const v = state?.values
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-5" noValidate>
       {state?.error && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {state.error}
@@ -70,7 +62,13 @@ export function CreateTripForm({ action }: Props) {
               placeholder="0,00"
               defaultValue={v?.pricePerPerson ?? ""}
               onChange={(e) => {
-                e.target.value = fmtBRL(brlToCents(e.target.value))
+                // Format on the fly so the user sees the value they're
+                // typing. We re-parse the raw user input each time so the
+                // formatter never operates on its own output (avoids the
+                // cents-inflation loop the previous implementation had).
+                const typed = e.target.value
+                const cents = brlToCents(typed)
+                e.target.value = cents > 0 ? fmtBRL(cents) : ""
               }}
               className="h-10 w-full rounded-md border border-input bg-card pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
