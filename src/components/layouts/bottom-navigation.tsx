@@ -8,9 +8,7 @@ import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/grupos", label: "Grupos", icon: Users },
-  { href: "/clientes", label: "Clientes", icon: UserCircle },
-  { href: "/recebimentos", label: "Recebimentos", icon: Wallet },
+  { href: "/trips", label: "Viagens", icon: Users },
 ]
 
 export function BottomNavigation() {
