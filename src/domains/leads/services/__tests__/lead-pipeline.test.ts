@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest"
 import { LEAD_STAGES, getStage, statusLabel, LEAD_STAGE_KEYS } from "../lead-pipeline"
 
 describe("LEAD_STAGES", () => {
