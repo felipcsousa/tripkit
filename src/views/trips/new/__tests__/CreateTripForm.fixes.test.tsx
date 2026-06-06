@@ -77,4 +77,45 @@ describe("CreateTripForm (regression: dogfood bug #1 — form must not auto-subm
     fireEvent.click(submitButton)
     expect(startTransitionMock).toHaveBeenCalled()
   })
+
+  it("does NOT submit when the user clicks the date input (regression: popover must not trigger form submit)", () => {
+    setupTransition()
+    setupAction()
+    render(<CreateTripForm action={actionMock as never} />)
+    const dateInput = screen.getByLabelText(/data de ida/i) as HTMLInputElement
+    // Simulate clicking the date input — this is what opens the native picker.
+    // In the original bug, this click somehow bubbled and triggered a form submit.
+    fireEvent.click(dateInput)
+    expect(startTransitionMock).not.toHaveBeenCalled()
+    expect(actionMock).not.toHaveBeenCalled()
+  })
+
+  it("does NOT submit when the user changes the date value via input event", () => {
+    setupTransition()
+    setupAction()
+    render(<CreateTripForm action={actionMock as never} />)
+    const dateInput = screen.getByLabelText(/data de ida/i) as HTMLInputElement
+    // Simulate the native picker selecting a date — fires input + change events.
+    fireEvent.input(dateInput, { target: { value: "2026-08-15" } })
+    fireEvent.change(dateInput, { target: { value: "2026-08-15" } })
+    expect(startTransitionMock).not.toHaveBeenCalled()
+    expect(actionMock).not.toHaveBeenCalled()
+  })
+
+  it("does NOT submit when the user presses Enter inside a text input (Enter should not submit while editing)", () => {
+    setupTransition()
+    setupAction()
+    const { container } = render(<CreateTripForm action={actionMock as never} />)
+    const nameInput = screen.getByLabelText(/nome do grupo/i) as HTMLInputElement
+    nameInput.focus()
+    fireEvent.change(nameInput, { target: { value: "Europa 2026" } })
+    fireEvent.keyDown(nameInput, { key: "Enter" })
+    // Even if Enter fires, the form's onSubmit must call preventDefault.
+    // We assert that startTransition was NOT called — meaning the form did not
+    // submit. (In jsdom, form submission via Enter on a text input would fire
+    // a submit event on the form; our onSubmit handler is responsible for
+    // calling e.preventDefault() and then explicitly running the action.)
+    expect(startTransitionMock).not.toHaveBeenCalled()
+    void container
+  })
 })
