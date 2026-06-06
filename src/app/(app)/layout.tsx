@@ -71,7 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label="Notificações"
           >
             <Bell className="size-[18px] stroke-[1.75]" />
