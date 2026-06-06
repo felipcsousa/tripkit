@@ -1,5 +1,5 @@
 import { UserPlus, Clock, UserCheck, DollarSign, TrendingUp, TrendingDown } from "lucide-react"
-import { formatCurrency } from "@/lib/mock-data"
+import { formatCurrency } from "@/lib/format"
 
 interface DashboardMetrics {
   newLeads: number
