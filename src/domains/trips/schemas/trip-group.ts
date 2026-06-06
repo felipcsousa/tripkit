@@ -71,6 +71,21 @@ export const publishTripGroupSchema = createTripGroupSchema.extend({
     ),
 })
 
+/**
+ * Cursor used to paginate `selectTripGroupsByAgency`. The cursor is
+ * interpolated into a PostgREST `.or()` filter, so the values MUST be
+ * validated as plain date / uuid strings — anything else risks breaking
+ * the query or being smuggled into a filter expression.
+ */
+export const tripGroupCursorSchema = z.object({
+  departureDate: z
+    .string()
+    .max(10)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+  id: z.string().uuid(),
+})
+export type TripGroupCursor = z.infer<typeof tripGroupCursorSchema>
+
 export function tripGroupStatusLabel(status: TripGroupStatus): string {
   return {
     draft: "Rascunho",
