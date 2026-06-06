@@ -27,12 +27,13 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
     .eq("id", submissionId)
   if (updateErr) throw updateErr
 
-  await supabase.from("submission_status_history").insert({
+  const { error: historyErr } = await supabase.from("submission_status_history").insert({
     submission_id: submissionId,
     from_status: current.status,
     to_status: parsed.toStatus,
     changed_by_user_id: userId,
   })
+  if (historyErr) throw historyErr
 
   revalidatePath(`/trips/${current.trip_group_id}`, "layout")
 }
@@ -52,13 +53,16 @@ export async function bulkUpdateSubmissionStatusAction(
   if (readErr) throw readErr
   for (const row of rows ?? []) {
     if (row.status === toStatus) continue
-    await supabase.from("trip_submissions").update({ status: toStatus }).eq("id", row.id)
-    await supabase.from("submission_status_history").insert({
+    const { error: updateErr } = await supabase.from("trip_submissions").update({ status: toStatus }).eq("id", row.id)
+    if (updateErr) throw updateErr
+
+    const { error: historyErr } = await supabase.from("submission_status_history").insert({
       submission_id: row.id,
       from_status: row.status,
       to_status: toStatus,
       changed_by_user_id: userId,
     })
+    if (historyErr) throw historyErr
   }
   revalidatePath(`/trips/${tripId}`, "layout")
 }

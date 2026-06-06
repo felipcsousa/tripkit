@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import { createClient } from "@/integrations/supabase/client"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
-import { publicSubmissionPayloadSchema } from "@/domains/leads"
+import { publicSubmissionPayloadSchema, validateRequiredCustomFields } from "@/domains/leads"
 
 interface Props {
   trip: TripGroupRow
@@ -85,6 +85,11 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
       notes: formData.get("notes") ? String(formData.get("notes")) : undefined,
     }
     const custom = extractCustomValues(formData, fields)
+    const requiredCustomFields = validateRequiredCustomFields(custom, fields)
+    if (!requiredCustomFields.success) {
+      setError("Preencha os campos obrigatórios e tente novamente.")
+      return
+    }
     const parsed = publicSubmissionPayloadSchema.safeParse({ fixed, custom })
     if (!parsed.success) {
       setError("Verifique os campos e tente novamente.")
