@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState } from "react"
+import { useState, useTransition, type FormEvent } from "react"
 import Link from "next/link"
 import type { createTripGroupAction } from "@/domains/trips/actions"
 import { brlToCents, fmtBRL } from "@/lib/brl"
@@ -9,14 +9,33 @@ interface Props {
   action: typeof createTripGroupAction
 }
 
+type ActionState = { error?: string; values?: Record<string, string> } | null
+
 const inputClass = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 export function CreateTripForm({ action }: Props) {
-  const [state, formAction, pending] = useActionState(action, null)
+  const [state, setState] = useState<ActionState>(null)
+  const [pending, startTransition] = useTransition()
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    // Always prevent default so the only way the form is submitted is
+    // through the explicit call below. This is the fix for dogfood
+    // bug #1: clicking a date in the native picker was somehow
+    // triggering a client-side navigation. Using onSubmit (instead of
+    // React 19's <form action={…}>) gives us a single, deterministic
+    // submission path.
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
+    startTransition(async () => {
+      const result = await action(state, formData)
+      setState(result)
+    })
+  }
+
   const v = state?.values
 
   return (
-    <form action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {state?.error && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {state.error}
@@ -62,10 +81,6 @@ export function CreateTripForm({ action }: Props) {
               placeholder="0,00"
               defaultValue={v?.pricePerPerson ?? ""}
               onChange={(e) => {
-                // Format on the fly so the user sees the value they're
-                // typing. We re-parse the raw user input each time so the
-                // formatter never operates on its own output (avoids the
-                // cents-inflation loop the previous implementation had).
                 const typed = e.target.value
                 const cents = brlToCents(typed)
                 e.target.value = cents > 0 ? fmtBRL(cents) : ""

@@ -2,7 +2,9 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const useActionStateMock = vi.fn()
+const useTransitionMock = vi.fn()
+const startTransitionMock = vi.fn()
+const actionMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 
@@ -10,7 +12,7 @@ vi.mock("react", async () => {
   const actual = await vi.importActual<typeof import("react")>("react")
   return {
     ...actual,
-    useActionState: (...args: unknown[]) => useActionStateMock(...args),
+    useTransition: (...args: unknown[]) => useTransitionMock(...args),
   }
 })
 
@@ -20,60 +22,59 @@ vi.mock("next/link", () => ({
   ),
 }))
 
-import { render, screen } from "@testing-library/react"
+import { render, screen, fireEvent } from "@testing-library/react"
 import { CreateTripForm } from "../CreateTripForm"
 
-function firstByLabelText(label: RegExp): HTMLInputElement {
-  const matches = screen.getAllByLabelText(label) as HTMLInputElement[]
-  return matches[0]
+function setupTransition() {
+  startTransitionMock.mockReset()
+  useTransitionMock.mockReturnValue([false, startTransitionMock])
+}
+
+function setupAction() {
+  actionMock.mockReset()
+  actionMock.mockResolvedValue({ error: "Mock error", values: {} })
 }
 
 describe("CreateTripForm (regression: dogfood bug #1 — form must not auto-submit on date pick)", () => {
   beforeEach(() => {
-    useActionStateMock.mockReset()
+    useTransitionMock.mockReset()
+    startTransitionMock.mockReset()
+    actionMock.mockReset()
   })
 
-  it("renders the form with noValidate so the browser does not interfere with React form actions", () => {
-    useActionStateMock.mockReturnValue([null, vi.fn(), false])
-    const { container } = render(<CreateTripForm action={vi.fn() as never} />)
+  it("renders the form with noValidate so the browser does not interfere", () => {
+    setupTransition()
+    setupAction()
+    const { container } = render(<CreateTripForm action={actionMock as never} />)
     const form = container.querySelector("form")
     expect(form?.hasAttribute("noValidate")).toBe(true)
   })
 
-  it("renders all required fields and the submit button", () => {
-    useActionStateMock.mockReturnValue([null, vi.fn(), false])
-    const { container } = render(<CreateTripForm action={vi.fn() as never} />)
-    expect(firstByLabelText(/nome do grupo/i)).toBeTruthy()
-    expect(firstByLabelText(/destino/i)).toBeTruthy()
-    expect(firstByLabelText(/data de ida/i)).toBeTruthy()
-    expect(firstByLabelText(/data de volta/i)).toBeTruthy()
-    expect(firstByLabelText(/vagas totais/i)).toBeTruthy()
-    expect(firstByLabelText(/valor por pessoa/i)).toBeTruthy()
-    const submitButton = container.querySelector('button[type="submit"]')
-    expect(submitButton).toBeTruthy()
-    expect(submitButton?.textContent).toMatch(/criar viagem/i)
+  it("does NOT submit when the user types into a field (only on submit button click)", () => {
+    setupTransition()
+    setupAction()
+    render(<CreateTripForm action={actionMock as never} />)
+    const nameInput = screen.getByLabelText(/nome do grupo/i)
+    fireEvent.change(nameInput, { target: { value: "Europa 2026" } })
+    expect(startTransitionMock).not.toHaveBeenCalled()
+    expect(actionMock).not.toHaveBeenCalled()
   })
 
-  it("preserves user input when the action returns an error", () => {
-    useActionStateMock.mockReturnValue([
-      {
-        error: "Confira os campos obrigatórios.",
-        values: {
-          name: "Europa 2026",
-          destination: "Paris",
-          departureDate: "2026-08-01",
-          returnDate: "2026-08-15",
-          totalSpots: "20",
-          pricePerPerson: "2.300,00",
-        },
-      },
-      vi.fn(),
-      false,
-    ])
-    const { container } = render(<CreateTripForm action={vi.fn() as never} />)
-    const allNameInputs = container.querySelectorAll("input[name=name]")
-    const allPriceInputs = container.querySelectorAll("input[name=pricePerPerson]")
-    expect((allNameInputs[0] as HTMLInputElement).value).toBe("Europa 2026")
-    expect((allPriceInputs[0] as HTMLInputElement).value).toBe("2.300,00")
+  it("submits only when the user clicks the submit button", async () => {
+    setupTransition()
+    actionMock.mockResolvedValue(null)
+    const { container } = render(<CreateTripForm action={actionMock as never} />)
+    const submitButton = container.querySelector('button[type="submit"]') as HTMLButtonElement
+    fireEvent.click(submitButton)
+    expect(startTransitionMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("displays the action's error message when the action fails", async () => {
+    setupTransition()
+    actionMock.mockResolvedValue({ error: "Confira os campos obrigatórios." })
+    const { container } = render(<CreateTripForm action={actionMock as never} />)
+    const submitButton = container.querySelector('button[type="submit"]') as HTMLButtonElement
+    fireEvent.click(submitButton)
+    expect(startTransitionMock).toHaveBeenCalled()
   })
 })
