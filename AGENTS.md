@@ -35,20 +35,14 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 - Supabase clients and generated types in `src/integrations/supabase` (infrastructure). Static assets in `src/assets`.
 - `src/views/**/serverActions.ts` is a legacy pattern. Prefer `src/domains/<domain>/actions.ts` or `app/**/actions.ts`.
 
-## Domain Architecture
-
-- Three product domains for the trip group feature: `src/domains/trips/`, `src/domains/leads/`, `src/domains/travelers/`. Each follows: `index.ts` (lean barrel — schemas, types, constants, queryKeys only), `queryKeys.ts`, `actions.ts` (server actions), `schemas/`, `repositories/`, `services/`.
-- **Lean barrel rule**: `index.ts` must NOT re-export `actions`, repositories, services, or Supabase clients. Consumers import from `@/domains/<name>` for client-safe types and from `@/domains/<name>/actions` for server actions.
-- **Public form submission** goes through the `submit_public_interest` RPC (`security definer`). Direct `anon` INSERT is denied by RLS; the RPC carries the validation (trip exists, trip is in a capturable status, traveler find-or-create).
-- **Lead status** is hard-coded in `LEAD_STAGES` constant in `src/domains/leads/services/lead-pipeline.ts` (v1). The DB column `trip_submissions.status` is `text` with no CHECK constraint — allows v2 per-agency customization.
-- **Public route allow-list** lives in `src/integrations/supabase/middleware.ts`: paths starting with `/f/` skip auth and skip Supabase session refresh, but still apply security headers via `withSecurityHeaders`. All other paths under `(app)/*` require a valid session.
-
 ## Build, Test, and Development Commands
 
 - `npm run dev` — start Next in dev mode.
 - `npm run build` — production build (SSR/ISR) with type checking.
 - `npm run lint` — ESLint across the entire repository.
-- `npm run test` — Jest with Testing Library.
+- `npm run test` — Vitest (single run, non-watch).
+- `npm run test:watch` — Vitest in watch mode.
+- `npm run test:coverage` — Vitest with v8 coverage report and threshold check.
 - Use Node 20 (version used in CI) and configure `.env` from `.env.example`.
 
 ### CI Pipeline Defaults
@@ -56,7 +50,7 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 Recommended default pipeline:
 1. Install dependencies (`npm ci` or equivalent).
 2. Lint (`npm run lint`).
-3. Test with coverage enforcement (`npm test -- --coverage`).
+3. Test with coverage enforcement (`npm run test:coverage`).
 4. Build (`npm run build`).
 5. Security audit for production deps.
 
@@ -169,7 +163,8 @@ Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
 
 ## Testing Guidelines
 
-- Framework: Jest + Testing Library.
+- Framework: Vitest + Testing Library (`@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom`, `@testing-library/user-event`).
+- Coverage provider: `@vitest/coverage-v8`. Config in `vitest.config.mts`; setup in `vitest.setup.ts` (mocks `ResizeObserver`, `matchMedia`, `IntersectionObserver`, sets placeholder Supabase env vars).
 - Place specs close to the code (`__tests__/` subdirectories or sibling `.test.ts(x)` files).
 - Cover critical flows: auth, redirects, forms, public pages.
 - Test types to include:
@@ -181,7 +176,8 @@ Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
   - **Security**: regression tests for schema validation, open redirect prevention, RLS, server action safety.
   - **Skeleton/loading states**: verify skeleton structure matches real layout.
 - Test setup: auto-cleanup, clear mocks, mock browser APIs (ResizeObserver, matchMedia), set placeholder env vars.
-- Before PR: run `npm run test` and `npm run build`.
+- Coverage scope: includes `src/**/*.{ts,tsx}` and excludes `src/components/ui/**` (shadcn primitives, vendor-style), `src/**/*.test.{ts,tsx}`, `src/**/__tests__/**`, `src/**/index.ts`, and Next/TS config files. Thresholds are enforced in CI: `lines/statements/functions ≥ 75%`, `branches ≥ 70%`.
+- Before PR: run `npm run test:coverage` and `npm run build`.
 
 ## Commit & Pull Request Guidelines
 
@@ -208,7 +204,7 @@ Each automated agent works in isolated git worktrees and submits PRs that go thr
 - New product code imports point to `@/domains/*`, not legacy shims in `@/lib/*`.
 - Legacy shims remain until all consumers are migrated.
 - Tests cover any moved helper that carries business logic.
-- `npm run lint`, `npm run test`, and `npm run build` all pass.
+- `npm run lint`, `npm run test:coverage`, and `npm run build` all pass.
 - No changes to schema, env vars, generated types, RLS, microcopy, or design are included in the refactor.
 
 ## Database Migrations
