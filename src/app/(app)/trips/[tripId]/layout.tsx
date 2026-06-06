@@ -18,9 +18,9 @@ export default async function TripLayout({ children, params }: {
       <nav className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
         {[
           { href: `/trips/${tripId}`, label: "Resumo" },
-          { href: `/trips/${tripId}?tab=form`, label: "Formulário público" },
-          { href: `/trips/${tripId}?tab=submissions`, label: "Submissões" },
-          { href: `/trips/${tripId}?tab=settings`, label: "Configurações" },
+          { href: `/trips/${tripId}/form`, label: "Formulário público" },
+          { href: `/trips/${tripId}/submissions`, label: "Submissões" },
+          { href: `/trips/${tripId}/settings`, label: "Configurações" },
         ].map((item) => (
           <Link
             key={item.href}

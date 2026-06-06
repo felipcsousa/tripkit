@@ -94,7 +94,7 @@ export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
                   {others.map((o) => (
                     <a
                       key={o.id}
-                      href={`/trips/${o.trip_group_id}?tab=submissions`}
+                      href={`/trips/${o.trip_group_id}/submissions`}
                       className="flex items-center justify-between rounded-md border border-border bg-background p-2.5 text-sm transition-colors hover:bg-muted/50"
                     >
                       <div>

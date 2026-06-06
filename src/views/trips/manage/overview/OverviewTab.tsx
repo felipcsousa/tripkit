@@ -31,7 +31,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
               : "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link_ href={`/trips/${trip.id}?tab=form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            <Link_ href={`/trips/${trip.id}/form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
               Configurar formulário
             </Link_>
             <a href={`/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer"
