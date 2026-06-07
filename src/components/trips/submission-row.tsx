@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation"
 import { MoreHorizontal, MessageCircle } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
