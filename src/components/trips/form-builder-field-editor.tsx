@@ -25,17 +25,25 @@ const TYPE_OPTIONS: { value: FormFieldType; label: string }[] = [
 
 export function FormBuilderFieldEditor({
   field,
+  editorId,
   onPatch,
   onDone,
   onArchive,
 }: {
   field: FormFieldRow
+  editorId?: string
   onPatch: (patch: FormBuilderFieldPatch) => void
   onDone: () => void
   onArchive: () => void
 }) {
   return (
-    <div className="mt-4 space-y-4 border-t border-border pt-4" data-testid="field-editor">
+    <section
+      role="region"
+      aria-label={`Editar campo ${field.label}`}
+      id={editorId}
+      className="mt-4 space-y-4 border-t border-border pt-4"
+      data-testid="field-editor"
+    >
       <div>
         <label htmlFor={`label-${field.id}`} className="text-sm font-medium">Rótulo</label>
         <input
@@ -86,6 +94,6 @@ export function FormBuilderFieldEditor({
         </Button>
         <Button onClick={onDone} size="sm">Concluído</Button>
       </div>
-    </div>
+    </section>
   )
 }

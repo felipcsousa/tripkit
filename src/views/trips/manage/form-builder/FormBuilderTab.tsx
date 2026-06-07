@@ -191,8 +191,8 @@ export function FormBuilderTab({
           onCardMoveUp={() => {}}
           onCardMoveDown={() => {}}
         />
-        <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
-          <Button onClick={() => setMobileAddOpen(true)} className="w-full">
+        <div className="sticky bottom-16 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <Button onClick={() => setMobileAddOpen(true)} className="w-full min-h-11">
             <Plus /> Adicionar campo
           </Button>
         </div>

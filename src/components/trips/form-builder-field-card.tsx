@@ -65,13 +65,15 @@ export function FormBuilderFieldCard({
 }) {
   const sortable = useSortable({ id: field.id, disabled: expanded })
 
+  const editorId = `editor-${field.id}`
+
   if (expanded) {
     return (
       <div
         data-testid="field-card-expanded"
         data-field-id={field.id}
         data-sort-order={field.sort_order}
-        className="rounded-xl border-2 border-primary bg-card p-5 shadow-sm"
+        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border-2 border-primary bg-card p-5 shadow-sm"
       >
         <div className="flex items-start gap-2">
           <GripVertical className="mt-1 size-4 text-muted-foreground" aria-hidden="true" />
@@ -91,7 +93,7 @@ export function FormBuilderFieldCard({
               <p className="mt-1 text-xs text-muted-foreground">{field.help_text}</p>
             )}
             <PreviewInput field={field} />
-            <FormBuilderFieldEditor field={field} onPatch={onPatch} onDone={onDone} onArchive={onArchive} />
+            <FormBuilderFieldEditor field={field} editorId={editorId} onPatch={onPatch} onDone={onDone} onArchive={onArchive} />
           </div>
         </div>
       </div>
@@ -110,6 +112,8 @@ export function FormBuilderFieldCard({
       data-sort-order={field.sort_order}
       data-sortable-id={field.id}
       data-dragging={sortable.isDragging || undefined}
+      aria-expanded={expanded}
+      aria-controls={editorId}
       className={cn(
         "group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/40 cursor-pointer",
         sortable.isDragging && "opacity-50 rotate-1 scale-[1.02] shadow-lg"

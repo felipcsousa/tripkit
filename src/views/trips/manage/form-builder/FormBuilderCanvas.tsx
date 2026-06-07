@@ -47,7 +47,7 @@ export function FormBuilderCanvas({
   onCardMoveDown: (id: string) => void
 }) {
   return (
-    <div className="flex-1 px-4 py-6 md:px-8" data-testid="form-builder-canvas">
+    <div className="flex-1 bg-dotted px-4 py-6 md:px-8" data-testid="form-builder-canvas">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos fixos (inclusos automaticamente)</p>
         {FIXED_FIELDS.map((f, idx) => (

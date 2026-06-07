@@ -47,6 +47,7 @@ function SidebarButton({
       data-testid="field-type-button"
       data-dragging={isDragging || undefined}
       data-draggable-id={`sidebar:${type}`}
+      aria-label={`Adicionar campo ${label}`}
       {...attributes}
       {...listeners}
       onClick={() => onAdd(type)}
@@ -78,9 +79,11 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar tipo de campo"
+            aria-label="Buscar tipo de campo"
             className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>

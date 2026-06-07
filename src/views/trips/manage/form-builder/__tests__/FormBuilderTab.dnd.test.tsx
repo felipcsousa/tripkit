@@ -27,7 +27,7 @@ describe("FormBuilderTab (DnD)", () => {
   it("adds a field at the end when its sidebar type is clicked (fallback for click-only)", async () => {
     vi.mocked(addFormFieldAction).mockResolvedValue({ ok: true, field: { ...active[0], id: "c-2", type: "email" } })
     render(<FormBuilderTab tripId="t-1" active={active} archived={[]} />)
-    fireEvent.click(screen.getByRole("button", { name: "Email" }))
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar campo Email" }))
     await waitFor(() => expect(addFormFieldAction).toHaveBeenCalledWith({ tripId: "t-1", type: "email", sortOrder: 1 }))
   })
 })

@@ -229,3 +229,12 @@
     @apply font-sans;
   }
 }
+
+@layer utilities {
+  .bg-dotted {
+    background-color: var(--background);
+    background-image: radial-gradient(circle, var(--border-subtle) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: 0 0;
+  }
+}

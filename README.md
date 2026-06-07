@@ -25,6 +25,7 @@ Next App Router under `src/app/`:
 - `(app)/...` — authenticated agency area, server components fetch via
   the Supabase client created in `src/integrations/supabase/server.ts`
 - `(public)/f/[agencySlug]/[tripSlug]` — public interest form, no auth
+- `(app)/trips/[tripId]/form` — Tally-style form builder for trip lead-capture forms
 - `api/...` — minimal API routes (most writes go through server actions)
 
 Product business logic lives in **domains** under `src/domains/<domain>/`.
@@ -47,6 +48,21 @@ External imports must use the public surface only:
 
 Never re-export server actions, repositories, or Supabase clients from a
 domain barrel.
+
+### Form Builder (Tab within `/trips/[tripId]`)
+
+The form builder is a Tally-style builder that lives in the
+`/trips/[tripId]/form` tab. It lets agency admins:
+
+- See 5 fixed lead-capture fields (locked, read-only) at the top of the canvas
+- Add custom fields from a categorized right sidebar (Texto / Escolha / Dados / Contato)
+- Edit fields inline with auto-save (debounced)
+- Reorder custom fields via drag-and-drop
+- Archive fields (with restore from a bottom section)
+- Use a mobile Drawer for the sidebar and a bottom sheet for the editor
+
+The data model is unchanged from the `trip_groups` ecosystem migration. See
+`docs/plans/2026-06-07-form-builder-tally-redesign.md` for the full design.
 
 `src/lib/` is reserved for cross-cutting infrastructure (`brl`, `utils`,
 `format`) and must not contain product rules, schemas, or Supabase calls.
