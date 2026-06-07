@@ -35,7 +35,7 @@ describe("FormBuilderTab", () => {
   it("adds a new field when a sidebar type is clicked", async () => {
     vi.mocked(addFormFieldAction).mockResolvedValue({ ok: true, field: { ...fields[0], id: "c-2", type: "email" } })
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
-    fireEvent.click(screen.getByRole("button", { name: "Email" }))
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar campo Email" }))
     await waitFor(() => expect(addFormFieldAction).toHaveBeenCalledWith({ tripId: "t-1", type: "email", sortOrder: 1 }))
   })
 

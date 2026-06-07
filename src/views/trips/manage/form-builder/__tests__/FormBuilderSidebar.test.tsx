@@ -24,7 +24,7 @@ describe("FormBuilderSidebar", () => {
   it("calls onAdd with the type when a button is clicked", () => {
     const onAdd = vi.fn()
     render(<FormBuilderSidebar onAdd={onAdd} />)
-    fireEvent.click(screen.getByRole("button", { name: "Resposta curta" }))
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar campo Resposta curta" }))
     expect(onAdd).toHaveBeenCalledWith<[FormFieldType]>("short_text")
   })
 

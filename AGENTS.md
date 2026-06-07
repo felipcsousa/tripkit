@@ -137,6 +137,18 @@ Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
 - Error sanitization uses an allowlist approach: never leak raw technical messages to users. Check against a blocklist of technical indicators (Error types, URLs, HTTP codes, library names). Unrecognized messages get a generic localized fallback string.
 - Provider mounts only a single `<Toaster />` instance.
 
+### Form Builder IA (Form tab at `/trips/[tripId]/form`)
+
+- Layout: right sidebar (4 categories: Texto/Escolha/Dados/Contato) + canvas (5 locked fixed fields on top, N custom fields below, archived section at bottom).
+- Field state: collapsed (preview) ↔ expanded (inline editor). At most 1 expanded.
+- Add: click sidebar type → adds at end; drag from sidebar → drops at specific position.
+- Reorder: drag from any point of a custom card; fixed cards are not draggable.
+- Save: debounced auto-save (~400ms). "Done" only collapses.
+- Mobile (< 768px): Drawer for sidebar, bottom sheet for editor.
+- Visual: dotted background, warm palette, Manrope — same as the rest of the app.
+
+This is the locked Tally-style IA. Do not regress to the Sheet-based add pattern.
+
 ## Security & Performance
 
 ### Security

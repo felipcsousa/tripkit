@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import {
   TextCursor, AlignLeft, CircleDot, CheckSquare, Hash, Calendar, Mail, Phone, Search,
 } from "lucide-react"
+import { useDraggable } from "@dnd-kit/core"
 import { cn } from "@/lib/utils"
 import type { FormFieldType } from "@/domains/trips"
 
@@ -26,6 +27,42 @@ const CATEGORIES: { label: string; items: { type: FormFieldType; label: string; 
   ]},
 ]
 
+function SidebarButton({
+  type,
+  label,
+  Icon,
+  onAdd,
+}: {
+  type: FormFieldType
+  label: string
+  Icon: typeof TextCursor
+  onAdd: (type: FormFieldType) => void
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `sidebar:${type}` })
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      data-testid="field-type-button"
+      data-dragging={isDragging || undefined}
+      data-draggable-id={`sidebar:${type}`}
+      aria-label={`Adicionar campo ${label}`}
+      {...attributes}
+      {...listeners}
+      onClick={() => onAdd(type)}
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-4 text-xs font-medium transition-colors",
+        "hover:border-primary/40 hover:bg-primary/5",
+        isDragging && "opacity-50 cursor-grabbing"
+      )}
+    >
+      <Icon className="size-5 text-muted-foreground" />
+      <span className="text-center leading-tight">{label}</span>
+    </button>
+  )
+}
+
 export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => void }) {
   const [query, setQuery] = useState("")
   const filtered = useMemo(() => {
@@ -42,9 +79,11 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar tipo de campo"
+            aria-label="Buscar tipo de campo"
             className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
@@ -55,19 +94,7 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{cat.label}</p>
             <div className="grid grid-cols-2 gap-2">
               {cat.items.map(({ type, label, Icon }) => (
-                <button
-                  key={type}
-                  type="button"
-                  data-testid="field-type-button"
-                  onClick={() => onAdd(type)}
-                  className={cn(
-                    "flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-4 text-xs font-medium transition-colors",
-                    "hover:border-primary/40 hover:bg-primary/5"
-                  )}
-                >
-                  <Icon className="size-5 text-muted-foreground" />
-                  <span className="text-center leading-tight">{label}</span>
-                </button>
+                <SidebarButton key={type} type={type} label={label} Icon={Icon} onAdd={onAdd} />
               ))}
             </div>
           </div>

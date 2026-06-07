@@ -15,7 +15,7 @@ describe("FormBuilderAddDrawer", () => {
     const onAdd = vi.fn()
     const onOpenChange = vi.fn()
     render(<FormBuilderAddDrawer open onOpenChange={onOpenChange} onAdd={onAdd} />)
-    fireEvent.click(screen.getByRole("button", { name: "Resposta curta" }))
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar campo Resposta curta" }))
     expect(onAdd).toHaveBeenCalledWith("short_text")
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
