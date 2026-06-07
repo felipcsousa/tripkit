@@ -142,26 +142,32 @@ export async function softDeleteTripGroupAction(tripId: string): Promise<void> {
   redirect("/trips")
 }
 
-export async function addFormFieldAction(tripId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export type AddFormFieldInput = {
+  tripId: string
+  type: import("./schemas/form-field").FormFieldType
+  sortOrder: number
+}
+export type AddFormFieldResult =
+  | { ok: true; field: import("./repositories/form-fields").FormFieldRow }
+  | { ok: false; error: string }
+
+export async function addFormFieldAction(input: AddFormFieldInput): Promise<AddFormFieldResult> {
   try {
-    const parsedOptions = parseFormFieldOptions(formData.get("options"))
-    if (!parsedOptions.ok) {
-      return { error: "Opcoes invalidas. Verifique a lista e tente novamente." }
-    }
-    await addFormField({
-      tripGroupId: tripId,
-      type: String(formData.get("type") ?? "short_text") as never,
-      label: String(formData.get("label") ?? ""),
-      placeholder: (formData.get("placeholder") as string) || null,
-      helpText: (formData.get("helpText") as string) || null,
-      isRequired: formData.get("isRequired") === "on",
-      sortOrder: formData.get("sortOrder") ? Number(formData.get("sortOrder")) : 0,
-      options: parsedOptions.value,
+    const field = await addFormField({
+      tripGroupId: input.tripId,
+      type: input.type,
+      label: "Sem rótulo",
+      placeholder: null,
+      helpText: null,
+      isRequired: false,
+      sortOrder: input.sortOrder,
+      options: null,
     })
-    return null
+    revalidatePath(`/trips/${input.tripId}`)
+    return { ok: true, field }
   } catch (err) {
     console.error("addFormFieldAction failed:", err)
-    return { error: "Nao foi possivel adicionar o campo." }
+    return { ok: false, error: "Não foi possível adicionar o campo." }
   }
 }
 
