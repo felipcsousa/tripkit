@@ -1,6 +1,9 @@
 "use client"
 
 import { GripVertical } from "lucide-react"
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { cn } from "@/lib/utils"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import { FormBuilderFieldEditor, type FormBuilderFieldPatch } from "./form-builder-field-editor"
 
@@ -60,6 +63,8 @@ export function FormBuilderFieldCard({
   onMoveUp?: () => void
   onMoveDown?: () => void
 }) {
+  const sortable = useSortable({ id: field.id, disabled: expanded })
+
   if (expanded) {
     return (
       <div
@@ -93,13 +98,24 @@ export function FormBuilderFieldCard({
     )
   }
 
+  /* eslint-disable react-hooks/refs -- useSortable returns reactive state, not traditional refs;
+     accessing transform, transition, isDragging, attributes, listeners during render is
+     the correct @dnd-kit pattern per https://docs.dndkit.com/presets/sortable */
   return (
     <div
+      ref={sortable.setNodeRef}
+      style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}
       data-testid="field-card-collapsed"
       data-field-id={field.id}
       data-sort-order={field.sort_order}
-      className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/40 cursor-pointer"
+      data-sortable-id={field.id}
+      data-dragging={sortable.isDragging || undefined}
+      className={cn(
+        "group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/40 cursor-pointer",
+        sortable.isDragging && "opacity-50 rotate-1 scale-[1.02] shadow-lg"
+      )}
       onClick={onClick}
+      {...sortable.attributes}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -116,6 +132,7 @@ export function FormBuilderFieldCard({
           onMoveDown()
         }
       }}
+      {...sortable.listeners}
     >
       <div className="flex items-center gap-2">
         <GripVertical className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
@@ -142,6 +159,7 @@ export function FormBuilderFieldCard({
       </div>
     </div>
   )
+  /* eslint-enable react-hooks/refs */
 }
 
 /**

@@ -79,3 +79,12 @@ af2fc53 feat(form-builder): add archived section component
 
 - Project-wide coverage thresholds (75/70%) are a **pre-existing gap** — same numbers on `main`. This PR does not regress them.
 - The new form-builder domain code has strong coverage. The main gaps are in `form-field-card.tsx` (collapsed-state rendering) and `FormBuilderSidebar.tsx` (search filter), both of which are visual/interactive features best validated during manual dogfooding.
+
+## PR 2 — Expected behavior — drag-and-drop
+
+- [ ] Drag a sidebar field type → drop between two existing cards → new card appears at that position (NOT at the end)
+- [ ] Drag a custom card to a different position → reorders persist after refresh
+- [ ] A thin yellow line appears between cards during drag, indicating the drop target
+- [ ] Drag preview: card scales up slightly, has a slight rotation, casts a shadow
+- [ ] Drag a fixed card → NOT draggable (it stays in place)
+- [ ] Drag an expanded (open) custom card → NOT draggable (it's disabled while editing)

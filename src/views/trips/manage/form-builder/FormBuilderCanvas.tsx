@@ -8,6 +8,18 @@ import { FormBuilderAddZone } from "@/components/trips/form-builder-add-zone"
 import { FormBuilderEmpty } from "@/components/trips/form-builder-empty"
 import { FormBuilderArchivedSection } from "@/components/trips/form-builder-archived-section"
 import type { FormBuilderFieldPatch } from "@/components/trips/form-builder-field-editor"
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { useDroppable } from "@dnd-kit/core"
+
+function FormBuilderDropZone({ id }: { id: string }) {
+  const { isOver, setNodeRef } = useDroppable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      className={`h-0.5 rounded-full transition-colors duration-150 ${isOver ? "bg-primary" : "bg-transparent"}`}
+    />
+  )
+}
 
 export function FormBuilderCanvas({
   active,
@@ -46,21 +58,28 @@ export function FormBuilderCanvas({
         {active.length === 0 ? (
           <FormBuilderEmpty />
         ) : (
-          <div className="space-y-3">
-            {active.map((field) => (
-              <FormBuilderFieldCard
-                key={field.id}
-                field={field}
-                expanded={expandedFieldId === field.id}
-                onClick={() => onCardClick(field.id)}
-                onPatch={(patch) => onPatch(field.id, patch)}
-                onDone={onDone}
-                onArchive={() => onArchive(field.id)}
-                onMoveUp={() => onCardMoveUp(field.id)}
-                onMoveDown={() => onCardMoveDown(field.id)}
-              />
-            ))}
-          </div>
+          <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-3">
+              {active.map((field, idx) => (
+                <div key={field.id}>
+                  <FormBuilderDropZone id={`drop-${field.id}`} />
+                  <FormBuilderFieldCard
+                    field={field}
+                    expanded={expandedFieldId === field.id}
+                    onClick={() => onCardClick(field.id)}
+                    onPatch={(patch) => onPatch(field.id, patch)}
+                    onDone={onDone}
+                    onArchive={() => onArchive(field.id)}
+                    onMoveUp={() => onCardMoveUp(field.id)}
+                    onMoveDown={() => onCardMoveDown(field.id)}
+                  />
+                  {idx === active.length - 1 && (
+                    <FormBuilderDropZone id="drop-end" />
+                  )}
+                </div>
+              ))}
+            </div>
+          </SortableContext>
         )}
 
         <FormBuilderAddZone onClick={onAddClick} />

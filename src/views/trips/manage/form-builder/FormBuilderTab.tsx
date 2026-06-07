@@ -3,12 +3,15 @@
 import { useState, useTransition, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
+import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { arrayMove } from "@dnd-kit/sortable"
 import { Button } from "@/components/ui/button"
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import {
   addFormFieldAction, updateFormFieldAction,
   archiveFormFieldAction, reinstateFormFieldAction,
+  reorderFormFieldsAction,
   type UpdateFormFieldPatch,
 } from "@/domains/trips/actions"
 import type { FormFieldType } from "@/domains/trips"
@@ -32,6 +35,67 @@ export function FormBuilderTab({
   const [, startTransition] = useTransition()
   const [mobileAddOpen, setMobileAddOpen] = useState(false)
   const [mobileEditOpen, setMobileEditOpen] = useState(false)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor)
+  )
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active: draggedItem, over } = event
+    if (!over) return
+
+    const overId = String(over.id)
+    const dropFieldId = overId.startsWith("drop-") ? overId.slice(5) : null
+
+    if (String(draggedItem.id).startsWith("sidebar:")) {
+      const type = String(draggedItem.id).replace("sidebar:", "") as FormFieldType
+      let insertAt: number
+      if (dropFieldId === "end") {
+        insertAt = active.length
+      } else if (dropFieldId) {
+        insertAt = active.findIndex((f) => f.id === dropFieldId)
+      } else {
+        insertAt = active.findIndex((f) => f.id === overId)
+      }
+      if (insertAt === -1) insertAt = active.length
+      startTransition(async () => {
+        const result = await addFormFieldAction({ tripId, type, sortOrder: insertAt })
+        if (result.ok) {
+          const next = [...active]
+          next.splice(insertAt, 0, { ...result.field, responseCount: 0 })
+          const orderedIds = next.map((f) => f.id)
+          await reorderFormFieldsAction(tripId, orderedIds)
+          router.refresh()
+        }
+      })
+      return
+    }
+
+    const fromId = String(draggedItem.id)
+    if (dropFieldId && dropFieldId !== "end") {
+      const fromIdx = active.findIndex((f) => f.id === fromId)
+      const toIdx = active.findIndex((f) => f.id === dropFieldId)
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return
+      const reordered = arrayMove(active, fromIdx, toIdx)
+      startTransition(async () => {
+        await reorderFormFieldsAction(tripId, reordered.map((f) => f.id))
+        router.refresh()
+      })
+      return
+    }
+
+    const toId = overId
+    if (fromId === toId) return
+    const fromIdx = active.findIndex((f) => f.id === fromId)
+    const toIdx = active.findIndex((f) => f.id === toId)
+    if (fromIdx < 0 || toIdx < 0) return
+    const reordered = arrayMove(active, fromIdx, toIdx)
+    startTransition(async () => {
+      await reorderFormFieldsAction(tripId, reordered.map((f) => f.id))
+      router.refresh()
+    })
+  }
 
   const expandedField = useMemo(
     () => active.find((f) => f.id === expandedFieldId) ?? null,
@@ -91,6 +155,7 @@ export function FormBuilderTab({
   }
 
   return (
+    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
     <div className="md:flex md:items-start" data-testid="form-builder-tab">
       <div className="hidden md:block md:flex-1">
         <FormBuilderCanvas
@@ -143,5 +208,6 @@ export function FormBuilderTab({
         onArchive={() => expandedFieldId && onArchive(expandedFieldId)}
       />
     </div>
+    </DndContext>
   )
 }
