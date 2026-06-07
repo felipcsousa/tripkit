@@ -16,6 +16,7 @@ import {
   updateTripGroupSettings,
 } from "./services/trip-groups"
 import { parseFormFieldOptions } from "./schemas/form-field"
+import { createClient } from "@/integrations/supabase/server"
 
 type ActionState = { error?: string; values?: Record<string, string> } | null
 
@@ -203,4 +204,35 @@ export async function reinstateFormFieldAction(tripId: string, fieldId: string):
 
 export async function reorderFormFieldsAction(tripId: string, orderedIds: string[]): Promise<void> {
   await reorderFormFields(tripId, orderedIds)
+}
+
+export type UpdateFormFieldPatch = Partial<{
+  label: string
+  placeholder: string | null
+  help_text: string | null
+  is_required: boolean
+  type: import("./schemas/form-field").FormFieldType
+  options: { value: string; label: string }[] | null
+}>
+
+export type UpdateFormFieldResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+export async function updateFormFieldAction(
+  fieldId: string,
+  patch: UpdateFormFieldPatch
+): Promise<UpdateFormFieldResult> {
+  try {
+    const supabase = await createClient()
+    const { error } = await supabase
+      .from("form_fields")
+      .update(patch)
+      .eq("id", fieldId)
+    if (error) throw error
+    return { ok: true }
+  } catch (err) {
+    console.error("updateFormFieldAction failed:", err)
+    return { ok: false, error: "Não foi possível salvar o campo." }
+  }
 }
