@@ -92,7 +92,20 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
     })
 
     if (rpcError) {
+      console.error("create_agency_for_user failed", {
+        email: parsed.data.email,
+        code: rpcError.code,
+        message: rpcError.message,
+      })
       return { error: "Nao foi possivel criar a agencia. Tente novamente.", values }
+    }
+  } else {
+    console.error("signUp returned no user (auto-confirm expected to be ON)", {
+      email: parsed.data.email,
+    })
+    return {
+      error: "Conta criada, mas houve um problema. Faca login e tente novamente.",
+      values,
     }
   }
 

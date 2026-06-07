@@ -3,7 +3,8 @@
 import { useState, useTransition, type FormEvent } from "react"
 import Link from "next/link"
 import type { createTripGroupAction } from "@/domains/trips/actions"
-import { brlToCents, fmtBRL } from "@/lib/brl"
+import { brlToCents } from "@/lib/brl"
+import { CurrencyInput } from "@/components/ui/currency-input"
 
 interface Props {
   action: typeof createTripGroupAction
@@ -16,23 +17,29 @@ const inputClass = "h-10 w-full rounded-md border border-input bg-card px-3 text
 export function CreateTripForm({ action }: Props) {
   const [state, setState] = useState<ActionState>(null)
   const [pending, startTransition] = useTransition()
+  const [priceCents, setPriceCents] = useState<number>(0)
+  const [lastSeenPrice, setLastSeenPrice] = useState<string | undefined>(undefined)
+
+  const v = state?.values
+
+  if (v?.pricePerPerson !== lastSeenPrice) {
+    setLastSeenPrice(v?.pricePerPerson)
+    if (v?.pricePerPerson !== undefined) {
+      setPriceCents(brlToCents(v.pricePerPerson))
+    }
+  }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    // Always prevent default so the only way the form is submitted is
-    // through the explicit call below. This is the fix for dogfood
-    // bug #1: clicking a date in the native picker was somehow
-    // triggering a client-side navigation. Using onSubmit (instead of
-    // React 19's <form action={…}>) gives us a single, deterministic
-    // submission path.
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
+    if (priceCents > 0) {
+      formData.set("pricePerPerson", formatPriceForSubmit(priceCents))
+    }
     startTransition(async () => {
       const result = await action(state, formData)
       setState(result)
     })
   }
-
-  const v = state?.values
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -70,24 +77,14 @@ export function CreateTripForm({ action }: Props) {
         </div>
         <div className="space-y-2">
           <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
-            <input
-              id="pricePerPerson"
-              name="pricePerPerson"
-              type="text"
-              inputMode="decimal"
-              required
-              placeholder="0,00"
-              defaultValue={v?.pricePerPerson ?? ""}
-              onChange={(e) => {
-                const typed = e.target.value
-                const cents = brlToCents(typed)
-                e.target.value = cents > 0 ? fmtBRL(cents) : ""
-              }}
-              className="h-10 w-full rounded-md border border-input bg-card pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
+          <CurrencyInput
+            id="pricePerPerson"
+            name="pricePerPerson"
+            value={priceCents}
+            onChange={setPriceCents}
+            required
+            placeholder="0,00"
+          />
         </div>
       </div>
 
@@ -105,4 +102,11 @@ export function CreateTripForm({ action }: Props) {
       </div>
     </form>
   )
+}
+
+function formatPriceForSubmit(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 }

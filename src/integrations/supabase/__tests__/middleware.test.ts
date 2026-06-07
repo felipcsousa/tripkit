@@ -110,4 +110,14 @@ describe("updateSession CSP (regression: Codex P2 - allow configured Supabase or
     expect(csp).toMatch(/connect-src[^;]*https:\/\/\*\.supabase\.co/)
     expect(csp).toMatch(/connect-src[^;]*wss:\/\/\*\.supabase\.co/)
   })
+
+  it("allows Adobe Typekit in font-src and style-src (suppresses browser-extension CSP noise)", async () => {
+    // The app does not load anything from use.typekit.net, but browser
+    // extensions and user-stylesheets sometimes do. The CSP must allow
+    // it so the console stays clean and there is no functional impact.
+    const response = await updateSession(makeRequest("/f/agencia/trip"))
+    const csp = response.headers.get("Content-Security-Policy") ?? ""
+    expect(csp).toMatch(/font-src[^;]*https:\/\/use\.typekit\.net/)
+    expect(csp).toMatch(/style-src[^;]*https:\/\/use\.typekit\.net/)
+  })
 })

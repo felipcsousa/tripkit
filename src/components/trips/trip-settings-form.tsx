@@ -1,8 +1,10 @@
 "use client"
 
-import { useActionState } from "react"
+import { useState, useActionState } from "react"
 import { Lock } from "lucide-react"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import { brlToCents } from "@/lib/brl"
+import { CurrencyInput } from "@/components/ui/currency-input"
 
 type UpdateActionState = { error?: string; values?: Record<string, string> } | null
 type UpdateAction = (_prev: UpdateActionState, formData: FormData) => Promise<UpdateActionState>
@@ -15,15 +17,20 @@ interface Props {
   action: UpdateAction
 }
 
-function fmtBRL(cents: number) {
-  return (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
 const inputClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 export function TripSettingsForm({ trip, isPublished, action }: Props) {
   const [state, formAction, pending] = useActionState<UpdateActionState, FormData>(action, null)
   const v = state?.values
+  const [priceCents, setPriceCents] = useState<number>(trip.price_per_person_cents)
+  const [lastSeenPrice, setLastSeenPrice] = useState<string | undefined>(undefined)
+
+  if (v?.pricePerPerson !== lastSeenPrice) {
+    setLastSeenPrice(v?.pricePerPerson)
+    if (v?.pricePerPerson !== undefined) {
+      setPriceCents(brlToCents(v.pricePerPerson))
+    }
+  }
 
   return (
     <form action={formAction} className="space-y-5 rounded-lg border border-border bg-card p-5">
@@ -57,16 +64,15 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
         </div>
         <div className="space-y-2">
           <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
-            <input id="pricePerPerson" name="pricePerPerson" type="text" inputMode="decimal"
-              defaultValue={v?.pricePerPerson ?? fmtBRL(trip.price_per_person_cents)}
-              onChange={(e) => {
-                const d = e.target.value.replace(/\D/g, "")
-                e.target.value = d ? fmtBRL(parseInt(d, 10)) : ""
-              }}
-              className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          </div>
+          <CurrencyInput
+            id="pricePerPerson"
+            name="pricePerPerson"
+            value={priceCents}
+            onChange={setPriceCents}
+            placeholder="0,00"
+            wrapperClassName="relative"
+            inputClassName="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
         </div>
       </div>
       <div className="space-y-2">

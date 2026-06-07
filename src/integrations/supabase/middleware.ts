@@ -52,9 +52,9 @@ function buildCsp(): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://use.typekit.net",
     "img-src 'self' data: https:",
-    "font-src 'self' data:",
+    "font-src 'self' data: https://use.typekit.net",
     // Configured origin (works for local dev + self-hosted) PLUS the
     // hosted Supabase wildcard (covers the hosted project + storage
     // CDN if the configured origin is the same). Order matters only
