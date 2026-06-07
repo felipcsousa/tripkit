@@ -1,0 +1,120 @@
+name: Probe MiniMax M3 Latency
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: probe-m3-latency
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  probe:
+    name: M3 small-payload latency probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run probe
+        env:
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+        run: |
+          node <<'NODE'
+          const url = 'https://api.minimaxi.chat/v1/chat/completions';
+
+          // 500-char system prompt (representative: short review instructions)
+          const systemPrompt =
+            'You are a strict code reviewer. Be brief. ' +
+            'List at most 3 issues, one per line, format: [SEVERITY] file:line — issue.';
+
+          // ~2.5KB fake diff (representative of one chunk worth of code review input)
+          const userMessage =
+            'Please review this diff:\n\n' +
+            '### src/example.ts (modified)\n```diff\n' +
+            Array(80).fill('+const x = 1; // some line of code being added').join('\n') +
+            '\n```';
+
+          const payload = {
+            model: 'MiniMax-M3',
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userMessage },
+            ],
+            max_tokens: 500,
+          };
+
+          const totalInputChars = systemPrompt.length + userMessage.length;
+          console.log(`Input size: ${totalInputChars} chars (sys=${systemPrompt.length}, user=${userMessage.length})`);
+          console.log(`Model: MiniMax-M3`);
+          console.log(`Max output tokens: 500`);
+          console.log('');
+
+          const start = Date.now();
+          let response;
+          try {
+            response = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.MINIMAX_API_KEY}`,
+              },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(8 * 60 * 1000),
+            });
+          } catch (err) {
+            const elapsed = Date.now() - start;
+            console.log(`### RESULT: FAILED`);
+            console.log(`Elapsed: ${(elapsed / 1000).toFixed(1)}s`);
+            console.log(`Error: ${err.message}`);
+            console.log(`Error name: ${err.name}`);
+            process.exit(1);
+          }
+
+          const elapsed = Date.now() - start;
+          console.log(`Elapsed: ${(elapsed / 1000).toFixed(1)}s`);
+          console.log(`HTTP status: ${response.status}`);
+
+          if (!response.ok) {
+            const errText = await response.text();
+            console.log(`### RESULT: HTTP_ERROR`);
+            console.log(`Error body: ${errText.slice(0, 500)}`);
+            process.exit(1);
+          }
+
+          const text = await response.text();
+          let data;
+          try {
+            data = JSON.parse(text);
+          } catch {
+            console.log(`### RESULT: INVALID_JSON`);
+            console.log(`Response body: ${text.slice(0, 500)}`);
+            process.exit(1);
+          }
+
+          const choice = data.choices?.[0];
+          const content = choice?.message?.content ?? '';
+          const usage = data.usage ?? {};
+
+          console.log('');
+          console.log(`### RESULT: SUCCESS`);
+          console.log(`Elapsed:        ${(elapsed / 1000).toFixed(1)}s`);
+          console.log(`Prompt tokens:  ${usage.prompt_tokens ?? '?'}`);
+          console.log(`Completion toks:${usage.completion_tokens ?? '?'}`);
+          console.log(`Total tokens:   ${usage.total_tokens ?? '?'}`);
+          console.log(`Content length: ${content.length} chars`);
+          console.log(`Finish reason:  ${choice?.finish_reason ?? '?'}`);
+          console.log('');
+          console.log('--- Response preview ---');
+          console.log(content.slice(0, 400));
+
+          if (elapsed > 5 * 60 * 1000) {
+            console.log('');
+            console.log('### DIAGNOSIS: Hit 5-min wall. M3 is slow even on small input. Chunking will not help.');
+          } else if (elapsed > 2 * 60 * 1000) {
+            console.log('');
+            console.log('### DIAGNOSIS: M3 takes 2-5 min on small input. Chunking in parallel (3-5 chunks) is borderline viable.');
+          } else {
+            console.log('');
+            console.log('### DIAGNOSIS: M3 responds fast on small input. Chunking in parallel is viable.');
+          }
+          NODE
