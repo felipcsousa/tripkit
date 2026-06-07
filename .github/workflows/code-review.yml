@@ -18,10 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: MiniMax Code Review
-        uses: tarmojussila/minimax-code-review@v0.4.0
+        timeout-minutes: 20
+        uses: ./.github/actions/tripkit-code-review
         with:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_MODEL: MiniMax-M3
+          REQUEST_TIMEOUT_MS: 900000
           MINIMAX_REVIEWER_NAME: TripKit CI Code Review
           MINIMAX_SYSTEM_PROMPT: |
             You are the CI code review agent for the TripKit repository.

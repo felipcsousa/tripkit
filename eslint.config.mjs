@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Test artifacts
     "coverage/**",
+    // Composite actions vendored under .github/actions/** are CommonJS
+    // (forked from upstream) and intentionally don't follow the project's
+    // TypeScript import rules. Lint them with their own toolchain if needed.
+    ".github/actions/**",
   ]),
 ]);
 
