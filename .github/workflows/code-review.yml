@@ -26,6 +26,7 @@ jobs:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_MODEL: MiniMax-M3
           REQUEST_TIMEOUT_MS: 900000
+          MAX_DIFF_CHARS: 25000
           MINIMAX_REVIEWER_NAME: TripKit CI Code Review
           MINIMAX_SYSTEM_PROMPT: |
             You are the CI code review agent for TripKit (Next.js App Router + React + Supabase SSR + Zod + Tailwind + shadcn-style UI + Vitest + Testing Library, domain-oriented). Review PRs before merge. Catch real risks that lint/typecheck/tests/build miss. Do not rewrite code, restyle UI, or suggest broad architecture changes.
