@@ -28,6 +28,14 @@ inputs:
     description: "MiniMax API request timeout in milliseconds. Default 900000 (15 min) — 3x the upstream hardcoded 300000."
     required: false
     default: "900000"
+  CHUNK_SIZE_CHARS:
+    description: "Max characters of diff per chunk. Diffs larger than this are split into multiple parallel API calls and merged via a META review call. Set to 0 to disable chunking. Default 8000."
+    required: false
+    default: "8000"
+  CHUNK_PARALLEL:
+    description: "Run chunk reviews in parallel via Promise.allSettled. Set to 'false' for sequential. Default 'true'."
+    required: false
+    default: "true"
   GITHUB_TOKEN:
     description: "GitHub token for API access"
     required: false
