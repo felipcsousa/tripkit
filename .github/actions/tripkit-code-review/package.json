@@ -1,6 +1,6 @@
 {
   "name": "tripkit-code-review",
-  "version": "0.4.0-tripkit.2",
+  "version": "0.4.0-tripkit.3",
   "description": "AI-powered code review GitHub Action using MiniMax (TripKit fork with configurable REQUEST_TIMEOUT_MS).",
   "main": "src/index.js",
   "scripts": {

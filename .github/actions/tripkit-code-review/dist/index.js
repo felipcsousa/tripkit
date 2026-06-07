@@ -31842,21 +31842,20 @@ const COMMENT_MARKER = '<!-- minimax-code-review -->';
 const MAX_RESPONSE_SIZE = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = parseInt(core.getInput('REQUEST_TIMEOUT_MS'), 10) || 900_000;
 
-const META_USER_PROMPT = `You previously produced {N} partial reviews of the same pull request (the diff was too large for a single review call). Merge them into a single coherent review.
+const META_USER_PROMPT = `You produced {N} partial reviews of the same PR. Merge them into ONE concise review.
 
-Merge rules:
-- Deduplicate findings: the same issue may appear in two chunks if it affects multiple files. Keep only one entry per unique issue, list all affected files.
-- Pick the worst overall verdict (BLOCKER beats MAJOR beats MINOR beats none):
-  - any BLOCKER → "❌ Request changes"
-  - else any MAJOR → "🟠 Needs attention"
-  - else only MINOR/QUESTION → "⚠️ Approve with comments"
-  - else no findings → "✅ Approve"
-- Reorganize findings by severity (BLOCKER → MAJOR → MINOR → QUESTIONS).
-- Merge "Positive notes" from all chunks (deduplicate).
-- Produce a single final review that follows the exact output format the partial reviews used.
+Strict output rules:
+- Verdict: 1 emoji + label, on a single line. No preamble.
+- Findings: one line each, format "**file:line — issue**". No sub-bullets (no Risk/Why it matters/Suggested fix/Test required sections). Group by severity using these exact section headings: ### BLOCKER, ### MAJOR, ### MINOR, ### QUESTIONS. Omit a section if it has no entries.
+- Positive notes: at most 5, one line each. Omit the section entirely if there are none.
+- Final recommendation: 1-2 sentences max.
+- Output ONLY the final review. No chain-of-thought, no <think> blocks, no meta-commentary.
 
-Partial reviews to merge:
+Merge logic:
+- Deduplicate findings (same issue across chunks → one entry, list all affected files).
+- Worst verdict wins: any BLOCKER→"❌ Request changes", else any MAJOR→"🟠 Needs attention", else only MINOR/QUESTION→"⚠️ Approve with comments", else no findings→"✅ Approve".
 
+Partial reviews:
 `;
 
 function matchesPattern(filename, pattern) {
@@ -31952,8 +31951,8 @@ function splitIntoChunks(files, chunkSizeChars) {
 function buildChunkPrompt(files, chunkSizeChars, totalChunks, chunkIndex) {
   const diff = buildDiff(files, chunkSizeChars);
   const header = totalChunks > 1
-    ? `Please review chunk ${chunkIndex + 1} of ${totalChunks} of this pull request. Each chunk is reviewed independently and merged afterwards — focus only on issues within the files shown below; do not invent issues from files you cannot see.\n\n`
-    : `Please review this pull request:\n\n`;
+    ? `Review chunk ${chunkIndex + 1} of ${totalChunks} of this PR. Focus on the files below; do not invent issues from files you cannot see. Be concise: one line per finding (file:line — issue), at most 5 positive notes (omit if none), 1-2 sentence final recommendation. No chain-of-thought, no preamble.\n\n`
+    : `Review this PR. Be concise: one line per finding (file:line — issue), at most 5 positive notes (omit if none), 1-2 sentence final recommendation. No chain-of-thought, no preamble.\n\n`;
   return header + diff;
 }
 
@@ -32037,6 +32036,10 @@ async function reviewChunksInParallel(apiKey, model, systemPrompt, chunks, paral
 function buildMetaPrompt(partialReviews) {
   return META_USER_PROMPT.replace('{N}', String(partialReviews.length))
     + partialReviews.map((r, i) => `### Review of chunk ${i + 1} of ${partialReviews.length}\n\n${r}`).join('\n\n');
+}
+
+function stripThinkBlock(text) {
+  return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
 async function run() {
@@ -32125,6 +32128,7 @@ async function run() {
     }
   }
 
+  review = stripThinkBlock(review);
   const body = `## ${reviewerName}\n\n${review}\n\n${COMMENT_MARKER}`;
 
   const { data: comments } = await octokit.rest.issues.listComments({
