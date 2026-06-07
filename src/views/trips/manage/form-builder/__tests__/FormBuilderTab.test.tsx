@@ -74,4 +74,24 @@ describe("FormBuilderTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Arquivar" }))
     await waitFor(() => expect(archiveFormFieldAction).toHaveBeenCalledWith("t-1", "c-1"), { timeout: 3000 })
   })
+
+  // --- dogfood bug #13: options patches from the editor must reach the action ---
+  const choiceField = { ...fields[0], id: "c-choice", type: "single_choice" as const, label: "Estilo", options: null }
+  const choiceFields: (FormFieldRow & { responseCount: number })[] = [choiceField]
+
+  it("auto-saves options patches when 'Adicionar opção' is clicked (dogfood bug #13: missing options mapping)", async () => {
+    vi.useFakeTimers()
+    vi.mocked(updateFormFieldAction).mockResolvedValue({ ok: true })
+    render(<FormBuilderTab tripId="t-1" active={choiceFields} archived={[]} />)
+    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar opção/i }))
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await vi.runAllTimersAsync()
+    })
+    expect(updateFormFieldAction).toHaveBeenCalledWith(
+      "c-choice",
+      expect.objectContaining({ options: expect.arrayContaining([expect.objectContaining({ label: "" })]) })
+    )
+  })
 })

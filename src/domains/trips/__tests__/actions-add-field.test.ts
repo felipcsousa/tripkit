@@ -66,4 +66,22 @@ describe("addFormFieldAction (new signature)", () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error).toBe("Não foi possível adicionar o campo.")
   })
+
+  it("creates a single_choice field even when no options are provided (dogfood bug #13: schema was rejecting initial create)", async () => {
+    const result = await addFormFieldAction({
+      tripId: TRIP_ID,
+      type: "single_choice",
+      sortOrder: 2,
+    })
+    expect(result.ok).toBe(true)
+  })
+
+  it("creates a multi_choice field even when no options are provided (same flow as single_choice)", async () => {
+    const result = await addFormFieldAction({
+      tripId: TRIP_ID,
+      type: "multi_choice",
+      sortOrder: 3,
+    })
+    expect(result.ok).toBe(true)
+  })
 })

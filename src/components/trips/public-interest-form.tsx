@@ -13,41 +13,42 @@ interface Props {
 
 function FieldInput({ field }: { field: FormFieldRow }) {
   const base = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  const inputId = `field_${field.id}`
   switch (field.type) {
     case "long_text":
-      return <textarea name={`field_${field.id}`} placeholder={field.placeholder ?? ""} required={field.is_required} rows={4} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+      return <textarea id={inputId} name={inputId} placeholder={field.placeholder ?? ""} required={field.is_required} rows={4} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
     case "number":
-      return <input type="number" name={`field_${field.id}`} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
+      return <input id={inputId} type="number" name={inputId} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
     case "date":
-      return <input type="date" name={`field_${field.id}`} required={field.is_required} className={base} />
+      return <input id={inputId} type="date" name={inputId} required={field.is_required} className={base} />
     case "email":
-      return <input type="email" name={`field_${field.id}`} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
+      return <input id={inputId} type="email" name={inputId} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
     case "phone":
-      return <input type="tel" name={`field_${field.id}`} placeholder={field.placeholder ?? "(11) 99999-9999"} required={field.is_required} className={base} />
+      return <input id={inputId} type="tel" name={inputId} placeholder={field.placeholder ?? "(11) 99999-9999"} required={field.is_required} className={base} />
     case "single_choice":
       return (
-        <div className="space-y-2">
+        <fieldset className="space-y-2" aria-required={field.is_required || undefined}>
           {field.options?.map((opt) => (
             <label key={opt.value} className="flex items-center gap-2 text-sm">
-              <input type="radio" name={`field_${field.id}`} value={opt.value} required={field.is_required} />
+              <input type="radio" name={inputId} value={opt.value} required={field.is_required} />
               {opt.label}
             </label>
           ))}
-        </div>
+        </fieldset>
       )
     case "multi_choice":
       return (
-        <div className="space-y-2">
+        <fieldset className="space-y-2">
           {field.options?.map((opt) => (
             <label key={opt.value} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name={`field_${field.id}`} value={opt.value} />
+              <input type="checkbox" name={inputId} value={opt.value} />
               {opt.label}
             </label>
           ))}
-        </div>
+        </fieldset>
       )
     default:
-      return <input type="text" name={`field_${field.id}`} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
+      return <input id={inputId} type="text" name={inputId} placeholder={field.placeholder ?? ""} required={field.is_required} className={base} />
   }
 }
 
@@ -149,9 +150,9 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
         <div className="space-y-4 border-t border-border pt-4">
           {fields.map((field) => (
             <div key={field.id} className="space-y-2">
-              <label className="text-sm font-medium">
+              <label htmlFor={`field_${field.id}`} className="text-sm font-medium">
                 {field.label}
-                {field.is_required && <span className="ml-1 text-destructive">*</span>}
+                {field.is_required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
               </label>
               {field.help_text && <p className="text-xs text-muted-foreground">{field.help_text}</p>}
               <FieldInput field={field} />

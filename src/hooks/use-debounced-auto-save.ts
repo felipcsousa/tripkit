@@ -45,15 +45,23 @@ export function useDebouncedAutoSave<T extends object>(
 
   const patch = useCallback(
     (next: T) => {
-      pending.current = next
-      debounced(next)
+      // Shallow-merge sequential patches so the eventual save carries
+      // every key the caller has touched. Without this, rapid edits to
+      // different keys (e.g. label then type) lose all but the latest
+      // key on persist (dogfood bug #17).
+      pending.current = { ...(pending.current ?? ({} as T)), ...next }
+      debounced(pending.current)
     },
     [debounced]
   )
 
   const flush = useCallback(() => {
-    pending.current = null
-    debounced.flush()
+    if (pending.current) {
+      debounced.flush()
+      pending.current = null
+    } else {
+      debounced.cancel()
+    }
   }, [debounced])
 
   return { status, error, patch, flush }

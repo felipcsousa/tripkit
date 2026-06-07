@@ -35,6 +35,12 @@ export function FormBuilderTab({
   const [, startTransition] = useTransition()
   const [mobileAddOpen, setMobileAddOpen] = useState(false)
   const [mobileEditOpen, setMobileEditOpen] = useState(false)
+  // Pending (uncommitted) patches for optimistic UI: when the user edits a
+  // field, the change must appear in the canvas immediately even though the
+  // debounced auto-save hasn't hit the DB yet (dogfood bug #14: without this,
+  // adding a new option to a choice field only becomes visible after a
+  // page refresh, which is a broken UX).
+  const [pendingPatches, setPendingPatches] = useState<Record<string, UpdateFormFieldPatch>>({})
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -102,6 +108,24 @@ export function FormBuilderTab({
     [active, expandedFieldId]
   )
 
+  // Merge active fields with any pending (uncommitted) patches so the
+  // editor and the canvas reflect the user's edits immediately.
+  // Without this, adding an option to a choice field shows nothing until
+  // the debounced save lands and the page is reloaded.
+  const displayActive = useMemo(
+    () => active.map((f) => {
+      const pending = pendingPatches[f.id]
+      return pending ? ({ ...f, ...pending } as typeof f) : f
+    }),
+    [active, pendingPatches]
+  )
+
+  const expandedFieldWithPending = useMemo(() => {
+    if (!expandedField) return null
+    const pending = pendingPatches[expandedField.id]
+    return pending ? ({ ...expandedField, ...pending } as typeof expandedField) : expandedField
+  }, [expandedField, pendingPatches])
+
   const save = async (patch: UpdateFormFieldPatch) => {
     if (!expandedFieldId) return { ok: true as const }
     return updateFormFieldAction(expandedFieldId, patch)
@@ -120,11 +144,25 @@ export function FormBuilderTab({
 
   const onPatch = (id: string, p: FormBuilderFieldPatch) => {
     if (id !== expandedFieldId) setExpandedFieldId(id)
+    // Optimistic UI: update the pending patch map so the canvas re-renders
+    // with the new value before the debounced save completes.
+    setPendingPatches((prev) => {
+      const current = prev[id] ?? {}
+      const next: UpdateFormFieldPatch = { ...current }
+      if (p.label !== undefined) next.label = p.label
+      if (p.help_text !== undefined) next.help_text = p.help_text
+      if (p.type !== undefined) next.type = p.type
+      if (p.is_required !== undefined) next.is_required = p.is_required
+      if (p.options !== undefined) next.options = p.options
+      return { ...prev, [id]: next }
+    })
+    // Schedule debounced save with the merged patch.
     const mapped: UpdateFormFieldPatch = {}
     if (p.label !== undefined) (mapped as { label?: string }).label = p.label
     if (p.help_text !== undefined) (mapped as { help_text?: string | null }).help_text = p.help_text
     if (p.type !== undefined) (mapped as { type?: FormFieldType }).type = p.type
     if (p.is_required !== undefined) (mapped as { is_required?: boolean }).is_required = p.is_required
+    if (p.options !== undefined) (mapped as { options?: { value: string; label: string }[] | null }).options = p.options
     patch(mapped)
   }
 
@@ -132,6 +170,9 @@ export function FormBuilderTab({
     flush()
     setExpandedFieldId(null)
     setMobileEditOpen(false)
+    // Clear pending patches — the next time the user reopens, the next
+    // router.refresh will repopulate from the server.
+    setPendingPatches({})
   }
 
   const onArchive = (id: string) => {
@@ -159,7 +200,7 @@ export function FormBuilderTab({
     <div className="md:flex md:items-start" data-testid="form-builder-tab">
       <div className="hidden md:block md:flex-1">
         <FormBuilderCanvas
-          active={active}
+          active={displayActive}
           archived={archived}
           expandedFieldId={expandedFieldId}
           onCardClick={onCardClick}
@@ -179,7 +220,7 @@ export function FormBuilderTab({
 
       <div className="md:hidden">
         <FormBuilderCanvas
-          active={active}
+          active={displayActive}
           archived={archived}
           expandedFieldId={null}
           onCardClick={onCardClick}
@@ -200,7 +241,7 @@ export function FormBuilderTab({
 
       <FormBuilderAddDrawer open={mobileAddOpen} onOpenChange={setMobileAddOpen} onAdd={onAdd} />
       <FormBuilderEditSheet
-        field={expandedField}
+        field={expandedFieldWithPending}
         open={mobileEditOpen && expandedFieldId !== null}
         onOpenChange={setMobileEditOpen}
         onPatch={(p) => expandedFieldId && onPatch(expandedFieldId, p)}

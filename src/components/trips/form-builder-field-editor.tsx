@@ -1,6 +1,6 @@
 "use client"
 
-import { Trash2 } from "lucide-react"
+import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import type { FormFieldType } from "@/domains/trips"
@@ -10,6 +10,7 @@ export type FormBuilderFieldPatch = Partial<{
   help_text: string | null
   type: FormFieldType
   is_required: boolean
+  options: { value: string; label: string }[] | null
 }>
 
 const TYPE_OPTIONS: { value: FormFieldType; label: string }[] = [
@@ -22,6 +23,85 @@ const TYPE_OPTIONS: { value: FormFieldType; label: string }[] = [
   { value: "single_choice", label: "Escolha única" },
   { value: "multi_choice", label: "Múltipla escolha" },
 ]
+
+function isChoiceType(t: string): boolean {
+  return t === "single_choice" || t === "multi_choice"
+}
+
+/**
+ * Generate a stable, unique-looking value for a new option. Not cryptographically
+ * random — just unique enough for form submission. The agency can edit it later.
+ */
+function makeOptionValue(): string {
+  return `opcao_${Math.random().toString(36).slice(2, 8)}`
+}
+
+function OptionsEditor({
+  field,
+  onPatch,
+}: {
+  field: FormFieldRow
+  onPatch: (patch: FormBuilderFieldPatch) => void
+}) {
+  const options = field.options ?? []
+
+  const add = () => {
+    onPatch({ options: [...options, { value: makeOptionValue(), label: "" }] })
+  }
+
+  const remove = (idx: number) => {
+    onPatch({ options: options.filter((_, i) => i !== idx) })
+  }
+
+  const update = (idx: number, patch: Partial<{ value: string; label: string }>) => {
+    onPatch({
+      options: options.map((opt, i) => (i === idx ? { ...opt, ...patch } : opt)),
+    })
+  }
+
+  return (
+    <div className="space-y-2" data-testid="options-editor">
+      <label className="text-sm font-medium">Opções</label>
+      {options.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Adicione ao menos uma opção para o viajante poder escolher.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {options.map((opt, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <input
+                value={opt.value}
+                onChange={(e) => update(idx, { value: e.target.value })}
+                placeholder="valor"
+                aria-label={`Valor da opção ${idx + 1}`}
+                className="h-9 w-1/3 rounded-md border border-input bg-card px-2 text-xs"
+              />
+              <input
+                value={opt.label}
+                onChange={(e) => update(idx, { label: e.target.value })}
+                placeholder="rótulo visível para o viajante"
+                aria-label={`Rótulo da opção ${idx + 1}`}
+                className="h-9 flex-1 rounded-md border border-input bg-card px-2 text-xs"
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => remove(idx)}
+                aria-label={`Remover opção ${idx + 1}`}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <Button variant="outline" size="sm" onClick={add} type="button">
+        <Plus className="size-3.5" /> Adicionar opção
+      </Button>
+    </div>
+  )
+}
 
 export function FormBuilderFieldEditor({
   field,
@@ -36,6 +116,7 @@ export function FormBuilderFieldEditor({
   onDone: () => void
   onArchive: () => void
 }) {
+  const showOptions = isChoiceType(field.type)
   return (
     <section
       role="region"
@@ -78,6 +159,7 @@ export function FormBuilderFieldEditor({
           ))}
         </select>
       </div>
+      {showOptions && <OptionsEditor field={field} onPatch={onPatch} />}
       <label className="flex items-center gap-2 text-sm">
         <input
           id={`required-${field.id}`}

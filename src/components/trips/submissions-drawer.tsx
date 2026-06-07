@@ -166,8 +166,6 @@ export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
                 </ul>
               </section>
             )}
-
-            <p className="text-[10px] text-muted-foreground">trip: {tripId.slice(0, 8)}…</p>
           </div>
         )}
       </SheetContent>

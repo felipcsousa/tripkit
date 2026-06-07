@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+.dogfood/
 
 # debug
 npm-debug.log*

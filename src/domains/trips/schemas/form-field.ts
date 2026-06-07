@@ -28,12 +28,19 @@ const formFieldBaseSchema = z.object({
   options: z.array(formFieldOptionSchema).max(50).nullable().optional(),
 })
 
+// Note: choice types (single_choice / multi_choice) can be created with no
+// options. The agency adds them later in the field editor. If a choice
+// field is published without any options, the public form will render the
+// label only (no radios/checkboxes), which is harmless. We only enforce the
+// 50-option cap on create — there's no "at least 1 option" rule here, by
+// design (dogfood bug #13: requiring options on create blocked the entire
+// choice-type flow because the action always passed options: null).
 export const createFormFieldSchema = formFieldBaseSchema.refine(
-  (d) =>
-    d.type === "single_choice" || d.type === "multi_choice"
-      ? Array.isArray(d.options) && d.options.length >= 1
-      : true,
-  { message: "Campos de escolha precisam de ao menos uma opção.", path: ["options"] }
+  (d) => {
+    if (d.options === null || d.options === undefined) return true
+    return d.options.length <= 50
+  },
+  { message: "Limite de 50 opções por campo.", path: ["options"] }
 )
 
 export const updateFormFieldSchema = formFieldBaseSchema.partial().extend({
