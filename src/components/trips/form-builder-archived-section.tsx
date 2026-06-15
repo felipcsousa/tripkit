@@ -15,11 +15,11 @@ export function FormBuilderArchivedSection({
   const [open, setOpen] = useState(false)
   if (fields.length === 0) return null
   return (
-    <section className="mt-8 rounded-xl border border-dashed border-border bg-muted/30">
+    <section className="mt-8 rounded-xl border border-dashed border-border bg-surface-secondary">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium"
+        className="flex w-full items-center justify-between gap-2 rounded-t-xl px-4 py-3 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
       >
         <span className="flex items-center gap-2">

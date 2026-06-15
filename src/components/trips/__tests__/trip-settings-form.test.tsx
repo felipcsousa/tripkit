@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { render, screen, cleanup } from "@testing-library/react"
+import { buttonVariants } from "@/components/ui/button"
 
 const useActionStateMock = vi.fn()
 
@@ -110,5 +111,25 @@ describe("TripSettingsForm preserves values on action error", () => {
     ])
     const { container } = render(<TripSettingsForm trip={baseTrip} isPublished={false} action={vi.fn() as never} />)
     expect(container.querySelector("[role=alert], [class*=destructive]")).toBeTruthy()
+  })
+})
+
+afterEach(cleanup)
+
+describe("TripSettingsForm uses design-system submit control", () => {
+  beforeEach(() => {
+    useActionStateMock.mockReset()
+  })
+
+  it("renders the submit button with the default button variant classes", () => {
+    useActionStateMock.mockReturnValue([null, vi.fn(), false])
+    render(<TripSettingsForm trip={baseTrip} isPublished={false} action={vi.fn() as never} />)
+    const submitButton = screen.getByRole("button", { name: /salvar alterações/i })
+    const className = submitButton.className
+    const variantClasses = buttonVariants({ variant: "default" }).split(/\s+/).filter(Boolean)
+    for (const cls of variantClasses) {
+      expect(className).toContain(cls)
+    }
+    expect(className).toContain("h-11")
   })
 })

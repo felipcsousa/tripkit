@@ -7,9 +7,11 @@ import type { FormFieldType } from "@/domains/trips"
 describe("FormBuilderSidebar", () => {
   afterEach(() => cleanup())
 
-  it("renders the search input and 4 category headings", () => {
+  it("renders the search input, header copy, and 4 category labels", () => {
     render(<FormBuilderSidebar onAdd={vi.fn()} />)
-    expect(screen.getByPlaceholderText("Buscar tipo de campo")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Buscar")).toBeInTheDocument()
+    expect(screen.getByText("Adicionar campo")).toBeInTheDocument()
+    expect(screen.getByText("Toque ou arraste para o canvas.")).toBeInTheDocument()
     expect(screen.getByText("Texto")).toBeInTheDocument()
     expect(screen.getByText("Escolha")).toBeInTheDocument()
     expect(screen.getByText("Dados")).toBeInTheDocument()
@@ -30,9 +32,27 @@ describe("FormBuilderSidebar", () => {
 
   it("filters field types by search term", () => {
     render(<FormBuilderSidebar onAdd={vi.fn()} />)
-    fireEvent.change(screen.getByPlaceholderText("Buscar tipo de campo"), { target: { value: "email" } })
+    fireEvent.change(screen.getByPlaceholderText("Buscar"), { target: { value: "email" } })
     const visible = screen.getAllByTestId("field-type-button")
     expect(visible).toHaveLength(1)
     expect(screen.getByText("Email")).toBeInTheDocument()
+  })
+
+  it("search input uses mobile-friendly h-10 / desktop h-8", () => {
+    render(<FormBuilderSidebar onAdd={vi.fn()} />)
+    const search = screen.getByPlaceholderText("Buscar")
+    expect(search.className).toMatch(/h-10/)
+    expect(search.className).toMatch(/md:h-8/)
+    expect(search.className).toMatch(/text-sm/)
+    expect(search.className).toMatch(/md:text-xs/)
+  })
+
+  it("field-type buttons have min-h-11 on mobile and content-sized on desktop", () => {
+    render(<FormBuilderSidebar onAdd={vi.fn()} />)
+    const buttons = screen.getAllByTestId("field-type-button")
+    buttons.forEach((btn) => {
+      expect(btn.className).toMatch(/min-h-11/)
+      expect(btn.className).toMatch(/md:min-h-0/)
+    })
   })
 })

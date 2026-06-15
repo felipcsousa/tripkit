@@ -3,8 +3,10 @@
 import { useState, useTransition, type FormEvent } from "react"
 import Link from "next/link"
 import type { createTripGroupAction } from "@/domains/trips/actions"
-import { brlToCents } from "@/lib/brl"
+import { brlToCents, fmtBRL } from "@/lib/brl"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { CurrencyInput } from "@/components/ui/currency-input"
+import { RequiredIndicator } from "@/components/ui/required-indicator"
 
 interface Props {
   action: typeof createTripGroupAction
@@ -33,7 +35,7 @@ export function CreateTripForm({ action }: Props) {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
     if (priceCents > 0) {
-      formData.set("pricePerPerson", formatPriceForSubmit(priceCents))
+      formData.set("pricePerPerson", fmtBRL(priceCents))
     }
     startTransition(async () => {
       const result = await action(state, formData)
@@ -50,33 +52,33 @@ export function CreateTripForm({ action }: Props) {
       )}
 
       <div className="space-y-2">
-        <label htmlFor="name" className="text-sm font-medium">Nome do grupo</label>
+        <label htmlFor="name" className="text-sm font-medium">Nome do grupo<RequiredIndicator className="ml-1" /></label>
         <input id="name" name="name" required minLength={2} maxLength={120} defaultValue={v?.name ?? ""} placeholder="Ex.: Jalapão Aventura" className={inputClass} />
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="destination" className="text-sm font-medium">Destino</label>
+        <label htmlFor="destination" className="text-sm font-medium">Destino<RequiredIndicator className="ml-1" /></label>
         <input id="destination" name="destination" required minLength={2} maxLength={120} defaultValue={v?.destination ?? ""} placeholder="Ex.: Palmas, TO" className={inputClass} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida</label>
+          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida<RequiredIndicator className="ml-1" /></label>
           <input id="departureDate" name="departureDate" type="date" required defaultValue={v?.departureDate ?? ""} className={inputClass} />
         </div>
         <div className="space-y-2">
-          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta</label>
+          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta<RequiredIndicator className="ml-1" /></label>
           <input id="returnDate" name="returnDate" type="date" required defaultValue={v?.returnDate ?? ""} className={inputClass} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais</label>
+          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais<RequiredIndicator className="ml-1" /></label>
           <input id="totalSpots" name="totalSpots" type="number" min={1} max={9999} required defaultValue={v?.totalSpots ?? ""} placeholder="Ex.: 20" className={inputClass} />
         </div>
         <div className="space-y-2">
-          <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
+          <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa<RequiredIndicator className="ml-1" /></label>
           <CurrencyInput
             id="pricePerPerson"
             name="pricePerPerson"
@@ -89,24 +91,13 @@ export function CreateTripForm({ action }: Props) {
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-2">
-        <Link href="/trips" className="inline-flex h-10 items-center rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted">
+        <Link href="/trips" className={buttonVariants({ variant: "outline" })}>
           Cancelar
         </Link>
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
+        <Button type="submit" disabled={pending}>
           {pending ? "Criando…" : "Criar viagem"}
-        </button>
+        </Button>
       </div>
     </form>
   )
-}
-
-function formatPriceForSubmit(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
 }

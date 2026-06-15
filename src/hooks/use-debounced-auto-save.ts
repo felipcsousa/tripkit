@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useDebouncedCallback } from "./use-debounced-callback"
 
-export type AutoSaveStatus = "idle" | "saving" | "saved" | "error"
+type AutoSaveStatus = "idle" | "saving" | "saved" | "error"
 
 type SaveResult = { ok: true } | { ok: false; error: string }
 type SaveFn<T> = (patch: T) => Promise<SaveResult>

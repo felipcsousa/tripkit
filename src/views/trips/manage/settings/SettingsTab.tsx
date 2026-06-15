@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { TripSettingsForm } from "@/components/trips/trip-settings-form"
 import { softDeleteTripGroupAction, updateTripGroupAction } from "@/domains/trips/actions"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
@@ -24,20 +25,20 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
         </p>
         {confirmingDelete ? (
           <div className="mt-3 flex items-center gap-2">
-            <button
+            <Button
+              variant="destructive-solid"
               onClick={async () => { await softDeleteTripGroupAction(trip.id) }}
-              className="inline-flex h-9 items-center rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground hover:bg-destructive/90"
             >
               Confirmar exclusão
-            </button>
-            <button onClick={() => setConfirmingDelete(false)} className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-muted">
+            </Button>
+            <Button variant="outline" onClick={() => setConfirmingDelete(false)}>
               Cancelar
-            </button>
+            </Button>
           </div>
         ) : (
-          <button onClick={() => setConfirmingDelete(true)} className="mt-3 inline-flex h-9 items-center gap-2 rounded-md border border-destructive/30 bg-card px-3 text-sm font-medium text-destructive hover:bg-destructive/10">
+          <Button variant="destructive" onClick={() => setConfirmingDelete(true)}>
             <Trash2 className="size-3.5" /> Excluir viagem
-          </button>
+          </Button>
         )}
       </div>
     </div>

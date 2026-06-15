@@ -4,7 +4,9 @@ import { useState, useActionState } from "react"
 import { Lock } from "lucide-react"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 import { brlToCents } from "@/lib/brl"
+import { Button } from "@/components/ui/button"
 import { CurrencyInput } from "@/components/ui/currency-input"
+import { RequiredIndicator } from "@/components/ui/required-indicator"
 
 type UpdateActionState = { error?: string; values?: Record<string, string> } | null
 type UpdateAction = (_prev: UpdateActionState, formData: FormData) => Promise<UpdateActionState>
@@ -40,26 +42,26 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
         </div>
       )}
       <div className="space-y-2">
-        <label htmlFor="name" className="text-sm font-medium">Nome do grupo</label>
+        <label htmlFor="name" className="text-sm font-medium">Nome do grupo<RequiredIndicator className="ml-1" /></label>
         <input id="name" name="name" defaultValue={v?.name ?? trip.name} minLength={2} maxLength={120} className={inputClass} />
       </div>
       <div className="space-y-2">
-        <label htmlFor="destination" className="text-sm font-medium">Destino</label>
+        <label htmlFor="destination" className="text-sm font-medium">Destino<RequiredIndicator className="ml-1" /></label>
         <input id="destination" name="destination" defaultValue={v?.destination ?? trip.destination} minLength={2} maxLength={120} className={inputClass} />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida</label>
+          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida<RequiredIndicator className="ml-1" /></label>
           <input id="departureDate" name="departureDate" type="date" defaultValue={v?.departureDate ?? trip.departure_date} className={inputClass} />
         </div>
         <div className="space-y-2">
-          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta</label>
+          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta<RequiredIndicator className="ml-1" /></label>
           <input id="returnDate" name="returnDate" type="date" defaultValue={v?.returnDate ?? trip.return_date} className={inputClass} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais</label>
+          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais<RequiredIndicator className="ml-1" /></label>
           <input id="totalSpots" name="totalSpots" type="number" min={1} defaultValue={v?.totalSpots ?? trip.total_spots} className={inputClass} />
         </div>
         <div className="space-y-2">
@@ -97,9 +99,9 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
         </div>
       )}
       <div className="flex justify-end pt-2">
-        <button type="submit" disabled={pending} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+        <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : "Salvar alterações"}
-        </button>
+        </Button>
       </div>
     </form>
   )

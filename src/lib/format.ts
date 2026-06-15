@@ -16,6 +16,26 @@ export function formatCurrency(value: number): string {
   return ptBRL.format(value)
 }
 
+/** Format a date+time (ISO string or Date) in pt-BR `dd/MM/yyyy HH:mm`. */
+export function formatDateTime(d: string | Date): string {
+  const date = typeof d === "string" ? new Date(d) : d
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date)
+}
+
+/** Format a Date as pt-BR `month year` (long month, e.g. `outubro 2026`). */
+export function formatMonthYear(d: Date): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(d)
+}
+
 /** Format an ISO date string (YYYY-MM-DD) as `dd MMM yyyy` in pt-BR. */
 export function formatDate(dateStr: string): string {
   return new Date(dateStr + "T00:00:00").toLocaleDateString("pt-BR", {

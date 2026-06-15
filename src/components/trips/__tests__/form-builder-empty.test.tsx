@@ -8,7 +8,7 @@ import { FormBuilderEmpty } from "@/components/trips/form-builder-empty"
 describe("FormBuilderEmpty", () => {
   it("shows the empty-state message and CTA hint", () => {
     render(<FormBuilderEmpty />)
-    expect(screen.getByText(/Nenhum campo personalizado/)).toBeInTheDocument()
-    expect(screen.getByText(/Adicione um campo na barra lateral/)).toBeInTheDocument()
+    expect(screen.getByText(/Comece adicionando/)).toBeInTheDocument()
+    expect(screen.getByText(/Os 5 campos fixos/)).toBeInTheDocument()
   })
 })

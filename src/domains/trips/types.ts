@@ -4,7 +4,7 @@
  * The actual queries and data-access live in `repositories/`, which is
  * `import "server-only"`. These row interfaces are the public surface
  * for props typing in client components that receive the row data from
- * a server component (e.g. `TripCard`, `PublicInterestForm`).
+ * a server component (e.g. `PublicInterestForm`).
  *
  * They are intentionally kept in a separate file from the repository
  * functions so the boundary is explicit: importing the type alone does

@@ -1,18 +1,11 @@
-import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 import { getStats } from "@/domains/leads/services/submissions"
 import Link_ from "next/link"
+import { formatCurrency, formatDate } from "@/lib/format"
 
 type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
-
-function brl(cents: number) {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100)
-}
-function fmt(d: string) {
-  return new Date(d + "T00:00:00").toLocaleDateString("pt-BR")
-}
 
 export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
   const stats = await getStats(trip.id)
@@ -31,11 +24,11 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
               : "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link_ href={`/trips/${trip.id}/form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            <Link_ href={`/trips/${trip.id}/form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 md:min-h-9")}>
               Configurar formulário
             </Link_>
             <a href={`/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 md:min-h-9")}>
               Ver formulário
             </a>
           </div>
@@ -59,7 +52,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
             <div>
               <dt className="text-muted-foreground">Receita</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {brl(stats.won * trip.price_per_person_cents)}
+                {formatCurrency(stats.won * trip.price_per_person_cents / 100)}
               </dd>
             </div>
           </dl>
@@ -69,10 +62,10 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
         <h2 className="text-sm font-semibold">Detalhes</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <div><dt className="text-muted-foreground">Destino</dt><dd className="font-medium">{trip.destination}</dd></div>
-          <div><dt className="text-muted-foreground">Ida</dt><dd className="font-medium">{fmt(trip.departure_date)}</dd></div>
-          <div><dt className="text-muted-foreground">Volta</dt><dd className="font-medium">{fmt(trip.return_date)}</dd></div>
+          <div><dt className="text-muted-foreground">Ida</dt><dd className="font-medium">{formatDate(trip.departure_date)}</dd></div>
+          <div><dt className="text-muted-foreground">Volta</dt><dd className="font-medium">{formatDate(trip.return_date)}</dd></div>
           <div><dt className="text-muted-foreground">Vagas</dt><dd className="font-medium">{trip.total_spots}</dd></div>
-          <div><dt className="text-muted-foreground">Valor por pessoa</dt><dd className="font-medium">{brl(trip.price_per_person_cents)}</dd></div>
+          <div><dt className="text-muted-foreground">Valor por pessoa</dt><dd className="font-medium">{formatCurrency(trip.price_per_person_cents / 100)}</dd></div>
           <div><dt className="text-muted-foreground">Slug</dt><dd className="font-mono text-xs">{trip.slug}</dd></div>
         </dl>
       </div>

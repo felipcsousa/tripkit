@@ -1,15 +1,19 @@
 import { z } from "zod"
-import { publicSubmissionSchema } from "@/domains/travelers/schemas/traveler"
 
-export const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
-export type SubmissionStatus = z.infer<typeof submissionStatusEnum>
+const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
+
+const publicSubmissionSchema = z.object({
+  full_name: z.string().min(2).max(120),
+  email: z.string().email().max(255),
+  phone: z.string().min(8).max(20),
+  party_size: z.number().int().min(1).max(99).default(1),
+  notes: z.string().max(1000).optional(),
+})
 
 export const publicSubmissionPayloadSchema = z.object({
   fixed: publicSubmissionSchema,
   custom: z.record(z.string(), z.unknown()).default({}),
 })
-
-export type PublicSubmissionPayload = z.infer<typeof publicSubmissionPayloadSchema>
 
 export const updateSubmissionStatusSchema = z.object({
   submissionId: z.string().uuid(),
@@ -28,4 +32,3 @@ export const bulkUpdateSubmissionStatusSchema = z.object({
   toStatus: submissionStatusEnum,
   submissionIds: z.array(z.string().uuid()).min(1).max(200),
 })
-export type BulkUpdateSubmissionStatusInput = z.infer<typeof bulkUpdateSubmissionStatusSchema>

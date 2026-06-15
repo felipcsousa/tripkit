@@ -1,7 +1,7 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 
-export interface SubmissionRow {
+interface SubmissionRow {
   id: string
   trip_group_id: string
   traveler_id: string

@@ -2,38 +2,63 @@ import Link from "next/link"
 import { CalendarDays, ChevronDown, Plus, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
+import { PanelActionLink } from "@/components/ui/panel-action-link"
+import { PageHeader } from "@/components/layouts/page-header"
 import { MetricCards } from "@/components/dashboard/metric-cards"
 import { GroupsTable } from "@/components/dashboard/groups-table"
 import { Pipeline } from "@/components/dashboard/pipeline"
 import { PaymentsTable } from "@/components/dashboard/payments-table"
 import { loadDashboardData } from "@/domains/trips/services/dashboard"
+import { toTripSummaryViewsFromDashboardTrips } from "@/components/trips/trip-summary-adapters"
 
 export default async function DashboardPage() {
   const { trips, metrics } = await loadDashboardData()
   const totalPipelineCount = metrics.pipelineCount
+  const tripViews = toTripSummaryViewsFromDashboardTrips(trips)
+
+  const headerDescription =
+    trips.length === 0
+      ? "Comece criando sua primeira viagem para captar viajantes."
+      : `${trips.length} ${trips.length === 1 ? "viagem ativa" : "viagens ativas"} no momento.`
+
+  const primaryAction = (
+    <Button render={<Link href="/trips/new" />}>
+      <Plus />
+      Criar viagem
+    </Button>
+  )
+
+  const secondaryAction = (
+    <Button
+      render={<Link href="/trips" />}
+      variant="ghost"
+      size="icon-lg"
+      className="hidden md:inline-flex"
+      aria-label="Ver viagens em captação"
+    >
+      <Bell className="size-[18px] stroke-[1.75]" />
+    </Button>
+  )
+
+  const meta = (
+    <div className="flex">
+      <Button variant="outline">
+        <CalendarDays />
+        {new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+        <ChevronDown />
+      </Button>
+    </div>
+  )
 
   return (
     <div className="space-y-6 md:space-y-7">
-      <div className="flex items-center justify-between gap-3">
-        <Button variant="outline">
-          <CalendarDays />
-          {new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
-          <ChevronDown />
-        </Button>
-        <div className="flex items-center gap-2">
-          <Link
-            href="#"
-            className="hidden size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
-            aria-label="Notificações"
-          >
-            <Bell className="size-[18px] stroke-[1.75]" />
-          </Link>
-          <Button size="lg" render={<Link href="/trips/new" />}>
-            <Plus />
-            Criar viagem
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Visão geral"
+        description={headerDescription}
+        primaryAction={primaryAction}
+        secondaryAction={secondaryAction}
+        meta={meta}
+      />
 
       <MetricCards metrics={metrics} />
 
@@ -41,28 +66,18 @@ export default async function DashboardPage() {
         <Panel
           title="Grupos ativos"
           counter={trips.length}
-          action={
-            <Link
-              href="/trips"
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Ver todos
-            </Link>
-          }
+          action={<PanelActionLink href="/trips">Ver todos</PanelActionLink>}
           className="lg:col-span-3"
         >
-          <GroupsTable trips={trips} />
+          <GroupsTable trips={tripViews} />
         </Panel>
         <Panel
           title="Pipeline consolidado"
           counter={totalPipelineCount}
           action={
-            <Link
-              href="#"
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
+            <PanelActionLink href="/dashboard/pipeline" disabled>
               Ver detalhes
-            </Link>
+            </PanelActionLink>
           }
           className="lg:col-span-2"
         >
@@ -72,14 +87,7 @@ export default async function DashboardPage() {
 
       <Panel
         title="Recebimentos"
-        action={
-          <Link
-            href="#"
-            className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Ver todos
-          </Link>
-        }
+        action={<PanelActionLink href="/recebimentos">Ver todos</PanelActionLink>}
       >
         <PaymentsTable monthlyRevenueCents={metrics.monthlyRevenueCents} />
       </Panel>

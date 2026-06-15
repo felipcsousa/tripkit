@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
+import { render, screen, fireEvent, cleanup } from "@testing-library/react"
 import { FormBuilderFieldEditor } from "@/components/trips/form-builder-field-editor"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 
@@ -18,7 +18,7 @@ describe("FormBuilderFieldEditor", () => {
     render(<FormBuilderFieldEditor field={field} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     expect(screen.getByLabelText("Rótulo")).toHaveValue("Email")
     expect(screen.getByLabelText("Texto de ajuda")).toBeInTheDocument()
-    expect(screen.getByLabelText("Tipo")).toBeInTheDocument()
+    expect(screen.getByLabelText("Tipo de resposta")).toBeInTheDocument()
     expect(screen.getByLabelText("Obrigatório")).toBeInTheDocument()
   })
 
@@ -33,11 +33,15 @@ describe("FormBuilderFieldEditor", () => {
   it("emits patch when type changes", () => {
     const onPatch = vi.fn()
     render(<FormBuilderFieldEditor field={field} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "long_text" } })
+    fireEvent.change(screen.getByLabelText("Tipo de resposta"), { target: { value: "long_text" } })
     expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ type: "long_text" }))
   })
 
   it("calls onDone when Done is clicked", () => {
+    // Workstream D, issue #9: the Done button used to show a "Salvo"
+    // feedback for ~600ms before collapsing. That was removed in PR
+    // polish (Salvo is now the canvas AutoSaveIndicator's job), so
+    // onDone fires synchronously and the collapse is immediate.
     const onDone = vi.fn()
     render(<FormBuilderFieldEditor field={field} onPatch={vi.fn()} onDone={onDone} onArchive={vi.fn()} />)
     fireEvent.click(screen.getByRole("button", { name: "Concluído" }))
@@ -134,20 +138,6 @@ describe("FormBuilderFieldEditor", () => {
     }))
   })
 
-  it("emits patch with updated value when typing in value input", () => {
-    const onPatch = vi.fn()
-    const fieldWithOne: FormFieldRow = {
-      ...singleChoiceField,
-      options: [{ value: "old_value", label: "Rótulo" }],
-    }
-    render(<FormBuilderFieldEditor field={fieldWithOne} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
-    const valueInput = screen.getByLabelText("Valor da opção 1")
-    fireEvent.change(valueInput, { target: { value: "new_value" } })
-    expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({
-      options: [{ value: "new_value", label: "Rótulo" }],
-    }))
-  })
-
   it("emits patch with updated label when typing in label input", () => {
     const onPatch = vi.fn()
     const fieldWithOne: FormFieldRow = {
@@ -155,7 +145,7 @@ describe("FormBuilderFieldEditor", () => {
       options: [{ value: "opt1", label: "Velho" }],
     }
     render(<FormBuilderFieldEditor field={fieldWithOne} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
-    const labelInput = screen.getByLabelText("Rótulo da opção 1")
+    const labelInput = screen.getByLabelText("Opção 1")
     fireEvent.change(labelInput, { target: { value: "Novo rótulo" } })
     expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({
       options: [{ value: "opt1", label: "Novo rótulo" }],
@@ -168,26 +158,52 @@ describe("FormBuilderFieldEditor", () => {
     expect(screen.getByText("Adicione ao menos uma opção para o viajante poder escolher.")).toBeInTheDocument()
   })
 
-  it("retains focus on value input after typing (regression: unstable key caused remount)", () => {
-    const fieldWithOne: FormFieldRow = {
-      ...singleChoiceField,
-      options: [{ value: "initial", label: "Label" }],
-    }
+  // --- Task 2.2: auto-suggest label on blur ---
+
+  const emptyLabelField: FormFieldRow = { ...field, label: "" }
+
+  it("auto-suggests a label on blur when the input is empty", () => {
     const onPatch = vi.fn()
-    function Wrapper() {
-      const [f, setF] = React.useState(fieldWithOne)
-      const handlePatch = (patch: Record<string, unknown>) => {
-        onPatch(patch)
-        if (patch.options) setF((prev) => ({ ...prev, options: patch.options as { value: string; label: string }[] }))
-      }
-      return <FormBuilderFieldEditor field={f} onPatch={handlePatch} onDone={vi.fn()} onArchive={vi.fn()} />
-    }
-    render(<Wrapper />)
-    const valueInput = screen.getByLabelText("Valor da opção 1")
-    act(() => { valueInput.focus() })
-    expect(valueInput).toHaveFocus()
-    fireEvent.change(valueInput, { target: { value: "changed" } })
-    expect(onPatch).toHaveBeenCalled()
-    expect(screen.getByLabelText("Valor da opção 1")).toHaveFocus()
+    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const input = screen.getByLabelText("Rótulo") as HTMLInputElement
+    fireEvent.blur(input)
+    expect(onPatch).toHaveBeenCalledWith({ label: "Resposta curta 1" })
+  })
+
+  it("does not re-suggest if the user clears and blurs again", () => {
+    const onPatch = vi.fn()
+    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const input = screen.getByLabelText("Rótulo") as HTMLInputElement
+    fireEvent.blur(input)  // first blur → suggests
+    fireEvent.blur(input)  // second blur → does NOT suggest again
+    expect(onPatch).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not suggest if the user typed something", () => {
+    const onPatch = vi.fn()
+    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const input = screen.getByLabelText("Rótulo") as HTMLInputElement
+    fireEvent.change(input, { target: { value: "Como soube" } })
+    fireEvent.blur(input)
+    // The auto-suggested label is "Resposta curta 1" — it must NOT be called.
+    expect(onPatch).not.toHaveBeenCalledWith({ label: "Resposta curta 1" })
+  })
+
+  // --- Polish 3: action row button sizing ---
+  it("renders Arquivar link with text-sm and a size-3.5 trash icon", () => {
+    render(<FormBuilderFieldEditor field={field} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const arquivar = screen.getByRole("button", { name: "Arquivar" })
+    expect(arquivar.className).toMatch(/text-sm/)
+    expect(arquivar.className).not.toMatch(/text-xs/)
+    const icon = arquivar.querySelector("svg")
+    expect(icon?.classList.contains("size-3.5")).toBe(true)
+  })
+
+  it("renders Concluído button with the default size (h-11 touch target)", () => {
+    render(<FormBuilderFieldEditor field={field} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const concluido = screen.getByRole("button", { name: "Concluído" })
+    // size="default" maps to h-11 in src/components/ui/button.tsx:24
+    expect(concluido.className).toMatch(/h-11/)
+    expect(concluido.className).not.toMatch(/h-7/)
   })
 })

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ExternalLink, MessageCircle, Clock } from "lucide-react"
 import { LEAD_STAGES, statusLabel, type SubmissionWithTraveler } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { formatDateTime } from "@/lib/format"
 
 interface OtherSubmission {
   id: string
@@ -27,10 +28,6 @@ interface Props {
   tripId: string
   submissionId: string | null
   onClose: () => void
-}
-
-function fmt(d: string) {
-  return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
 }
 
 function whatsappLink(phone: string, name: string) {
@@ -99,7 +96,7 @@ export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
                     >
                       <div>
                         <p className="font-medium">{o.trip_groups.name}</p>
-                        <p className="text-xs text-muted-foreground">{fmt(o.submitted_at)}</p>
+                        <p className="text-xs text-muted-foreground">{formatDateTime(o.submitted_at)}</p>
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         {statusLabel(o.status)}
@@ -130,25 +127,28 @@ export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
             <section className="space-y-2">
               <h3 className="text-xs font-semibold uppercase text-muted-foreground">Status</h3>
               <div className="flex flex-wrap gap-1.5">
-                {LEAD_STAGES.map((s) => (
-                  <button
-                    key={s.key}
-                    onClick={async () => {
-                      const fd = new FormData()
-                      fd.set("toStatus", s.key)
-                      await updateSubmissionStatusAction(submission.id, fd)
-                      onClose()
-                    }}
-                    disabled={s.key === submission.status}
-                    className={`rounded-md border px-2.5 py-1 text-xs ${
-                      s.key === submission.status
-                        ? "border-primary bg-primary/10 font-medium text-primary"
-                        : "border-border bg-card hover:bg-muted"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+                {LEAD_STAGES.map((s) => {
+                  const isCurrent = s.key === submission.status
+                  return (
+                    <Button
+                      key={s.key}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const fd = new FormData()
+                        fd.set("toStatus", s.key)
+                        await updateSubmissionStatusAction(submission.id, fd)
+                        onClose()
+                      }}
+                      disabled={isCurrent}
+                      aria-pressed={isCurrent}
+                      className={isCurrent ? "border-primary bg-primary/10 font-medium text-primary" : undefined}
+                    >
+                      {s.label}
+                    </Button>
+                  )
+                })}
               </div>
             </section>
 
@@ -160,7 +160,7 @@ export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
                     <li key={h.id} className="flex items-center gap-1.5">
                       <Clock className="size-3" />
                       <span>{h.from_status ? statusLabel(h.from_status) : "(início)"} → {statusLabel(h.to_status)}</span>
-                      <span>· {fmt(h.changed_at)}</span>
+                      <span>· {formatDateTime(h.changed_at)}</span>
                     </li>
                   ))}
                 </ul>

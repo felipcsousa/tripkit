@@ -1,11 +1,12 @@
 import Link from "next/link"
 import { Plus } from "lucide-react"
-import { buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/layouts/page-header"
+import { EmptyState } from "@/components/ui/empty-state"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { listTripGroups } from "@/domains/trips/services/trip-groups"
+import { toTripSummaryViewsFromTripGroupRows } from "@/components/trips/trip-summary-adapters"
 import { TripsList } from "@/views/trips/list/TripsList"
-import { TripsEmptyState } from "@/components/trips/empty-state"
 import { logoutWithReason } from "@/app/(app)/actions"
 
 export default async function TripsPage() {
@@ -15,17 +16,43 @@ export default async function TripsPage() {
     return null
   }
   const trips = await listTripGroups(agencyId)
+  const tripViews = toTripSummaryViewsFromTripGroupRows(trips)
+
+  const createTripCta = (
+    <Button render={<Link href="/trips/new" />}>
+      <Plus />
+      Criar viagem
+    </Button>
+  )
+
+  if (trips.length === 0) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Viagens"
+          description="Crie sua primeira viagem para começar a captar interessados."
+          hidePrimaryAction
+        />
+        <EmptyState
+          icon={<Plus className="size-4" />}
+          title="Nenhuma viagem ainda"
+          description="Crie sua primeira viagem para começar a captar interessados."
+          action={createTripCta}
+        />
+      </div>
+    )
+  }
+
+  const countLabel = trips.length === 1 ? "1 viagem" : `${trips.length} viagens`
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Viagens</h1>
-        <Link href="/trips/new" className={cn(buttonVariants({ size: "default" }))}>
-          <Plus />
-          Criar viagem
-        </Link>
-      </div>
-      {trips.length === 0 ? <TripsEmptyState /> : <TripsList initialTrips={trips} />}
+      <PageHeader
+        title="Viagens"
+        description={`${countLabel} em captação. Acompanhe o interesse e a confirmação dos viajantes.`}
+        primaryAction={createTripCta}
+      />
+      <TripsList initialTrips={tripViews} />
     </div>
   )
 }

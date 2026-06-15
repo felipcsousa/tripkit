@@ -1,4 +1,6 @@
+import { Wallet } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
+import { EmptyState } from "@/components/ui/empty-state"
 
 interface PaymentsTableProps {
   monthlyRevenueCents: number
@@ -19,12 +21,11 @@ export function PaymentsTable({ monthlyRevenueCents }: PaymentsTableProps) {
           {formatCurrency(monthlyRevenueCents / 100)}
         </p>
       </div>
-      <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Nenhum recebimento previsto. Os pagamentos aparecem quando seus
-          viajantes confirmam o pacote.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Wallet className="size-4" />}
+        title="Nenhum recebimento previsto"
+        description="Os pagamentos aparecem quando seus viajantes confirmam o pacote."
+      />
     </div>
   )
 }

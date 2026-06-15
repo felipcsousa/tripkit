@@ -6,7 +6,9 @@ import { Plus } from "lucide-react"
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
 import { arrayMove } from "@dnd-kit/sortable"
 import { Button } from "@/components/ui/button"
+import { AutoSaveIndicator } from "@/components/trips/auto-save-indicator"
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import {
   addFormFieldAction, updateFormFieldAction,
@@ -31,10 +33,17 @@ export function FormBuilderTab({
   archived: (FormFieldRow & { responseCount: number })[]
 }) {
   const router = useRouter()
-  const [expandedFieldId, setExpandedFieldId] = useState<string | null>(null)
+  // Single source of truth for which field is being edited. The mobile
+  // sheet and the desktop inline editor both read from this; closing
+  // either one routes through `setEditingFieldId(null)` so the two
+  // surfaces can never disagree. Before this refactor, `expandedFieldId`
+  // and `mobileEditOpen` were two independent pieces of state and the
+  // X-button on the mobile sheet only cleared `mobileEditOpen`, leaving
+  // a phantom expanded card on the desktop canvas.
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null)
   const [, startTransition] = useTransition()
+  const [isMobile, isResolved] = useMediaQuery("(max-width: 767px)")
   const [mobileAddOpen, setMobileAddOpen] = useState(false)
-  const [mobileEditOpen, setMobileEditOpen] = useState(false)
   // Pending (uncommitted) patches for optimistic UI: when the user edits a
   // field, the change must appear in the canvas immediately even though the
   // debounced auto-save hasn't hit the DB yet (dogfood bug #14: without this,
@@ -66,12 +75,18 @@ export function FormBuilderTab({
       }
       if (insertAt === -1) insertAt = active.length
       startTransition(async () => {
+        // Workstream D, issue #5: previous code did an optimistic
+        // `next.splice(insertAt, 0, field)` followed by `router.refresh()`.
+        // The local splice + the server refetch raced, causing the
+        // newly-added field to "jump" or briefly duplicate. Let the
+        // server be the source of truth: add → reorder → refresh.
         const result = await addFormFieldAction({ tripId, type, sortOrder: insertAt })
         if (result.ok) {
-          const next = [...active]
-          next.splice(insertAt, 0, { ...result.field, responseCount: 0 })
-          const orderedIds = next.map((f) => f.id)
-          await reorderFormFieldsAction(tripId, orderedIds)
+          await reorderFormFieldsAction(tripId, [
+            ...active.slice(0, insertAt).map((f) => f.id),
+            result.field.id,
+            ...active.slice(insertAt).map((f) => f.id),
+          ])
           router.refresh()
         }
       })
@@ -104,8 +119,8 @@ export function FormBuilderTab({
   }
 
   const expandedField = useMemo(
-    () => active.find((f) => f.id === expandedFieldId) ?? null,
-    [active, expandedFieldId]
+    () => active.find((f) => f.id === editingFieldId) ?? null,
+    [active, editingFieldId]
   )
 
   // Merge active fields with any pending (uncommitted) patches so the
@@ -127,23 +142,23 @@ export function FormBuilderTab({
   }, [expandedField, pendingPatches])
 
   const save = async (patch: UpdateFormFieldPatch) => {
-    if (!expandedFieldId) return { ok: true as const }
-    return updateFormFieldAction(expandedFieldId, patch)
+    if (!editingFieldId) return { ok: true as const }
+    return updateFormFieldAction(editingFieldId, patch)
   }
-  const { patch, flush } = useDebouncedAutoSave<UpdateFormFieldPatch>(save, { delay: 400 })
+  const { patch, flush, status: autoSaveStatus, error: autoSaveError } = useDebouncedAutoSave<UpdateFormFieldPatch>(save, { delay: 400 })
 
   const onAdd = (type: FormFieldType) => {
     startTransition(async () => {
       const result = await addFormFieldAction({ tripId, type, sortOrder: active.length })
       if (result.ok) {
-        setExpandedFieldId(result.field.id)
+        setEditingFieldId(result.field.id)
         router.refresh()
       }
     })
   }
 
   const onPatch = (id: string, p: FormBuilderFieldPatch) => {
-    if (id !== expandedFieldId) setExpandedFieldId(id)
+    if (id !== editingFieldId) setEditingFieldId(id)
     // Optimistic UI: update the pending patch map so the canvas re-renders
     // with the new value before the debounced save completes.
     setPendingPatches((prev) => {
@@ -168,8 +183,7 @@ export function FormBuilderTab({
 
   const onDone = () => {
     flush()
-    setExpandedFieldId(null)
-    setMobileEditOpen(false)
+    setEditingFieldId(null)
     // Clear pending patches — the next time the user reopens, the next
     // router.refresh will repopulate from the server.
     setPendingPatches({})
@@ -178,7 +192,7 @@ export function FormBuilderTab({
   const onArchive = (id: string) => {
     startTransition(async () => {
       await archiveFormFieldAction(tripId, id)
-      if (expandedFieldId === id) setExpandedFieldId(null)
+      if (editingFieldId === id) setEditingFieldId(null)
       router.refresh()
     })
   }
@@ -191,64 +205,77 @@ export function FormBuilderTab({
   }
 
   const onCardClick = (id: string) => {
-    setExpandedFieldId(id)
-    setMobileEditOpen(true)
+    setEditingFieldId(id)
+  }
+
+  if (!isResolved) {
+    return (
+      <div
+        data-testid="form-builder-skeleton"
+        className="min-h-[400px] animate-pulse rounded-xl bg-muted"
+      />
+    )
   }
 
   return (
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-    <div className="md:flex md:items-start" data-testid="form-builder-tab">
-      <div className="hidden md:block md:flex-1">
-        <FormBuilderCanvas
-          active={displayActive}
-          archived={archived}
-          expandedFieldId={expandedFieldId}
-          onCardClick={onCardClick}
-          onPatch={onPatch}
-          onDone={onDone}
-          onArchive={onArchive}
-          onReinstate={onReinstate}
-          onAddClick={() => setMobileAddOpen(true)}
-          onCardMoveUp={() => {}}
-          onCardMoveDown={() => {}}
-        />
-      </div>
+      <div className="md:flex md:items-start" data-testid="form-builder-tab">
+        {isMobile ? (
+          <div className="md:hidden">
+            <FormBuilderCanvas
+              active={displayActive}
+              archived={archived}
+              expandedFieldId={null}
+              autoSaveStatus={autoSaveStatus}
+              autoSaveError={autoSaveError}
+              onCardClick={onCardClick}
+              onPatch={onPatch}
+              onDone={onDone}
+              onArchive={onArchive}
+              onReinstate={onReinstate}
+              onAddClick={() => setMobileAddOpen(true)}
+            />
+            <div className="sticky bottom-16 -mx-4 border-t border-foreground/10 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+              <Button
+                onClick={() => setMobileAddOpen(true)}
+                className="w-full min-h-11 gap-2"
+                data-testid="add-field-mobile"
+              >
+                <Plus className="size-4" strokeWidth={2} /> Adicionar campo
+              </Button>
+            </div>
+            <FormBuilderEditSheet
+              field={expandedFieldWithPending}
+              open={editingFieldId !== null}
+              onOpenChange={(open) => { if (!open) setEditingFieldId(null) }}
+              onPatch={(p) => editingFieldId && onPatch(editingFieldId, p)}
+              onDone={onDone}
+              onArchive={() => editingFieldId && onArchive(editingFieldId)}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="hidden md:block md:flex-1">
+              <FormBuilderCanvas
+                active={displayActive}
+                archived={archived}
+                expandedFieldId={editingFieldId}
+                autoSaveStatus={autoSaveStatus}
+                autoSaveError={autoSaveError}
+                onCardClick={onCardClick}
+                onPatch={onPatch}
+                onDone={onDone}
+                onArchive={onArchive}
+                onReinstate={onReinstate}
+                onAddClick={() => setMobileAddOpen(true)}
+              />
+            </div>
+            <FormBuilderSidebar onAdd={onAdd} />
+          </>
+        )}
 
-      <div className="hidden md:block">
-        <FormBuilderSidebar onAdd={onAdd} />
+        <FormBuilderAddDrawer open={mobileAddOpen} onOpenChange={setMobileAddOpen} onAdd={onAdd} />
       </div>
-
-      <div className="md:hidden">
-        <FormBuilderCanvas
-          active={displayActive}
-          archived={archived}
-          expandedFieldId={null}
-          onCardClick={onCardClick}
-          onPatch={onPatch}
-          onDone={onDone}
-          onArchive={onArchive}
-          onReinstate={onReinstate}
-          onAddClick={() => setMobileAddOpen(true)}
-          onCardMoveUp={() => {}}
-          onCardMoveDown={() => {}}
-        />
-        <div className="sticky bottom-16 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
-          <Button onClick={() => setMobileAddOpen(true)} className="w-full min-h-11">
-            <Plus /> Adicionar campo
-          </Button>
-        </div>
-      </div>
-
-      <FormBuilderAddDrawer open={mobileAddOpen} onOpenChange={setMobileAddOpen} onAdd={onAdd} />
-      <FormBuilderEditSheet
-        field={expandedFieldWithPending}
-        open={mobileEditOpen && expandedFieldId !== null}
-        onOpenChange={setMobileEditOpen}
-        onPatch={(p) => expandedFieldId && onPatch(expandedFieldId, p)}
-        onDone={onDone}
-        onArchive={() => expandedFieldId && onArchive(expandedFieldId)}
-      />
-    </div>
     </DndContext>
   )
 }

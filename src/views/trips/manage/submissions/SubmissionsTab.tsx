@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { SubmissionRow } from "@/components/trips/submission-row"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
+import { Button } from "@/components/ui/button"
 import type { SubmissionWithTraveler } from "@/domains/leads"
 import { LEAD_STAGES, statusLabel } from "@/domains/leads"
 
@@ -38,22 +39,31 @@ export function SubmissionsTab({ tripId, initialSubmissions }: Props) {
           className="h-9 w-64 rounded-md border border-input bg-card px-3 text-sm"
         />
         <div className="flex flex-wrap gap-1">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setFilter(null)}
-            className={`rounded-md px-2.5 py-1 text-xs ${!filter ? "bg-muted font-medium" : "text-muted-foreground hover:bg-muted/50"}`}
+            aria-pressed={!filter}
+            className={!filter ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
           >
             Todos ({initialSubmissions.length})
-          </button>
+          </Button>
           {LEAD_STAGES.map((s) => {
             const count = initialSubmissions.filter((sub) => sub.status === s.key).length
+            const isActive = filter === s.key
             return (
-              <button
+              <Button
                 key={s.key}
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setFilter(s.key)}
-                className={`rounded-md px-2.5 py-1 text-xs ${filter === s.key ? "bg-muted font-medium" : "text-muted-foreground hover:bg-muted/50"}`}
+                aria-pressed={isActive}
+                className={isActive ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
               >
                 {statusLabel(s.key)} ({count})
-              </button>
+              </Button>
             )
           })}
         </div>

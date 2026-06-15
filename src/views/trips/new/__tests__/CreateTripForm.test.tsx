@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 const useTransitionMock = vi.fn()
 let pendingValue = false
@@ -17,17 +17,20 @@ vi.mock("react", async () => {
 })
 
 vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  default: ({ children, href, className }: { children: React.ReactNode; href: string; className?: string }) => (
+    <a href={href} className={className}>{children}</a>
   ),
 }))
 
-import { render, screen, fireEvent, waitFor } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
+import { buttonVariants } from "@/components/ui/button"
 import { CreateTripForm } from "../CreateTripForm"
 
 function setupTransition() {
   useTransitionMock.mockImplementation(() => [pendingValue, startTransitionImpl])
 }
+
+afterEach(cleanup)
 
 describe("CreateTripForm preserves values on action error", () => {
   beforeEach(() => {
@@ -94,5 +97,33 @@ describe("CreateTripForm preserves values on action error", () => {
     expect((allRetInputs[0] as HTMLInputElement).value).toBe("2026-08-15")
     expect((allSpotInputs[0] as HTMLInputElement).value).toBe("20")
     expect((allPriceInputs[0] as HTMLInputElement).value).toBe("50,00")
+  })
+})
+
+describe("CreateTripForm uses design-system form controls", () => {
+  beforeEach(() => {
+    useTransitionMock.mockReset()
+    pendingValue = false
+    startTransitionImpl = (cb) => cb()
+    useTransitionMock.mockImplementation(() => [pendingValue, startTransitionImpl])
+  })
+
+  it("renders the cancel link with the outline button variant classes", () => {
+    render(<CreateTripForm action={vi.fn() as never} />)
+    const cancelLink = screen.getByRole("link", { name: /cancelar/i })
+    const className = cancelLink.className
+    const variantClasses = buttonVariants({ variant: "outline" }).split(/\s+/).filter(Boolean)
+    for (const cls of variantClasses) {
+      expect(className).toContain(cls)
+    }
+    expect(className).toContain("h-11")
+  })
+
+  it("renders the submit button with the primary button touch target and classes", () => {
+    render(<CreateTripForm action={vi.fn() as never} />)
+    const submitButton = screen.getByRole("button", { name: /criar viagem/i })
+    const className = submitButton.className
+    expect(className).toContain("h-11")
+    expect(className).toContain("bg-primary")
   })
 })

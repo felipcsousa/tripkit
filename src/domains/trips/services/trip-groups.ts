@@ -4,11 +4,9 @@ import { generateSlug } from "@/lib/slug"
 import {
   insertTripGroup,
   selectTripGroupById,
-  selectTripGroupPublic,
   selectTripGroupsByAgency,
   selectTripGroupWithAgencyById,
   softDeleteTripGroup,
-  restoreTripGroup,
   updateTripGroup,
   type TripGroupRow,
 } from "../repositories/trip-groups"
@@ -62,13 +60,6 @@ export async function listTripGroups(
   cursor?: { departureDate: string; id: string }
 ): Promise<TripGroupRow[]> {
   return await selectTripGroupsByAgency(agencyId, 20, cursor)
-}
-
-export async function getPublicTripGroup(
-  agencySlug: string,
-  tripSlug: string
-): Promise<(TripGroupRow & { agencies: { slug: string; name: string } }) | null> {
-  return await selectTripGroupPublic(agencySlug, tripSlug)
 }
 
 export async function updateTripGroupSettings(
@@ -135,10 +126,5 @@ export async function unpublishTripGroup(tripId: string): Promise<TripGroupRow> 
 
 export async function softDeleteTrip(tripId: string): Promise<void> {
   await softDeleteTripGroup(tripId)
-  revalidatePath("/trips")
-}
-
-export async function restoreTrip(tripId: string): Promise<void> {
-  await restoreTripGroup(tripId)
   revalidatePath("/trips")
 }

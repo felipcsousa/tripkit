@@ -2,8 +2,22 @@ import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 
 interface PanelProps {
+  /**
+   * Header title rendered as an `<h2>`. Optional.
+   */
   title?: ReactNode
+  /**
+   * Inline counter rendered next to the title, e.g. a list count.
+   */
   counter?: ReactNode
+  /**
+   * Header action slot. When the action is interactive, the caller MUST
+   * pass a `PanelActionLink` (or a real `next/link` link) — never a raw
+   * `href="#"` placeholder. If the destination is not yet implemented,
+   * pass a `PanelActionLink` with `disabled` so it renders as a
+   * non-interactive `<span aria-disabled="true">` with no href. Static
+   * headers may pass a non-interactive node.
+   */
   action?: ReactNode
   children: ReactNode
   className?: string

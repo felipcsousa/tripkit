@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { reset as resetBaseUiErrors } from "@base-ui/utils/error"
@@ -48,5 +48,52 @@ describe("Button render prop base-ui warning regression", () => {
     )
 
     expect(baseUiWarnings).toEqual([])
+  })
+})
+
+describe("Button contract", () => {
+  afterEach(cleanup)
+
+  it("uses touch-first default sizing and semantic primary state classes", () => {
+    render(<Button>Salvar</Button>)
+    const button = screen.getByRole("button", { name: "Salvar" })
+    const className = button.className
+    expect(className).toContain("h-11")
+    expect(className).toContain("bg-primary")
+    expect(className).toContain("hover:bg-primary-hover")
+    expect(className).toContain("active:bg-primary-active")
+  })
+
+  it("uses explicit compact sizing for sm", () => {
+    render(<Button size="sm">Editar</Button>)
+    const button = screen.getByRole("button", { name: "Editar" })
+    const className = button.className
+    expect(className).toContain("h-9")
+    expect(className).toContain("gap-1")
+  })
+
+  it("uses explicit compact sizing for icon-sm", () => {
+    render(
+      <Button size="icon-sm" aria-label="Remover">
+        <span aria-hidden="true" />
+      </Button>
+    )
+    const button = screen.getByRole("button", { name: "Remover" })
+    expect(button.className).toContain("size-9")
+  })
+
+  it("renders destructive variant with soft (translucent) styling", () => {
+    render(<Button variant="destructive">Excluir viagem</Button>)
+    const button = screen.getByRole("button", { name: "Excluir viagem" })
+    expect(button.className).toContain("bg-destructive/10")
+    expect(button.className).toContain("text-destructive")
+  })
+
+  it("renders destructive-solid variant with solid (opaque) styling", () => {
+    render(<Button variant="destructive-solid">Confirmar exclusão</Button>)
+    const button = screen.getByRole("button", { name: "Confirmar exclusão" })
+    expect(button.className).toContain("bg-destructive")
+    expect(button.className).toContain("text-destructive-foreground")
+    expect(button.className).toContain("hover:bg-destructive/90")
   })
 })

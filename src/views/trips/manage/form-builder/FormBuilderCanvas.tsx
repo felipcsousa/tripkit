@@ -7,16 +7,24 @@ import { FormBuilderFieldCard } from "@/components/trips/form-builder-field-card
 import { FormBuilderAddZone } from "@/components/trips/form-builder-add-zone"
 import { FormBuilderEmpty } from "@/components/trips/form-builder-empty"
 import { FormBuilderArchivedSection } from "@/components/trips/form-builder-archived-section"
+import { AutoSaveIndicator, type AutoSaveStatus } from "@/components/trips/auto-save-indicator"
 import type { FormBuilderFieldPatch } from "@/components/trips/form-builder-field-editor"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 
 function FormBuilderDropZone({ id }: { id: string }) {
   const { isOver, setNodeRef } = useDroppable({ id })
+  // Workstream D, issue #6: the previous `h-0.5` (2px) was effectively
+  // invisible as a drag target. We bump the hit area to 12px (h-3) so
+  // users can land their drag without pixel-hunting, and add a subtle
+  // border + bg so the zone is also visually discoverable when hovered.
   return (
     <div
       ref={setNodeRef}
-      className={`h-0.5 rounded-full transition-colors duration-150 ${isOver ? "bg-primary" : "bg-transparent"}`}
+      data-testid={`drop-zone-${id}`}
+      className={`min-h-3 rounded-md border border-dashed transition-colors duration-150 ${
+        isOver ? "border-primary bg-primary/10" : "border-transparent"
+      }`}
     />
   )
 }
@@ -25,33 +33,36 @@ export function FormBuilderCanvas({
   active,
   archived,
   expandedFieldId,
+  autoSaveStatus,
+  autoSaveError,
   onCardClick,
   onPatch,
   onDone,
   onArchive,
   onReinstate,
   onAddClick,
-  onCardMoveUp,
-  onCardMoveDown,
 }: {
   active: (FormFieldRow & { responseCount: number })[]
   archived: (FormFieldRow & { responseCount: number })[]
   expandedFieldId: string | null
+  autoSaveStatus?: AutoSaveStatus
+  autoSaveError?: string | null
   onCardClick: (id: string) => void
   onPatch: (id: string, patch: FormBuilderFieldPatch) => void
   onDone: () => void
   onArchive: (id: string) => void
   onReinstate: (id: string) => void
   onAddClick: () => void
-  onCardMoveUp: (id: string) => void
-  onCardMoveDown: (id: string) => void
 }) {
   return (
     <div className="flex-1 bg-dotted px-4 py-6 md:px-8" data-testid="form-builder-canvas">
       <div className="mx-auto max-w-2xl space-y-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos fixos (inclusos automaticamente)</p>
+        <div className="flex items-center justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos fixos (inclusos automaticamente)</p>
+          <AutoSaveIndicator status={autoSaveStatus ?? "idle"} error={autoSaveError ?? null} />
+        </div>
         {FIXED_FIELDS.map((f, idx) => (
-          <FormBuilderFixedCard key={f.id} field={f} index={idx} />
+          <FormBuilderFixedCard key={f.id} field={f} />
         ))}
 
         <p className="mt-8 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos personalizados</p>
@@ -70,8 +81,6 @@ export function FormBuilderCanvas({
                     onPatch={(patch) => onPatch(field.id, patch)}
                     onDone={onDone}
                     onArchive={() => onArchive(field.id)}
-                    onMoveUp={() => onCardMoveUp(field.id)}
-                    onMoveDown={() => onCardMoveDown(field.id)}
                   />
                   {idx === active.length - 1 && (
                     <FormBuilderDropZone id="drop-end" />

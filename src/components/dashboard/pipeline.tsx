@@ -1,3 +1,6 @@
+import { Users } from "lucide-react"
+import { EmptyState } from "@/components/ui/empty-state"
+
 interface PipelineProps {
   conversionRate: number
 }
@@ -10,11 +13,11 @@ interface PipelineProps {
 export function Pipeline({ conversionRate }: PipelineProps) {
   return (
     <div>
-      <div className="rounded-lg border border-dashed border-border bg-muted/30 p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          O pipeline consolidado aparece assim que você tiver leads ativos.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Users className="size-4" />}
+        title="Sem leads ativos"
+        description="O pipeline consolidado aparece assim que você tiver leads ativos."
+      />
 
       <div className="mt-4 flex items-baseline justify-between border-t border-border-subtle pt-3">
         <span className="text-xs text-muted-foreground">

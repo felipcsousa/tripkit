@@ -30,13 +30,15 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
 
   return (
     <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:mx-0 md:px-0">
-      <Link
-        href="/trips"
-        className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+        render={<Link href="/trips" />}
         aria-label="Voltar"
       >
         <ArrowLeft className="size-4" />
-      </Link>
+      </Button>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -46,25 +48,39 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
         <p className="truncate text-xs text-muted-foreground">{trip.destination}</p>
       </div>
 
-      <a
-        href={publicHref}
-        target="_blank"
-        rel="noreferrer"
-        className="hidden h-9 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium hover:bg-muted sm:inline-flex"
-      >
-        <ExternalLink className="size-3.5" />
-        Ver formulário
-      </a>
+      {/* Workstream F, issue #21: the "Ver formulário" link is only
+          useful once the trip is published. For drafts the URL would
+          hit the not-found branch anyway, so we hide the affordance
+          and rely on the "Publicar" / "Reabrir" buttons in the
+          actions menu. */}
+      {trip.status !== "draft" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden sm:inline-flex"
+          render={
+            <a
+              href={publicHref}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="view-as-traveller"
+            />
+          }
+        >
+          <ExternalLink className="size-3.5" />
+          Ver formulário
+        </Button>
+      )}
 
       {trip.status !== "draft" && (
-        <Button variant="outline" size="sm" onClick={copy}>
+        <Button variant="outline" size="sm" className="min-h-11 md:min-h-9" onClick={copy}>
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           {copied ? "Copiado" : "Copiar link"}
         </Button>
       )}
 
       {trip.status === "draft" && (
-        <Button size="sm" onClick={async () => { await publishTripGroupAction(trip.id); router.refresh() }}>
+        <Button size="sm" className="min-h-11 md:min-h-9" onClick={async () => { await publishTripGroupAction(trip.id); router.refresh() }}>
           Publicar
         </Button>
       )}
@@ -88,7 +104,7 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
       )}
 
       {trip.status === "closed" && (
-        <Button size="sm" onClick={async () => { await reopenTripGroupAction(trip.id); router.refresh() }}>
+        <Button size="sm" className="min-h-11 md:min-h-9" onClick={async () => { await reopenTripGroupAction(trip.id); router.refresh() }}>
           Reabrir captação
         </Button>
       )}

@@ -24,7 +24,7 @@ const fields: (FormFieldRow & { responseCount: number })[] = [
 
 describe("FormBuilderTab", () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 
   it("renders the canvas and the sidebar on desktop", () => {
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
@@ -41,22 +41,35 @@ describe("FormBuilderTab", () => {
 
   it("expands a field when its card is clicked", () => {
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
-    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
     expect(screen.getByTestId("field-card-expanded")).toBeInTheDocument()
   })
 
-  it("collapses a field when Done is clicked", () => {
+  it("collapses a field when Done is clicked", async () => {
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
-    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
+    // After the card expands, the FormBuilderEditSheet opens (its `open`
+    // prop is bound to `editingFieldId !== null`). base-ui marks the rest
+    // of the page as aria-hidden via the `data-base-ui-inert` wrapper
+    // around `form-builder-tab`, so the canvas's inline Concluído is
+    // not queryable through getByRole. The Sheet's Concluído (inside the
+    // dialog) is the only accessible one — and it dispatches the same
+    // onDone handler, so clicking it exercises the same collapse path.
     fireEvent.click(screen.getByRole("button", { name: "Concluído" }))
-    expect(screen.queryByTestId("field-card-expanded")).not.toBeInTheDocument()
+    // Workstream D: Done used to show "Salvo" feedback for ~600ms before
+    // collapsing. After the de-dupe pass, onDone fires synchronously and
+    // the card collapses on the next render.
+    await waitFor(
+      () => expect(screen.queryByTestId("field-card-expanded")).not.toBeInTheDocument(),
+      { timeout: 1500 }
+    )
   })
 
   it("auto-saves label patches after debounce", async () => {
     vi.useFakeTimers()
     vi.mocked(updateFormFieldAction).mockResolvedValue({ ok: true })
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
-    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
     const input = screen.getByLabelText("Rótulo")
     fireEvent.input(input, { target: { value: "Email atualizado" } })
     await act(async () => {
@@ -70,7 +83,7 @@ describe("FormBuilderTab", () => {
   it("archives a field when trash is clicked", async () => {
     vi.mocked(archiveFormFieldAction).mockResolvedValue(undefined)
     render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
-    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
     fireEvent.click(screen.getByRole("button", { name: "Arquivar" }))
     await waitFor(() => expect(archiveFormFieldAction).toHaveBeenCalledWith("t-1", "c-1"), { timeout: 3000 })
   })
@@ -83,7 +96,7 @@ describe("FormBuilderTab", () => {
     vi.useFakeTimers()
     vi.mocked(updateFormFieldAction).mockResolvedValue({ ok: true })
     render(<FormBuilderTab tripId="t-1" active={choiceFields} archived={[]} />)
-    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
     fireEvent.click(screen.getByRole("button", { name: /Adicionar opção/i }))
     await act(async () => {
       vi.advanceTimersByTime(500)
@@ -93,5 +106,42 @@ describe("FormBuilderTab", () => {
       "c-choice",
       expect.objectContaining({ options: expect.arrayContaining([expect.objectContaining({ label: "" })]) })
     )
+  })
+
+  it("mobile: clicking a card opens the sheet instead of expanding inline", () => {
+    // Forcing mobile viewport for THIS test via matchMedia override.
+    // The polyfill from vitest.setup.ts is restored in afterEach.
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }))
+
+    render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
+    fireEvent.click(screen.getByTestId("field-card-collapsed"))
+
+    // In mobile, the card does NOT expand inline (no field-card-expanded
+    // in the mobile canvas). Instead, the edit sheet opens.
+    expect(screen.queryByTestId("field-card-expanded")).not.toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: /Editar: Inicial/i })).toBeInTheDocument()
+  })
+
+  // Polish 3.5: on desktop, the edit sheet is mobile-only. Clicking a
+  // card expands the inline editor; the sheet must NOT mount.
+  it("desktop: clicking a card expands the inline editor and does NOT mount the edit sheet", () => {
+    render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
+    fireEvent.click(screen.getAllByTestId("field-card-collapsed")[0])
+
+    // The inline editor is the single editing surface on desktop.
+    expect(screen.getByTestId("field-card-expanded")).toBeInTheDocument()
+
+    // The bottom sheet must not be in the DOM on desktop.
+    expect(document.querySelector("[data-slot=sheet-content]")).toBeNull()
+    expect(screen.queryByRole("dialog", { name: /Editar:/i })).toBeNull()
   })
 })

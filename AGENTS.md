@@ -149,6 +149,39 @@ Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
 
 This is the locked Tally-style IA. Do not regress to the Sheet-based add pattern.
 
+## Authenticated App Composition
+
+> **Status:** Locked since cycle 2 (2026-06-12). The primitives are shipped in
+> `src/components/layouts/page-header.tsx`, `src/components/ui/panel-action-link.tsx`,
+> `src/components/ui/empty-state.tsx`, and `src/components/trips/trip-summary.tsx`.
+
+The authenticated app (`/dashboard`, `/trips`, and the rest of the
+authenticated surface area) must follow the composition rules in
+`docs/design.md`. The primitives and rules below are the source of truth
+when adding or refactoring authenticated screens.
+
+- Authenticated pages must use `PageHeader` for the title, description, and
+  primary actions. Do not hand-roll a page header in a screen.
+- Panel header links must use `PanelActionLink`. Do not render a raw
+  `Link` or `<a>` in a `Panel` action slot.
+- Empty states must use `EmptyState`. Do not use emoji in authenticated
+  product UI; use icons from the existing library.
+- Authenticated UI must not use `href="#"`. If an action is not
+  implemented, render a disabled affordance or remove the link entirely.
+- If a page has an empty list with a primary CTA, the page `PageHeader`
+  must omit the duplicate primary CTA (set `hidePrimaryAction`). The empty
+  state owns the CTA. **Status:** the `hidePrimaryAction` prop ships with
+  the `PageHeader` primitive in Task 2.
+- The same product entity must share the same visual component across
+  screens. For trips, use `TripSummary` with a `variant` prop
+  (`dashboard-row` | `list-row` | `mobile-card`); do not create parallel
+  per-screen components.
+- Entity summaries must accept a view model, not raw domain rows. Each
+  route adapts its domain shape to the view model in a dedicated adapter
+  before passing it to the component. View-model adapters for entity
+  components live next to the visual component (e.g.
+  `src/components/trips/trip-summary-adapters.ts`), not in the domain layer.
+
 ## Security & Performance
 
 ### Security

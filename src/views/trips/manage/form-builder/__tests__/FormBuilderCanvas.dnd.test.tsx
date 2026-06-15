@@ -16,7 +16,7 @@ describe("FormBuilderCanvas (sortable)", () => {
   it("renders each custom card with a data-sortable-id", () => {
     render(
       <DndContext>
-        <FormBuilderCanvas active={active} archived={[]} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />
+        <FormBuilderCanvas active={active} archived={[]} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />
       </DndContext>
     )
     const cards = screen.getAllByTestId("field-card-collapsed")

@@ -2,6 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 
 const mocks = vi.hoisted(() => ({
   getCurrentAgencyId: vi.fn(),
@@ -15,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   TripsList: vi.fn(({ initialTrips }: { initialTrips: unknown[] }) => (
     <div data-testid="trips-list">count:{initialTrips.length}</div>
   )),
-  TripsEmptyState: vi.fn(() => <div data-testid="trips-empty-state">empty</div>),
 }))
 
 vi.mock("server-only", () => ({}))
@@ -43,11 +43,27 @@ vi.mock("@/views/trips/list/TripsList", () => ({
   TripsList: (props: { initialTrips: unknown[] }) => mocks.TripsList(props),
 }))
 
-vi.mock("@/components/trips/empty-state", () => ({
-  TripsEmptyState: () => mocks.TripsEmptyState(),
-}))
-
 import TripsPage from "../page"
+
+const baseRow: TripGroupRow = {
+  id: "t1",
+  agency_id: "agency-1",
+  name: "Maragogi",
+  destination: "Alagoas",
+  departure_date: "2026-10-18",
+  return_date: "2026-10-21",
+  total_spots: 20,
+  price_per_person_cents: 250000,
+  currency: "BRL",
+  status: "capturing",
+  slug: "maragogi",
+  cover_image_url: null,
+  public_description: null,
+  interest_deadline: null,
+  deleted_at: null,
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+}
 
 describe("TripsPage", () => {
   beforeEach(() => {
@@ -56,7 +72,6 @@ describe("TripsPage", () => {
     mocks.logout.mockReset()
     mocks.redirect.mockReset()
     mocks.TripsList.mockClear()
-    mocks.TripsEmptyState.mockClear()
     mocks.logout.mockReset()
     mocks.logout.mockImplementation(async () => {
       throw new Error("NEXT_REDIRECT")
@@ -74,7 +89,7 @@ describe("TripsPage", () => {
   })
 
   it("renders TripsList when the user has an agency and trips exist", async () => {
-    const trips = [{ id: "t1" }, { id: "t2" }]
+    const trips: TripGroupRow[] = [baseRow, { ...baseRow, id: "t2" }]
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue(trips)
 
@@ -84,12 +99,17 @@ describe("TripsPage", () => {
     expect(mocks.getCurrentAgencyId).toHaveBeenCalledTimes(1)
     expect(mocks.listTripGroups).toHaveBeenCalledWith("agency-1")
     expect(mocks.logout).not.toHaveBeenCalled()
-    expect(mocks.TripsList).toHaveBeenCalledWith({ initialTrips: trips })
-    expect(mocks.TripsEmptyState).not.toHaveBeenCalled()
+    expect(mocks.TripsList).toHaveBeenCalledTimes(1)
+    const listArgs = mocks.TripsList.mock.calls[0]?.[0] as {
+      initialTrips: { id: string; href: string }[]
+    }
+    expect(listArgs.initialTrips).toHaveLength(2)
+    expect(listArgs.initialTrips[0]?.id).toBe("t1")
+    expect(listArgs.initialTrips[0]?.href).toBe("/trips/t1")
     expect(html).toContain("trips-list")
   })
 
-  it("renders TripsEmptyState when the user has an agency but no trips", async () => {
+  it("renders the empty state when the user has an agency but no trips", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([])
 
@@ -98,7 +118,10 @@ describe("TripsPage", () => {
 
     expect(mocks.listTripGroups).toHaveBeenCalledWith("agency-1")
     expect(mocks.TripsList).not.toHaveBeenCalled()
-    expect(mocks.TripsEmptyState).toHaveBeenCalled()
-    expect(html).toContain("trips-empty-state")
+    const headerMatch = html.match(/<header[\s\S]*?<\/header>/)
+    expect(headerMatch).not.toBeNull()
+    expect(headerMatch?.[0]).not.toMatch(/href="\/trips\/new"/)
+    expect(html).toContain("Nenhuma viagem ainda")
+    expect(html).toContain('href="/trips/new"')
   })
 })

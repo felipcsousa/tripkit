@@ -1,14 +1,6 @@
 import { UserPlus, Clock, UserCheck, DollarSign, TrendingUp, TrendingDown } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
-
-interface DashboardMetrics {
-  newLeads: number
-  pendingFollowUps: number
-  closedClients: number
-  monthlyRevenueCents: number
-  pipelineCount: number
-  conversionRatePercent: number
-}
+import type { DashboardMetrics } from "@/domains/trips/services/dashboard"
 
 interface MetricCardsProps {
   metrics: DashboardMetrics

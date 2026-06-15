@@ -16,7 +16,7 @@ describe("FormBuilderFieldCard", () => {
   it("renders collapsed view with label, help text, and required badge", () => {
     render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     expect(screen.getByText("Email profissional")).toBeInTheDocument()
-    expect(screen.getByText("Obrigatório")).toBeInTheDocument()
+    expect(screen.getByLabelText("Obrigatório")).toBeInTheDocument()
     expect(screen.getByText("Use seu email de trabalho")).toBeInTheDocument()
   })
 
@@ -35,5 +35,12 @@ describe("FormBuilderFieldCard", () => {
   it("shows a type label in collapsed view", () => {
     render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     expect(screen.getByText("Email")).toBeInTheDocument()
+  })
+
+  it("applies border-primary/50 and shadow-sm to the expanded (active) card", () => {
+    render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const card = screen.getByTestId("field-card-expanded")
+    expect(card.className).toMatch(/\bborder-primary\/50\b/)
+    expect(card.className).toMatch(/\bshadow-sm\b/)
   })
 })

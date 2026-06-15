@@ -38,6 +38,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -75,6 +77,8 @@
 
   --primary: #FFCC24;
   --primary-foreground: #111111;
+  --primary-hover: #FFD84D;
+  --primary-active: #F5B800;
 
   --secondary: #FFFFFF;
   --secondary-foreground: #111111;
@@ -117,6 +121,9 @@
   --row-hover: #FFFBEA;
   --progress-track: #F1EFE8;
   --border-subtle: #F1EFE8;
+  --surface-secondary: #F4F1EA;
+  --space-section: 1rem;
+  --space-block: 1.5rem;
   --text-muted: #737373;
   --text-disabled: #A3A3A3;
 }
@@ -132,6 +139,8 @@
 
   --primary: #FFCC24;
   --primary-foreground: #111111;
+  --primary-hover: #FFD84D;
+  --primary-active: #F5B800;
 
   --secondary: #2D2A22;
   --secondary-foreground: #F5F0E8;
@@ -172,6 +181,9 @@
   --row-hover: #2D2A1E;
   --progress-track: #2D2A22;
   --border-subtle: #2D2A22;
+  --surface-secondary: #252218;
+  --space-section: 1rem;
+  --space-block: 1.5rem;
   --text-muted: #8A8780;
   --text-disabled: #6B6860;
 }
@@ -237,4 +249,5 @@
     background-size: 16px 16px;
     background-position: 0 0;
   }
+  .bg-surface-secondary { background-color: var(--surface-secondary) }
 }

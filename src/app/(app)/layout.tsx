@@ -3,6 +3,7 @@ import { Sidebar } from "@/components/layouts/sidebar"
 import { BottomNavigation } from "@/components/layouts/bottom-navigation"
 import { createClient } from "@/integrations/supabase/server"
 import { Bell, LogOut } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -69,13 +70,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="text-[13px] font-semibold tracking-tight text-foreground">TripKit</span>
         </Link>
         <div className="flex items-center gap-1">
-          <button
+          <Button
             type="button"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            variant="ghost"
+            size="icon-lg"
+            className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground md:min-h-9 md:min-w-9"
             aria-label="Notificações"
           >
             <Bell className="size-[18px] stroke-[1.75]" />
-          </button>
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"

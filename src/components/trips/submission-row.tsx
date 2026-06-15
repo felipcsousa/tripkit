@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation"
 import { MoreHorizontal, MessageCircle } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { LEAD_STAGES, statusLabel, type SubmissionWithTraveler } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { cn } from "@/lib/utils"
 
 function fmt(d: string) {
   return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
@@ -51,17 +53,17 @@ export function SubmissionRow({ submission, tripId, onOpen }: Props) {
           <span>{fmt(submission.submitted_at)}</span>
         </div>
       </button>
-      <a
-        href={whatsappLink(t.phone, t.full_name)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      <Button
+        render={<a href={whatsappLink(t.phone, t.full_name)} target="_blank" rel="noreferrer" />}
+        variant="ghost"
+        size="icon-lg"
+        className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
         aria-label="Abrir conversa no WhatsApp"
       >
         <MessageCircle className="size-4" />
-      </a>
+      </Button>
       <DropdownMenu>
-        <DropdownMenuTrigger className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Mais ações">
+        <DropdownMenuTrigger className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "min-h-11 min-w-11 md:min-h-9 md:min-w-9")} aria-label="Mais ações">
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

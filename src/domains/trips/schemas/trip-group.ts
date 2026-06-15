@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const tripGroupStatusSchema = z.enum([
+const tripGroupStatusSchema = z.enum([
   "draft",
   "capturing",
   "negotiating",
@@ -60,17 +60,6 @@ export const updateTripGroupSchema = z.object({
   }
 )
 
-export const publishTripGroupSchema = createTripGroupSchema.extend({
-  slug: z
-    .string()
-    .min(2)
-    .max(120)
-    .regex(
-      /^[a-z0-9-]+$/,
-      "Slug deve conter apenas letras minúsculas, números e hífens."
-    ),
-})
-
 /**
  * Cursor used to paginate `selectTripGroupsByAgency`. The cursor is
  * interpolated into a PostgREST `.or()` filter, so the values MUST be
@@ -84,7 +73,6 @@ export const tripGroupCursorSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
   id: z.string().uuid(),
 })
-export type TripGroupCursor = z.infer<typeof tripGroupCursorSchema>
 
 export function tripGroupStatusLabel(status: TripGroupStatus): string {
   return {

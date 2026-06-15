@@ -1,6 +1,5 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
-import type { TripGroupStatus } from "../schemas/trip-group"
 import { tripGroupCursorSchema } from "../schemas/trip-group"
 import type { TripGroupRow } from "../types"
 
@@ -114,33 +113,6 @@ export async function softDeleteTripGroup(id: string): Promise<void> {
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
   if (error) throw error
-}
-
-export async function restoreTripGroup(id: string): Promise<void> {
-  const supabase = await createClient()
-  const { error } = await supabase
-    .from("trip_groups")
-    .update({ deleted_at: null })
-    .eq("id", id)
-  if (error) throw error
-}
-
-export async function checkSlugUnique(
-  agencyId: string,
-  slug: string,
-  excludeId?: string
-): Promise<boolean> {
-  const supabase = await createClient()
-  let query = supabase
-    .from("trip_groups")
-    .select("id")
-    .eq("agency_id", agencyId)
-    .eq("slug", slug)
-    .is("deleted_at", null)
-  if (excludeId) query = query.neq("id", excludeId)
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []).length === 0
 }
 
 export interface TripGroupWithAgencyRow extends TripGroupRow {

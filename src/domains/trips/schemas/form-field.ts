@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const formFieldTypeSchema = z.enum([
+const formFieldTypeSchema = z.enum([
   "short_text",
   "long_text",
   "email",
@@ -12,7 +12,7 @@ export const formFieldTypeSchema = z.enum([
 ])
 export type FormFieldType = z.infer<typeof formFieldTypeSchema>
 
-export const formFieldOptionSchema = z.object({
+const formFieldOptionSchema = z.object({
   value: z.string().min(1).max(120),
   label: z.string().min(1).max(200),
 })

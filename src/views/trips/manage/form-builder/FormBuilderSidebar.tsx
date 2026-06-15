@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react"
 import {
-  TextCursor, AlignLeft, CircleDot, CheckSquare, Hash, Calendar, Mail, Phone, Search,
+  TextCursor, AlignLeft, CircleDot, CheckSquare, Hash, Calendar, Mail, Phone, Search, Plus,
 } from "lucide-react"
 import { useDraggable } from "@dnd-kit/core"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { FormFieldType } from "@/domains/trips"
 
@@ -41,9 +42,9 @@ function SidebarButton({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `sidebar:${type}` })
 
   return (
-    <button
+    <Button
       ref={setNodeRef}
-      type="button"
+      variant="ghost"
       data-testid="field-type-button"
       data-dragging={isDragging || undefined}
       data-draggable-id={`sidebar:${type}`}
@@ -52,14 +53,14 @@ function SidebarButton({
       {...listeners}
       onClick={() => onAdd(type)}
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-4 text-xs font-medium transition-colors",
-        "hover:border-primary/40 hover:bg-primary/5",
+        "group w-full min-h-11 justify-start gap-2.5 rounded-md px-2 py-1.5 text-foreground focus-visible:bg-muted md:min-h-0",
         isDragging && "opacity-50 cursor-grabbing"
       )}
     >
-      <Icon className="size-5 text-muted-foreground" />
-      <span className="text-center leading-tight">{label}</span>
-    </button>
+      <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+      <span className="truncate">{label}</span>
+      <Plus className="ml-auto size-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" strokeWidth={1.75} />
+    </Button>
   )
 }
 
@@ -74,25 +75,27 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
   }, [query])
 
   return (
-    <aside className="w-full md:w-[320px] md:shrink-0 md:border-l md:border-border md:bg-card" data-testid="form-builder-sidebar">
-      <div className="p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <aside className="hidden w-full md:sticky md:top-16 md:z-20 md:max-h-[100dvh] md:self-start md:block md:w-[300px] md:shrink-0 md:overflow-y-auto md:border-l md:border-border md:bg-card" data-testid="form-builder-sidebar">
+      <div className="hidden md:block space-y-1.5 border-b border-border p-4 pb-4">
+        <p className="text-sm font-semibold">Adicionar campo</p>
+        <p className="text-xs text-muted-foreground">Toque ou arraste para o canvas.</p>
+      </div>
+      <div className="space-y-1 px-2 py-3">
+        <div className="relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar tipo de campo"
+            placeholder="Buscar"
             aria-label="Buscar tipo de campo"
-            className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 w-full rounded-md border border-input bg-background pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs"
           />
         </div>
-      </div>
-      <div className="space-y-5 px-4 pb-6">
-        {filtered.map((cat) => (
-          <div key={cat.label}>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{cat.label}</p>
-            <div className="grid grid-cols-2 gap-2">
+        {filtered.map((cat, i) => (
+          <div key={cat.label} className={cn(i > 0 && "pt-3 mt-3 border-t border-border")}>
+            <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">{cat.label}</p>
+            <div className="grid grid-cols-1 gap-0.5">
               {cat.items.map(({ type, label, Icon }) => (
                 <SidebarButton key={type} type={type} label={label} Icon={Icon} onAdd={onAdd} />
               ))}

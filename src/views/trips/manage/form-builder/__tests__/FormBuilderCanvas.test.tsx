@@ -13,7 +13,7 @@ describe("FormBuilderCanvas", () => {
   afterEach(() => cleanup())
 
   it("renders the 5 fixed-field cards at the top", () => {
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
+    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("fixed-card-full_name")).toBeInTheDocument()
     expect(screen.getByTestId("fixed-card-email")).toBeInTheDocument()
     expect(screen.getByTestId("fixed-card-phone")).toBeInTheDocument()
@@ -22,30 +22,30 @@ describe("FormBuilderCanvas", () => {
   })
 
   it("renders custom field cards below the fixed ones", () => {
-    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
+    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("field-card-collapsed")).toBeInTheDocument()
     expect(screen.getByText("Como soube da viagem?")).toBeInTheDocument()
   })
 
   it("shows empty state when no custom fields", () => {
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
-    expect(screen.getByText(/Nenhum campo personalizado/)).toBeInTheDocument()
+    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    expect(screen.getByText(/Comece adicionando/)).toBeInTheDocument()
   })
 
   it("renders the add zone at the bottom", () => {
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
+    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("add-zone")).toBeInTheDocument()
   })
 
   it("calls onAddClick when add zone is clicked", () => {
     const onAddClick = vi.fn()
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
+    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} />)
     fireEvent.click(screen.getByTestId("add-zone"))
     expect(onAddClick).toHaveBeenCalled()
   })
 
   it("expands a card when expandedFieldId matches", () => {
-    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId="c-1" onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} onCardMoveUp={vi.fn()} onCardMoveDown={vi.fn()} />)
+    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId="c-1" onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("field-card-expanded")).toBeInTheDocument()
   })
 })
