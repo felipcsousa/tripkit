@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => createClientMock(),
 }))
 
-import { getCurrentAgencyId } from "../current-agency"
+import { getCurrentAgencyId, requireAgencyAdminRole, AgencyRoleError } from "../current-agency"
 
 function mockSupabase({
   claims,
@@ -97,5 +97,80 @@ describe("getCurrentAgencyId", () => {
       queryError: null,
     })
     await expect(getCurrentAgencyId()).rejects.toThrow("unauthenticated")
+  })
+})
+
+describe("requireAgencyAdminRole", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("returns agencyId when user is owner", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-1" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({
+                data: { agency_id: "agency-1", role: "owner" },
+              }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAgencyAdminRole()).resolves.toBe("agency-1")
+  })
+
+  it("returns agencyId when user is admin", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-2" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({
+                data: { agency_id: "agency-2", role: "admin" },
+              }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAgencyAdminRole()).resolves.toBe("agency-2")
+  })
+
+  it("throws AgencyRoleError when user is member", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-3" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({
+                data: { agency_id: "agency-3", role: "member" },
+              }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAgencyAdminRole()).rejects.toBeInstanceOf(AgencyRoleError)
+  })
+
+  it("throws AgencyRoleError when user has no membership", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-4" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({ data: null }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAgencyAdminRole()).rejects.toBeInstanceOf(AgencyRoleError)
   })
 })

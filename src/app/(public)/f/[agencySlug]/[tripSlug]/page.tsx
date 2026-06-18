@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { Lock, Clock } from "lucide-react"
 import { getPublicFormBundle } from "@/domains/trips/services/public-form"
+import { publicBrandingSchema, type PublicBranding } from "@/domains/agencies"
 import { PublicInterestForm } from "@/components/trips/public-interest-form"
 import { formatDate } from "@/lib/format"
 
@@ -11,6 +12,11 @@ export default async function PublicFormPage({ params }: {
   const bundle = await getPublicFormBundle(agencySlug, tripSlug)
   if (!bundle) notFound()
   const { trip, fields } = bundle
+
+  const rawBranding = trip.agencies?.public_branding ?? {}
+  const parsedBranding = publicBrandingSchema.safeParse(rawBranding)
+  const branding: PublicBranding | null = parsedBranding.success ? parsedBranding.data : null
+  const messages = branding?.copy ?? null
 
   if (trip.status === "draft") notFound()
   // Workstream E, issue #20: distinct copy + icon for closed trips
@@ -24,7 +30,9 @@ export default async function PublicFormPage({ params }: {
           <Lock className="size-6 text-muted-foreground" aria-hidden="true" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{trip.name}</h1>
-        <p className="mt-3 text-sm text-muted-foreground">As inscrições para esta viagem foram encerradas.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {messages?.closed ?? "As inscrições para esta viagem foram encerradas."}
+        </p>
       </div>
     )
   }
@@ -35,7 +43,9 @@ export default async function PublicFormPage({ params }: {
           <Clock className="size-6 text-muted-foreground" aria-hidden="true" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{trip.name}</h1>
-        <p className="mt-3 text-sm text-muted-foreground">O prazo para manifestar interesse nesta viagem já passou.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {messages?.deadline_passed ?? "O prazo para manifestar interesse nesta viagem já passou."}
+        </p>
       </div>
     )
   }
@@ -65,7 +75,13 @@ export default async function PublicFormPage({ params }: {
         )}
       </header>
       <div className="mt-8">
-        <PublicInterestForm trip={trip} fields={fields} agencySlug={agencySlug} />
+        <PublicInterestForm
+          trip={trip}
+          fields={fields}
+          agencySlug={agencySlug}
+          branding={branding}
+          messages={messages}
+        />
       </div>
     </div>
   )

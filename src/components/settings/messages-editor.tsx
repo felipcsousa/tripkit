@@ -1,0 +1,118 @@
+"use client"
+
+import { useId } from "react"
+import type { Messages } from "@/domains/agencies"
+
+const MAX_CHARS = 280
+
+const DEFAULTS = {
+  success: "Recebemos sua manifestação! Em breve entraremos em contato.",
+  closed: "As inscrições para esta viagem foram encerradas.",
+  deadline_passed: "O prazo para manifestar interesse nesta viagem já passou.",
+} as const
+
+type FieldKey = keyof Messages
+
+const FIELDS: Array<{
+  key: FieldKey
+  label: string
+  helper: string
+}> = [
+  {
+    key: "success",
+    label: "Mensagem de sucesso",
+    helper: "Exibida quando o viajante envia o formulário com sucesso.",
+  },
+  {
+    key: "closed",
+    label: "Inscrições encerradas",
+    helper: "Mostrada quando as vagas do grupo já foram preenchidas.",
+  },
+  {
+    key: "deadline_passed",
+    label: "Prazo expirado",
+    helper: "Mostrada quando o prazo para manifestações já passou.",
+  },
+]
+
+type MessagesEditorProps = {
+  value: Messages
+  onChange: (messages: Messages) => void
+  disabled?: boolean
+}
+
+type MessageFieldProps = {
+  fieldKey: FieldKey
+  label: string
+  helper: string
+  value: string
+  placeholder: string
+  disabled?: boolean
+  onChange: (next: string | null) => void
+}
+
+function MessageField({
+  fieldKey,
+  label,
+  helper,
+  value,
+  placeholder,
+  disabled,
+  onChange,
+}: MessageFieldProps) {
+  const fieldId = useId()
+  const helperId = `${fieldId}-helper`
+  const counterId = `${fieldId}-counter`
+  const charCount = value.length
+  const isOver = charCount >= MAX_CHARS
+
+  return (
+    <div className="space-y-2" data-testid={`message-field-${fieldKey}`}>
+      <label htmlFor={fieldId} className="text-sm font-medium">
+        {label}
+      </label>
+      <p id={helperId} className="text-xs text-muted-foreground">
+        {helper}
+      </p>
+      <textarea
+        id={fieldId}
+        value={value}
+        onChange={(e) => onChange(e.target.value || null)}
+        placeholder={placeholder}
+        disabled={disabled}
+        rows={4}
+        aria-describedby={`${helperId} ${counterId}`}
+        aria-invalid={isOver}
+        className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 resize-y aria-[invalid=true]:border-destructive"
+      />
+      <p
+        id={counterId}
+        aria-live="polite"
+        className={`text-xs tabular-nums text-right ${
+          isOver ? "text-destructive" : "text-muted-foreground"
+        }`}
+      >
+        {charCount}/{MAX_CHARS}
+      </p>
+    </div>
+  )
+}
+
+export function MessagesEditor({ value, onChange, disabled }: MessagesEditorProps) {
+  return (
+    <div className="space-y-5">
+      {FIELDS.map(({ key, label, helper }) => (
+        <MessageField
+          key={key}
+          fieldKey={key}
+          label={label}
+          helper={helper}
+          value={value[key] ?? ""}
+          placeholder={DEFAULTS[key]}
+          disabled={disabled}
+          onChange={(next) => onChange({ ...value, [key]: next })}
+        />
+      ))}
+    </div>
+  )
+}

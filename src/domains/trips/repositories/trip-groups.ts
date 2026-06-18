@@ -46,17 +46,34 @@ export async function selectTripGroupById(
 export async function selectTripGroupPublic(
   agencySlug: string,
   tripSlug: string
-): Promise<(TripGroupRow & { agencies: { slug: string; name: string } }) | null> {
+): Promise<
+  | (TripGroupRow & {
+      agencies: {
+        slug: string
+        name: string
+        public_branding: Record<string, unknown> | null
+      }
+    })
+  | null
+> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_groups")
-    .select("*, agencies!inner(slug, name)")
+    .select("*, agencies!inner(slug, name, public_branding)")
     .eq("agencies.slug", agencySlug)
     .eq("slug", tripSlug)
     .is("deleted_at", null)
     .maybeSingle()
   if (error && error.code !== "PGRST116") throw error
-  return (data as (TripGroupRow & { agencies: { slug: string; name: string } }) | null)
+  return data as
+    | (TripGroupRow & {
+        agencies: {
+          slug: string
+          name: string
+          public_branding: Record<string, unknown> | null
+        }
+      })
+    | null
 }
 
 export async function selectTripGroupsByAgency(

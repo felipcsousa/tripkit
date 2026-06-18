@@ -6,12 +6,21 @@ import { CheckCircle2 } from "lucide-react"
 import { createClient } from "@/integrations/supabase/client"
 import { type FormFieldRow, type PublicTripGroup } from "@/domains/trips"
 import { publicSubmissionPayloadSchema, validateRequiredCustomFields } from "@/domains/leads"
+import { type PublicBranding } from "@/domains/agencies"
 import { RequiredIndicator } from "@/components/ui/required-indicator"
+
+type FormMessages = {
+  success: string | null
+  closed: string | null
+  deadline_passed: string | null
+}
 
 interface Props {
   trip: PublicTripGroup
   fields: FormFieldRow[]
   agencySlug: string
+  branding: PublicBranding | null
+  messages: FormMessages | null
 }
 
 function formatPhoneBR(value: string): string {
@@ -26,8 +35,8 @@ function formatPhoneBR(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
 }
 
-function FieldInput({ field, disabled }: { field: FormFieldRow; disabled?: boolean }) {
-  const base = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+function FieldInput({ field, disabled, focusClass }: { field: FormFieldRow; disabled?: boolean; focusClass?: string }) {
+  const base = `h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${focusClass ?? "focus-visible:ring-ring"}`
   const inputId = `field_${field.id}`
   switch (field.type) {
     case "long_text":
@@ -100,12 +109,20 @@ function extractCustomValues(formData: FormData, fields: FormFieldRow[]): Record
   return out
 }
 
-export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
+export function PublicInterestForm({ trip, fields, agencySlug, branding, messages }: Props) {
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [pending, startTransition] = useTransition()
   const supabase = createClient()
+
+  const hasAccent = Boolean(branding?.accent)
+  const buttonClass = hasAccent
+    ? "inline-flex h-10 w-full items-center justify-center rounded-md px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-[var(--agency-accent)] text-[var(--agency-accent-fg)] hover:opacity-90"
+    : "inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+  const inputFocusClass = hasAccent
+    ? "focus-visible:ring-[var(--agency-accent)]"
+    : "focus-visible:ring-ring"
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -175,7 +192,7 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
           <CheckCircle2 className="size-7 text-success" aria-hidden="true" />
         </div>
         <h2 className="mt-4 text-lg font-semibold">
-          Interesse enviado para {trip.agencies?.name ?? "a agência"}.
+          {messages?.success ?? `Interesse enviado para ${trip.agencies?.name ?? "a agência"}.`}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           A agência recebe os dados agora e entra em contato pelo email ou telefone informados.
@@ -204,11 +221,11 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
       <fieldset disabled={pending} className="space-y-5">
       <div className="space-y-2">
         <label htmlFor="full_name" className="text-sm font-medium">Nome completo</label>
-        <input id="full_name" name="full_name" required minLength={2} maxLength={120} disabled={pending} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60" />
+        <input id="full_name" name="full_name" required minLength={2} maxLength={120} disabled={pending} className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`} />
       </div>
       <div className="space-y-2">
         <label htmlFor="email" className="text-sm font-medium">Email</label>
-        <input id="email" name="email" type="email" required maxLength={255} disabled={pending} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60" />
+        <input id="email" name="email" type="email" required maxLength={255} disabled={pending} className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`} />
       </div>
       <div className="space-y-2">
         <label htmlFor="phone" className="text-sm font-medium">Telefone</label>
@@ -224,13 +241,13 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
           placeholder="(11) 99999-9999"
           disabled={pending}
           onChange={(e) => { e.target.value = formatPhoneBR(e.target.value) }}
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60"
+          className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`}
         />
       </div>
       <div className="space-y-2">
         <label htmlFor="party_size" className="text-sm font-medium">Acompanhantes</label>
         <p className="text-xs text-muted-foreground">Incluindo você. Mínimo 1.</p>
-        <input id="party_size" name="party_size" type="number" min={1} max={99} defaultValue={1} required disabled={pending} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60" />
+        <input id="party_size" name="party_size" type="number" min={1} max={99} defaultValue={1} required disabled={pending} className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`} />
       </div>
       <div className="space-y-2">
         <label htmlFor="notes" className="text-sm font-medium">Observações (opcional)</label>
@@ -247,14 +264,14 @@ export function PublicInterestForm({ trip, fields, agencySlug }: Props) {
                   {field.is_required && <RequiredIndicator className="ml-1" />}
                 </label>
                 {field.help_text && <p className="text-xs text-muted-foreground">{field.help_text}</p>}
-                <FieldInput field={field} disabled={pending} />
+                <FieldInput field={field} disabled={pending} focusClass={inputFocusClass} />
                 {fieldErr && <p role="alert" className="text-xs text-destructive">{fieldErr}</p>}
               </div>
             )
           })}
         </div>
       )}
-      <button type="submit" disabled={pending} className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+      <button type="submit" disabled={pending} className={buttonClass}>
         <span aria-live="polite">{pending ? "Enviando…" : "Enviar interesse"}</span>
       </button>
       </fieldset>

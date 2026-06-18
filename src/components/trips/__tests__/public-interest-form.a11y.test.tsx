@@ -21,7 +21,7 @@ const baseTrip: PublicTripGroup = {
   status: "capturing", cover_image_url: null, public_description: null,
   interest_deadline: null, deleted_at: null,
   created_at: "", updated_at: "",
-  agencies: { slug: "form-builder-r4-dogfood-vjyp", name: "R4 Agency" },
+  agencies: { slug: "form-builder-r4-dogfood-vjyp", name: "R4 Agency", public_branding: null },
 }
 
 const customField: FormFieldRow = {
@@ -34,7 +34,13 @@ const customField: FormFieldRow = {
 describe("PublicInterestForm — custom field a11y", () => {
   it("associates the custom field's <label> with its <input> via htmlFor+id", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[customField]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[customField]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     // getByLabelText requires the <label> and <input> to be associated.
     // Before fix: throws "Unable to find a label with the text of: Estilo de viagem"
@@ -46,7 +52,13 @@ describe("PublicInterestForm — custom field a11y", () => {
 
   it("the field input has a stable id matching field_<id>", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[customField]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[customField]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const input = screen.getByLabelText(/Estilo de viagem/) as HTMLInputElement
     expect(input.id).toBe(`field_${customField.id}`)
@@ -56,7 +68,13 @@ describe("PublicInterestForm — custom field a11y", () => {
   it("renders a 'long_text' custom field with a textarea and accessible label", () => {
     const longField: FormFieldRow = { ...customField, type: "long_text", label: "Restrições alimentares" }
     render(
-      <PublicInterestForm trip={baseTrip} fields={[longField]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[longField]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const input = screen.getByLabelText(/Restrições alimentares/) as HTMLTextAreaElement
     expect(input.tagName).toBe("TEXTAREA")
@@ -75,7 +93,13 @@ describe("PublicInterestForm — custom field a11y", () => {
       ],
     }
     render(
-      <PublicInterestForm trip={baseTrip} fields={[choiceField]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[choiceField]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const fieldset = screen.getByRole("group", { name: /Estilo de viagem/ })
     expect(fieldset.tagName).toBe("FIELDSET")
@@ -85,7 +109,13 @@ describe("PublicInterestForm — custom field a11y", () => {
 describe("PublicInterestForm — copy polish", () => {
   it("does not render a 'Demonstrar interesse' heading", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     expect(screen.queryByRole("heading", { name: /Demonstrar interesse/ })).toBeNull()
     expect(screen.queryByText("Demonstrar interesse")).toBeNull()
@@ -93,14 +123,26 @@ describe("PublicInterestForm — copy polish", () => {
 
   it("renders the 'Leva menos de 1 minuto.' subhead", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     expect(screen.getByText("Leva menos de 1 minuto.")).toBeInTheDocument()
   })
 
   it("submit button label is 'Enviar interesse' (not 'Quero participar')", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const button = screen.getByRole("button", { name: /Enviar interesse/ })
     expect(button).toBeInTheDocument()
@@ -109,7 +151,13 @@ describe("PublicInterestForm — copy polish", () => {
 
   it("submit button label has aria-live='polite' on the wrapping span", () => {
     const { container } = render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const button = screen.getByRole("button", { name: /Enviar interesse/ })
     const liveSpan = button.querySelector('span[aria-live="polite"]')
@@ -119,7 +167,13 @@ describe("PublicInterestForm — copy polish", () => {
 
   it("notes textarea exposes the dietary/flexibility placeholder", () => {
     render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const notes = screen.getByLabelText(/Observações/) as HTMLTextAreaElement
     expect(notes.placeholder).toBe("Restrições alimentares, datas flexíveis, dúvidas…")
@@ -127,7 +181,13 @@ describe("PublicInterestForm — copy polish", () => {
 
   it("form card uses p-6 sm:p-7 padding on its outer container", () => {
     const { container } = render(
-      <PublicInterestForm trip={baseTrip} fields={[]} agencySlug="form-builder-r4-dogfood-vjyp" />
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
     )
     const form = container.querySelector("form")
     expect(form?.className).toContain("p-6")

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -78,6 +79,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
       <div className="p-3">
         <DropdownMenu>
           <DropdownMenuTrigger
+            aria-label="Menu da conta"
             className="group/user flex w-full items-center gap-2.5 rounded-md p-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Avatar size="sm">
@@ -94,14 +96,26 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
             <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/60" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
-            <DropdownMenuLabel>
-              <div className="flex flex-col">
-                <span className="text-sm">{userName ?? "Usuario"}</span>
-                <span className="text-[11px] font-normal text-muted-foreground">
-                  {agencyName ?? "TripKit"}
-                </span>
-              </div>
-            </DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                <div className="flex flex-col">
+                  <span className="text-sm">{userName ?? "Usuario"}</span>
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    {agencyName ?? "TripKit"}
+                  </span>
+                </div>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>
+              <Link
+                href="/settings/agency"
+                className="flex w-full items-center gap-2 text-[13px]"
+              >
+                <Settings className="size-3.5" />
+                Configurações
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
               <form action={logout} className="w-full">

@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -89,14 +90,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </Avatar>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-56">
-              <DropdownMenuLabel>
-                <div className="flex flex-col">
-                  <span className="text-sm">{userName ?? "Usuario"}</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">
-                    {agencyName ?? "TripKit"}
-                  </span>
-                </div>
-              </DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  <div className="flex flex-col">
+                    <span className="text-sm">{userName ?? "Usuario"}</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      {agencyName ?? "TripKit"}
+                    </span>
+                  </div>
+                </DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem>
                 <form action={logout} className="w-full">

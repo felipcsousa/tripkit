@@ -27,3 +27,48 @@ export async function getCurrentUserId(): Promise<string> {
   if (!claims?.claims) throw new Error("unauthenticated")
   return claims.claims.sub as string
 }
+
+export class AgencyRoleError extends Error {
+  constructor(message = "Sem permissão para realizar esta ação.") {
+    super(message)
+    this.name = "AgencyRoleError"
+  }
+}
+
+/**
+ * Returns the agencyId if the current user is owner or admin of an agency.
+ * Throws AgencyRoleError otherwise. Also throws if user is not authenticated
+ * or has no agency membership.
+ *
+ * Callers may pass a custom message to surface a context-specific localized
+ * error (e.g., "Sem permissão para editar a identidade visual.") instead of
+ * the generic default.
+ *
+ * Use this as the first call in any server action that mutates
+ * agency-scoped data restricted to owner/admin.
+ *
+ * RLS continues to be the backstop defense.
+ */
+export async function requireAgencyAdminRole(
+  forbiddenMessage?: string
+): Promise<string> {
+  const userId = await getCurrentUserId()
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("agency_members")
+    .select("agency_id, role")
+    .eq("user_id", userId)
+    .maybeSingle()
+
+  if (error) {
+    console.error("[requireAgencyAdminRole] supabase error", error)
+    throw new AgencyRoleError(forbiddenMessage)
+  }
+
+  if (!data || !["owner", "admin"].includes(data.role)) {
+    throw new AgencyRoleError(forbiddenMessage)
+  }
+
+  return data.agency_id
+}

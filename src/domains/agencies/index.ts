@@ -1,0 +1,22 @@
+// src/domains/agencies/index.ts
+// Public surface: schemas, types, pure helpers.
+// Server actions: import from "@/domains/agencies/actions".
+// Repositories: never import directly from outside the domain.
+
+export {
+  hexColorSchema,
+  accentSchema,
+  logoSchema,
+  messagesSchema,
+  publicBrandingSchema,
+  accentStyle,
+} from "./schemas/branding"
+
+export type {
+  Accent,
+  Logo,
+  Messages,
+  PublicBranding,
+} from "./schemas/branding"
+
+export { computeAccentForeground } from "./services/contrast"

@@ -2,13 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, Users, UserCircle, Wallet } from "lucide-react"
+import { LayoutDashboard, Users, UserCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/trips", label: "Viagens", icon: Users },
+  { href: "/settings/agency", label: "Conta", icon: UserCircle },
 ]
 
 export function BottomNavigation() {
