@@ -3,11 +3,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 const createClientMock = vi.fn()
 const getCurrentUserIdMock = vi.fn()
 const revalidatePathMock = vi.fn()
+const revalidateTagMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
+  revalidateTag: (...args: unknown[]) => revalidateTagMock(...args),
 }))
 
 vi.mock("@/integrations/supabase/server", () => ({
@@ -52,6 +54,7 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     createClientMock.mockReset()
     getCurrentUserIdMock.mockReset()
     revalidatePathMock.mockReset()
+    revalidateTagMock.mockReset()
     getCurrentUserIdMock.mockResolvedValue("user-1")
   })
 
@@ -97,10 +100,11 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     consoleSpy.mockRestore()
   })
 
-  it("accepts a valid bulk payload and revalidates the trip path", async () => {
+  it("accepts a valid bulk payload and revalidates the trip path and metric tags", async () => {
     setupSupabaseMock()
     await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
     expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${TRIP_ID}`, "layout")
+    expect(revalidateTagMock).toHaveBeenCalledWith(`metrics:trip:${TRIP_ID}`, "max")
   })
 
   it("never throws the raw Supabase error to the caller (logs server-side instead)", async () => {

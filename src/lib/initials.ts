@@ -21,3 +21,21 @@ export function computeInitials(fullName: string | null | undefined): string | u
   const last = parts[parts.length - 1].charAt(0)
   return (first + last).toUpperCase()
 }
+
+const AVATAR_COLORS = [
+  "bg-amber-100 text-amber-800",
+  "bg-rose-100 text-rose-800",
+  "bg-emerald-100 text-emerald-800",
+  "bg-sky-100 text-sky-800",
+  "bg-violet-100 text-violet-800",
+  "bg-orange-100 text-orange-800",
+] as const
+
+export function avatarColor(fullName: string | null | undefined): string {
+  if (!fullName) return AVATAR_COLORS[0]
+  let hash = 0
+  for (let i = 0; i < fullName.length; i++) {
+    hash = fullName.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+}

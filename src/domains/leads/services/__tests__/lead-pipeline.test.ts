@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest"
-import { LEAD_STAGES, getStage, statusLabel, LEAD_STAGE_KEYS } from "../lead-pipeline"
+import {
+  LEAD_STAGES,
+  getStage,
+  statusLabel,
+  LEAD_STAGE_KEYS,
+  lossReasonLabel,
+  contactMethodLabel,
+} from "../lead-pipeline"
+import { STATUS_EXTRAS } from "../../schemas/status-extras"
 
 describe("LEAD_STAGES", () => {
   it("contains exactly 5 stages in order", () => {
@@ -54,5 +62,62 @@ describe("statusLabel", () => {
 
   it("returns the key for unknown stages (defensive)", () => {
     expect(statusLabel("unknown_key")).toBe("unknown_key")
+  })
+})
+
+describe("STATUS_EXTRAS", () => {
+  it("new accepts empty object only", () => {
+    expect(STATUS_EXTRAS.new.safeParse({}).success).toBe(true)
+    expect(STATUS_EXTRAS.new.safeParse({ foo: "bar" }).success).toBe(false)
+  })
+
+  it("contacted accepts contact_method enum and notes", () => {
+    expect(STATUS_EXTRAS.contacted.safeParse({ contact_method: "whatsapp" }).success).toBe(true)
+    expect(STATUS_EXTRAS.contacted.safeParse({ contact_method: "fax" }).success).toBe(false)
+  })
+
+  it("contacted notes is bounded by .max(2000)", () => {
+    const long = "a".repeat(2001)
+    expect(STATUS_EXTRAS.contacted.safeParse({ notes: long }).success).toBe(false)
+  })
+
+  it("negotiating accepts quoted_value_cents and notes", () => {
+    expect(STATUS_EXTRAS.negotiating.safeParse({ quoted_value_cents: 100 }).success).toBe(true)
+    expect(STATUS_EXTRAS.negotiating.safeParse({ quoted_value_cents: -1 }).success).toBe(false)
+  })
+
+  it("won REQUIRES closed_value_cents", () => {
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100, booking_confirmed: true }).success).toBe(true)
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: -1 }).success).toBe(false)
+    expect(STATUS_EXTRAS.won.safeParse({ booking_confirmed: true }).success).toBe(false)
+  })
+
+  it("lost REQUIRES loss_reason", () => {
+    expect(STATUS_EXTRAS.lost.safeParse({ loss_reason: "price" }).success).toBe(true)
+    expect(STATUS_EXTRAS.lost.safeParse({ loss_reason: "unknown" }).success).toBe(false)
+    expect(STATUS_EXTRAS.lost.safeParse({ notes: "x" }).success).toBe(false)
+  })
+
+  it("rejects unknown keys via .strict()", () => {
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100, sneaky: true }).success).toBe(false)
+  })
+})
+
+describe("lossReasonLabel", () => {
+  it("maps every enum value to PT-BR", () => {
+    expect(lossReasonLabel("price")).toBe("Preço")
+    expect(lossReasonLabel("date")).toBe("Data")
+    expect(lossReasonLabel("competitor")).toBe("Concorrente")
+    expect(lossReasonLabel("no_response")).toBe("Sem resposta")
+    expect(lossReasonLabel("other")).toBe("Outro")
+  })
+})
+
+describe("contactMethodLabel", () => {
+  it("maps every enum value to PT-BR", () => {
+    expect(contactMethodLabel("whatsapp")).toBe("WhatsApp")
+    expect(contactMethodLabel("phone")).toBe("Telefone")
+    expect(contactMethodLabel("email")).toBe("E-mail")
+    expect(contactMethodLabel("in_person")).toBe("Pessoalmente")
   })
 })

@@ -2,6 +2,7 @@ import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 import { listTripGroups } from "@/domains/trips/services/trip-groups"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
+import { getAgencyMetrics, type LossReason } from "@/domains/leads/services/metrics"
 
 export interface DashboardTrip {
   id: string
@@ -22,6 +23,8 @@ export interface DashboardMetrics {
   monthlyRevenueCents: number
   pipelineCount: number
   conversionRatePercent: number
+  pipelineValueCents: number
+  lossBreakdown: Array<{ reason: LossReason; count: number }>
 }
 
 export interface DashboardData {
@@ -64,15 +67,14 @@ export async function loadDashboardData(
     tripPriceById.set(t.id, t.price_per_person_cents)
   }
 
-  // Interested count per trip (sum of submissions for now).
-  // Kept cheap: a single aggregation query. RLS limits to the agency.
-  //
-  // trip_submissions schema: trip_group_id (NOT trip_id), party_size, status,
-  // submitted_at — there is no amount_cents column. Revenue is derived from
-  // the trip's price_per_person_cents × closed submission party_size.
+  // submission_current_state is a view over trip_submissions joined with
+  // the latest submission_status_history row. The raw trip_submissions
+  // table has no metadata column — the view is the only way to read the
+  // authoritative closed_value_cents / quoted_value_cents / loss_reason
+  // without a second round-trip. RLS is inherited via security_invoker.
   const { data: submissionAgg } = await supabase
-    .from("trip_submissions")
-    .select("trip_group_id, status, party_size, submitted_at")
+    .from("submission_current_state")
+    .select("trip_group_id, status, party_size, submitted_at, metadata")
     .in(
       "trip_group_id",
       tripRows.length > 0 ? tripRows.map((t) => t.id) : ["00000000-0000-0000-0000-000000000000"]
@@ -93,23 +95,35 @@ export async function loadDashboardData(
     status: string
     party_size: number | null
     submitted_at?: string
+    metadata: Record<string, unknown> | null
   }
 
   // Single pass: per-trip counters, global counters, and per-trip
-  // monthly revenue (when the submission is closed AND in the current
+  // monthly revenue (when the submission is won AND in the current
   // month) all fall out of the same iteration.
+  //
+  // Revenue prefers metadata->>'closed_value_cents' (the authoritative
+  // value entered on the lead) and falls back to price × party_size for
+  // legacy submissions without metadata. Submissions use status='won';
+  // status='closed' is a trip_groups value, not a submission value.
   for (const raw of submissionAgg ?? []) {
     const sub = raw as SubmissionRow
     const tripId = sub.trip_group_id
     const status = sub.status
     const partySize = sub.party_size ?? 1
     interestedByTrip.set(tripId, (interestedByTrip.get(tripId) ?? 0) + 1)
-    if (status === "closed" || status === "won") {
+    if (status === "won") {
       closedByTrip.set(tripId, (closedByTrip.get(tripId) ?? 0) + partySize)
       closedClients += 1
       if (sub.submitted_at && sub.submitted_at >= monthStart) {
-        const priceCents = tripPriceById.get(tripId) ?? 0
-        const addCents = partySize * priceCents
+        const closedFromMetadata = sub.metadata?.closed_value_cents
+        let addCents = 0
+        if (typeof closedFromMetadata === "number" && closedFromMetadata > 0) {
+          addCents = closedFromMetadata
+        } else {
+          const priceCents = tripPriceById.get(tripId) ?? 0
+          addCents = partySize * priceCents
+        }
         if (addCents > 0) {
           monthlyRevenueCentsByTrip.set(
             tripId,
@@ -149,6 +163,10 @@ export async function loadDashboardData(
     monthlyRevenueCentsByTrip.values()
   ).reduce((acc, cents) => acc + cents, 0)
 
+  // Advanced metrics (pipeline value, loss breakdown) come from
+  // getAgencyMetrics which already materializes them over the same view.
+  const advanced = await getAgencyMetrics(agencyId)
+
   return {
     trips,
     metrics: {
@@ -158,6 +176,8 @@ export async function loadDashboardData(
       monthlyRevenueCents: totalMonthlyRevenueCents,
       pipelineCount,
       conversionRatePercent: conversionRate,
+      pipelineValueCents: advanced.pipelineValueCents,
+      lossBreakdown: advanced.lossBreakdown,
     },
     hasData: tripRows.length > 0,
   }
@@ -173,6 +193,8 @@ function emptyDashboard(): DashboardData {
       monthlyRevenueCents: 0,
       pipelineCount: 0,
       conversionRatePercent: 0,
+      pipelineValueCents: 0,
+      lossBreakdown: [],
     },
     hasData: false,
   }

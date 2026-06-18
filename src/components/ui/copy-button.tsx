@@ -1,0 +1,33 @@
+"use client"
+
+import { Copy } from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "./button"
+
+interface CopyButtonProps {
+  value: string
+  label: string
+}
+
+export function CopyButton({ value, label }: CopyButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+      aria-label={label}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value)
+          toast.success("Copiado")
+        } catch {
+          // clipboard API unavailable — silent fallback
+        }
+      }}
+    >
+      <Copy className="size-3.5" />
+    </Button>
+  )
+}

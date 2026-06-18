@@ -16,13 +16,12 @@ export function formatCurrency(value: number): string {
   return ptBRL.format(value)
 }
 
-/** Format a date+time (ISO string or Date) in pt-BR `dd/MM/yyyy HH:mm`. */
+/** Format a date+time (ISO string or Date) in pt-BR `dd de MMM., HH:mm`. */
 export function formatDateTime(d: string | Date): string {
   const date = typeof d === "string" ? new Date(d) : d
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
+    month: "short",
     hour: "2-digit",
     minute: "2-digit",
   }).format(date)
@@ -56,4 +55,40 @@ export function formatDateRange(start: string, end: string): string {
     "jul", "ago", "set", "out", "nov", "dez",
   ]
   return `${s.getDate()}\u2013${e.getDate()} ${months[e.getMonth()]} ${e.getFullYear()}`
+}
+
+const rtFormatter = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" })
+
+const RT_UNITS: Array<{ unit: Intl.RelativeTimeFormatUnit; seconds: number }> = [
+  { unit: "year", seconds: 60 * 60 * 24 * 365 },
+  { unit: "month", seconds: 60 * 60 * 24 * 30 },
+  { unit: "week", seconds: 60 * 60 * 24 * 7 },
+  { unit: "day", seconds: 60 * 60 * 24 },
+  { unit: "hour", seconds: 60 * 60 },
+  { unit: "minute", seconds: 60 },
+]
+
+/** Format an ISO timestamp as a Portuguese relative time (e.g. "há 2 dias"). */
+export function formatRelativeTime(iso: string): string {
+  const diffMs = new Date(iso).getTime() - Date.now()
+  const diffSec = Math.round(diffMs / 1000)
+  const absSec = Math.abs(diffSec)
+  for (const { unit, seconds } of RT_UNITS) {
+    if (absSec >= seconds || unit === "minute") {
+      return rtFormatter.format(Math.round(diffSec / seconds), unit)
+    }
+  }
+  return rtFormatter.format(diffSec, "second")
+}
+
+/** Format a BR phone (digits only or already formatted) as `(XX) XXXXX-XXXX` or `(XX) XXXX-XXXX`. */
+export function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "")
+  if (digits.length === 11) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
+  }
+  return phone
 }

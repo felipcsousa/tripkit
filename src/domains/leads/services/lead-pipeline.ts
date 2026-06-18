@@ -1,3 +1,5 @@
+import type { LossReason, ContactMethod } from "../schemas/status-extras"
+
 export interface LeadStage {
   key: string
   label: string
@@ -23,4 +25,27 @@ export function getStage(key: string): LeadStage | undefined {
 
 export function statusLabel(key: string): string {
   return getStage(key)?.label ?? key
+}
+
+const LOSS_REASON_LABELS: Record<LossReason, string> = {
+  price: "Preço",
+  date: "Data",
+  competitor: "Concorrente",
+  no_response: "Sem resposta",
+  other: "Outro",
+}
+
+const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
+  whatsapp: "WhatsApp",
+  phone: "Telefone",
+  email: "E-mail",
+  in_person: "Pessoalmente",
+}
+
+export function lossReasonLabel(reason: LossReason): string {
+  return LOSS_REASON_LABELS[reason] ?? reason
+}
+
+export function contactMethodLabel(method: ContactMethod): string {
+  return CONTACT_METHOD_LABELS[method] ?? method
 }

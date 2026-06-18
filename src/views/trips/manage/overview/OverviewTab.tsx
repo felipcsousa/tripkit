@@ -2,13 +2,20 @@ import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 import { getStats } from "@/domains/leads/services/submissions"
+import { getTripMetrics } from "@/domains/leads/services/metrics"
+import { MetricCard } from "@/components/metrics/metric-card"
+import { FunnelChart } from "@/components/metrics/funnel-chart"
+import { contactMethodLabel, lossReasonLabel, type ContactMethod } from "@/domains/leads"
 import Link_ from "next/link"
 import { formatCurrency, formatDate } from "@/lib/format"
 
 type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
 
 export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
-  const stats = await getStats(trip.id)
+  const [stats, metrics] = await Promise.all([
+    getStats(trip.id),
+    getTripMetrics(trip.id),
+  ])
   const occupancyPct = trip.total_spots > 0
     ? Math.min(100, Math.round((stats.partySizeSum / trip.total_spots) * 100))
     : 0
@@ -52,10 +59,32 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
             <div>
               <dt className="text-muted-foreground">Receita</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatCurrency(stats.won * trip.price_per_person_cents / 100)}
+                {formatCurrency(metrics.closedRevenueCents / 100)}
               </dd>
             </div>
           </dl>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold">Distribuição por status</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Onde estão seus leads agora</p>
+          <div className="mt-4">
+            <FunnelChart funnel={metrics.funnel} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <MetricCard label="Receita" value={formatCurrency(metrics.closedRevenueCents / 100)} helper={`${stats.won} vendas`} />
+          <MetricCard label="Pipeline orçado" value={formatCurrency(metrics.pipelineQuotedCents / 100)} helper="Em negociação" />
+          <MetricCard label="Ticket médio" value={metrics.averageTicketCents === null ? "—" : formatCurrency(metrics.averageTicketCents / 100)} helper="Em vendas ganhas" />
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span><span className="text-muted-foreground">Booking: </span><span className="font-semibold tabular-nums">{metrics.bookingConfirmed ? `${metrics.bookingConfirmed.confirmed}/${metrics.bookingConfirmed.total}` : "—"}</span></span>
+            <span><span className="text-muted-foreground">Canal top: </span><span className="font-semibold">{metrics.topContactMethod ? contactMethodLabel(metrics.topContactMethod.method as ContactMethod) : "—"}</span></span>
+            <span><span className="text-muted-foreground">Perda nº 1: </span><span className="font-semibold">{metrics.topLossReason ? lossReasonLabel(metrics.topLossReason.reason) : "—"}</span></span>
+          </div>
         </div>
       </div>
       <div className="rounded-lg border border-border bg-card p-5">

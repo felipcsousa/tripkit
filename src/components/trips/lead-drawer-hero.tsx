@@ -1,0 +1,68 @@
+import { MessageCircle } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { formatRelativeTime } from "@/lib/format"
+import { whatsappLink } from "@/lib/contact"
+import { avatarColor } from "@/lib/initials"
+import { statusLabel, type SubmissionStatus } from "@/domains/leads"
+
+interface Props {
+  fullName: string
+  email: string
+  phone: string
+  submittedAt: string
+  currentStatus: SubmissionStatus
+  statusSince: string
+}
+
+const STALE_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000
+
+function isStatusStale(statusSince: string): boolean {
+  return Date.now() - new Date(statusSince).getTime() > STALE_THRESHOLD_MS
+}
+
+export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentStatus, statusSince }: Props) {
+  const isStale = isStatusStale(statusSince)
+
+  return (
+    <div className="py-5 md:py-6">
+      <div className="flex items-start gap-3 pr-10">
+        <div
+          aria-hidden="true"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold ${avatarColor(fullName)}`}
+        >
+          {fullName.charAt(0).toUpperCase()}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-tight truncate">{fullName}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground truncate">{email}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+            <span className={`font-medium ${isStale ? "text-destructive" : "text-muted-foreground"}`}>
+              {statusLabel(currentStatus)} há {formatRelativeTime(statusSince)}
+            </span>
+            <span className="text-border-subtle">·</span>
+            <span className="text-muted-foreground">
+              manifestou há {formatRelativeTime(submittedAt)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <Button
+        size="default"
+        variant="default"
+        render={
+          <a
+            href={whatsappLink(phone, fullName)}
+            target="_blank"
+            rel="noreferrer"
+          />
+        }
+        className="mt-4 w-full min-h-11 md:min-h-10"
+      >
+        <MessageCircle className="size-4" />
+        Abrir conversa no WhatsApp
+      </Button>
+    </div>
+  )
+}

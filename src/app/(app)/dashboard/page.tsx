@@ -5,6 +5,7 @@ import { Panel } from "@/components/ui/panel"
 import { PanelActionLink } from "@/components/ui/panel-action-link"
 import { PageHeader } from "@/components/layouts/page-header"
 import { MetricCards } from "@/components/dashboard/metric-cards"
+import { AdvancedMetrics } from "@/components/dashboard/advanced-metrics"
 import { GroupsTable } from "@/components/dashboard/groups-table"
 import { Pipeline } from "@/components/dashboard/pipeline"
 import { PaymentsTable } from "@/components/dashboard/payments-table"
@@ -61,6 +62,13 @@ export default async function DashboardPage() {
       />
 
       <MetricCards metrics={metrics} />
+
+      <AdvancedMetrics
+        pipelineValueCents={metrics.pipelineValueCents}
+        revenueLast30dCents={metrics.monthlyRevenueCents}
+        conversionRate={metrics.conversionRatePercent ? metrics.conversionRatePercent / 100 : null}
+        lossBreakdown={metrics.lossBreakdown}
+      />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel

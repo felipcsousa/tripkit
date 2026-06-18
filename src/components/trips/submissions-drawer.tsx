@@ -1,12 +1,18 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Button } from "@/components/ui/button"
-import { ExternalLink, MessageCircle, Clock } from "lucide-react"
-import { LEAD_STAGES, statusLabel, type SubmissionWithTraveler } from "@/domains/leads"
+import { ExternalLink } from "lucide-react"
+import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Panel } from "@/components/ui/panel"
+import { statusLabel, type SubmissionStatus, type SubmissionWithTraveler } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
-import { formatDateTime } from "@/lib/format"
+import { LeadDrawerHero } from "./lead-drawer-hero"
+import { ContactSection } from "./contact-section"
+import { FormAnswersList } from "./form-answers-list"
+import { LeadDrawerStatusStepper } from "./lead-drawer-status-stepper"
+import { LeadDrawerTimeline } from "./lead-drawer-timeline"
+import { StatusExpansionForm } from "./status-expansion-form"
 
 interface OtherSubmission {
   id: string
@@ -18,10 +24,18 @@ interface OtherSubmission {
 
 interface StatusHistoryRow {
   id: string
-  from_status: string | null
-  to_status: string
+  from_status: SubmissionStatus | null
+  to_status: SubmissionStatus
   changed_at: string
   changed_by_user_id: string | null
+  metadata: Record<string, unknown> | null
+}
+
+interface FormFieldRef {
+  id: string
+  label: string
+  type: string
+  options: Array<{ value: string; label: string }> | null
 }
 
 interface Props {
@@ -30,141 +44,193 @@ interface Props {
   onClose: () => void
 }
 
-function whatsappLink(phone: string, name: string) {
-  const digits = phone.replace(/\D/g, "")
-  return `https://wa.me/55${digits}?text=${encodeURIComponent(`Oi ${name.split(" ")[0]}, tudo bem?`)}`
+function findStatusSince(
+  history: StatusHistoryRow[],
+  currentStatus: SubmissionStatus | undefined,
+  fallback: string | null
+): string | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].to_status === currentStatus) return history[i].changed_at
+  }
+  return fallback
 }
 
-export function SubmissionsDrawer({ tripId, submissionId, onClose }: Props) {
+export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [submission, setSubmission] = useState<SubmissionWithTraveler | null>(null)
   const [others, setOthers] = useState<OtherSubmission[]>([])
   const [history, setHistory] = useState<StatusHistoryRow[]>([])
+  const [formFields, setFormFields] = useState<FormFieldRef[]>([])
+  const [expandedStatus, setExpandedStatus] = useState<SubmissionStatus | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!submissionId) return
     let cancelled = false
     fetch(`/api/submissions/${submissionId}`)
-      .then((r) => r.ok ? r.json() : Promise.reject(r))
-      .then((data: { submission: SubmissionWithTraveler; others: OtherSubmission[]; history: StatusHistoryRow[] }) => {
-        if (cancelled) return
-        setSubmission(data.submission)
-        setOthers(data.others)
-        setHistory(data.history)
-      })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then(
+        (data: {
+          submission: SubmissionWithTraveler
+          others: OtherSubmission[]
+          history: StatusHistoryRow[]
+          formFields?: FormFieldRef[]
+        }) => {
+          if (cancelled) return
+          setSubmission(data.submission)
+          setOthers(data.others)
+          setHistory(data.history)
+          setFormFields(data.formFields ?? [])
+        }
+      )
       .catch(() => {
         if (cancelled) return
         setSubmission(null)
         setOthers([])
         setHistory([])
+        setFormFields([])
       })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      setSubmission(null)
+      setOthers([])
+      setHistory([])
+      setFormFields([])
+      setExpandedStatus(null)
+    }
   }, [submissionId])
 
+  async function applyStatusChange(target: SubmissionStatus, metadata?: Record<string, unknown>) {
+    if (!submission) return
+    setSaving(true)
+    try {
+      const fd = new FormData()
+      fd.set("toStatus", target)
+      if (metadata) fd.set("metadata", JSON.stringify(metadata))
+      await updateSubmissionStatusAction(submission.id, fd)
+      setExpandedStatus(null)
+      const res = await fetch(`/api/submissions/${submission.id}`)
+      if (res.ok) {
+        const data = await res.json()
+        setSubmission(data.submission)
+        setHistory(data.history)
+      }
+    } catch (err) {
+      console.error("applyStatusChange failed:", err)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function handleStepperSelect(target: SubmissionStatus) {
+    if (!submission || target === submission.status) return
+    if (target === "new") {
+      applyStatusChange(target)
+      return
+    }
+    setExpandedStatus(target)
+  }
+
   const open = !!submissionId
-  const loading = open && submission?.id !== submissionId
+  const loading = open && (!submission || submission.id !== submissionId)
+  const currentStatus = submission?.status as SubmissionStatus | undefined
+  const targetStatus = expandedStatus ?? null
+
+  const statusSince = findStatusSince(history, currentStatus, submission?.submitted_at ?? null)
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Detalhes do lead</SheetTitle>
-        </SheetHeader>
-        {loading && <p className="mt-4 text-sm text-muted-foreground">Carregando…</p>}
-        {submission && (
-          <div className="mt-4 space-y-6">
-            <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Contato</h3>
-              <p className="text-sm font-medium">{submission.travelers.full_name}</p>
-              <p className="text-xs text-muted-foreground">{submission.travelers.email}</p>
-              <p className="text-xs text-muted-foreground">{submission.travelers.phone}</p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Button render={<a href={whatsappLink(submission.travelers.phone, submission.travelers.full_name)} target="_blank" rel="noreferrer" />} size="sm" variant="outline">
-                  <MessageCircle className="size-3.5" /> WhatsApp
-                </Button>
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col bg-background"
+      >
+        {loading && (
+          <div className="flex flex-col gap-5 px-3 md:px-6 py-5 md:py-6">
+            <div className="flex items-center gap-3 pr-10">
+              <Skeleton className="size-10 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-1/3" />
               </div>
-            </section>
+            </div>
+            <Skeleton className="h-px w-full" />
+            <div className="space-y-3">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          </div>
+        )}
 
-            {others.length > 0 && (
-              <section className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase text-muted-foreground">Outras viagens</h3>
-                <div className="space-y-1.5">
-                  {others.map((o) => (
-                    <a
-                      key={o.id}
-                      href={`/trips/${o.trip_group_id}/submissions`}
-                      className="flex items-center justify-between rounded-md border border-border bg-background p-2.5 text-sm transition-colors hover:bg-muted/50"
-                    >
-                      <div>
-                        <p className="font-medium">{o.trip_groups.name}</p>
-                        <p className="text-xs text-muted-foreground">{formatDateTime(o.submitted_at)}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        {statusLabel(o.status)}
-                        <ExternalLink className="size-3" />
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              </section>
+        {submission && submission.id === submissionId && currentStatus && (
+          <div className="flex-1 flex flex-col gap-3 px-3 md:px-6 pb-6">
+            <LeadDrawerHero
+              fullName={submission.travelers.full_name}
+              email={submission.travelers.email}
+              phone={submission.travelers.phone}
+              submittedAt={submission.submitted_at}
+              currentStatus={currentStatus}
+              statusSince={statusSince ?? submission.submitted_at}
+            />
+
+            <LeadDrawerStatusStepper
+              currentStatus={currentStatus}
+              statusSince={statusSince ?? undefined}
+              onSelect={handleStepperSelect}
+              disabled={saving}
+              flush
+            />
+
+            {targetStatus && targetStatus !== "new" && (
+              <StatusExpansionForm
+                targetStatus={targetStatus}
+                onCancel={() => setExpandedStatus(null)}
+                onSave={(metadata) => applyStatusChange(targetStatus, metadata)}
+                saving={saving}
+              />
             )}
 
-            <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Manifestação</h3>
-              <p className="text-sm">{submission.party_size} pessoa{submission.party_size === 1 ? "" : "s"}</p>
-              {submission.notes && <p className="text-xs text-muted-foreground">{submission.notes}</p>}
-              {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
-                <dl className="mt-2 space-y-1.5 text-sm">
-                  {Object.entries(submission.custom_field_values).map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-2 border-b border-border pb-1.5 last:border-0">
-                      <dt className="text-muted-foreground">{k.slice(0, 8)}…</dt>
-                      <dd className="font-medium">{Array.isArray(v) ? v.join(", ") : String(v ?? "—")}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </section>
+            <ContactSection
+              email={submission.travelers.email}
+              phone={submission.travelers.phone}
+              flush
+            />
 
-            <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase text-muted-foreground">Status</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {LEAD_STAGES.map((s) => {
-                  const isCurrent = s.key === submission.status
-                  return (
-                    <Button
-                      key={s.key}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        const fd = new FormData()
-                        fd.set("toStatus", s.key)
-                        await updateSubmissionStatusAction(submission.id, fd)
-                        onClose()
-                      }}
-                      disabled={isCurrent}
-                      aria-pressed={isCurrent}
-                      className={isCurrent ? "border-primary bg-primary/10 font-medium text-primary" : undefined}
-                    >
-                      {s.label}
-                    </Button>
-                  )
-                })}
-              </div>
-            </section>
+            {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
+              <Panel title="Respostas" flush>
+                <FormAnswersList
+                  answers={submission.custom_field_values ?? {}}
+                  fields={formFields}
+                />
+              </Panel>
+            )}
 
-            {history.length > 0 && (
-              <section className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase text-muted-foreground">Histórico</h3>
-                <ul className="space-y-1.5 text-xs text-muted-foreground">
-                  {history.map((h) => (
-                    <li key={h.id} className="flex items-center gap-1.5">
-                      <Clock className="size-3" />
-                      <span>{h.from_status ? statusLabel(h.from_status) : "(início)"} → {statusLabel(h.to_status)}</span>
-                      <span>· {formatDateTime(h.changed_at)}</span>
+            {history.length > 0 && <LeadDrawerTimeline history={history} flush />}
+
+            {others.length > 0 && (
+              <Panel title="Outras viagens" counter={others.length} flush>
+                <ul className="space-y-2">
+                  {others.map((o) => (
+                    <li key={o.id}>
+                      <a
+                        href={`/trips/${o.trip_group_id}/submissions`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-background p-3 text-sm transition-colors hover:bg-muted"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium truncate">{o.trip_groups.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            manifestou {new Date(o.submitted_at).toLocaleDateString("pt-BR")}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                          {statusLabel(o.status as SubmissionStatus)} <ExternalLink className="size-3" />
+                        </div>
+                      </a>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Panel>
             )}
           </div>
         )}

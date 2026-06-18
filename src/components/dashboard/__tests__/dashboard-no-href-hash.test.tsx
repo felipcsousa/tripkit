@@ -30,6 +30,8 @@ const emptyDashboard = {
     monthlyRevenueCents: 0,
     pipelineCount: 0,
     conversionRatePercent: 0,
+    pipelineValueCents: 0,
+    lossBreakdown: [],
   },
   hasData: false,
 }

@@ -5,6 +5,7 @@ import {
   getOtherSubmissionsForTraveler,
   getStatusHistory,
 } from "@/domains/leads/services/submissions"
+import { selectFormFieldsByTrip } from "@/domains/trips/repositories/form-fields"
 
 export async function GET(_req: Request, { params }: { params: Promise<{ submissionId: string }> }) {
   const { submissionId } = await params
@@ -14,11 +15,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
 
   try {
     const submission = await getSubmission(submissionId)
-    const [others, history] = await Promise.all([
+    const [others, history, formFieldsRows] = await Promise.all([
       getOtherSubmissionsForTraveler(submission.traveler_id, submission.trip_group_id),
       getStatusHistory(submissionId),
+      selectFormFieldsByTrip(submission.trip_group_id),
     ])
-    return NextResponse.json({ submission, others, history })
+    const formFields = formFieldsRows.map((f) => ({
+      id: f.id,
+      label: f.label,
+      type: f.type,
+      options: f.options ?? null,
+    }))
+    return NextResponse.json({ submission, others, history, formFields })
   } catch {
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
