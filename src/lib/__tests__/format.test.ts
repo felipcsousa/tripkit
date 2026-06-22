@@ -4,8 +4,12 @@ import {
   formatDate,
   formatDateRange,
   formatDateTime,
+  formatLocalDate,
+  formatMonthYear,
   formatRelativeTime,
   formatPhone,
+  isSameMonthAs,
+  isSameMonthAsInstant,
 } from "../format"
 
 describe("formatCurrency", () => {
@@ -77,5 +81,54 @@ describe("formatPhone", () => {
   })
   it("passes through non-standard formats unchanged", () => {
     expect(formatPhone("123")).toBe("123")
+  })
+})
+
+describe("formatMonthYear", () => {
+  it("formats as 'month year' in pt-BR", () => {
+    const out = formatMonthYear(new Date("2026-10-18T12:00:00Z"))
+    expect(out.toLowerCase()).toContain("outubro")
+    expect(out).toContain("2026")
+  })
+})
+
+describe("formatLocalDate", () => {
+  it("formats a Date as YYYY-MM-DD in APP_TIME_ZONE (America/Sao_Paulo)", () => {
+    // 2026-06-18T03:00:00Z is 2026-06-18 00:00 in São Paulo
+    expect(formatLocalDate(new Date("2026-06-18T03:00:00Z"))).toBe("2026-06-18")
+  })
+
+  it("shifts to the previous day for late UTC instants", () => {
+    // 2026-06-18T02:00:00Z is 2026-06-17 23:00 in São Paulo
+    expect(formatLocalDate(new Date("2026-06-18T02:00:00Z"))).toBe("2026-06-17")
+  })
+})
+
+describe("isSameMonthAs", () => {
+  it("returns true for the same month", () => {
+    expect(isSameMonthAs("2026-06-15", new Date("2026-06-18T12:00:00Z"))).toBe(true)
+  })
+
+  it("returns false for a different month", () => {
+    expect(isSameMonthAs("2026-07-01", new Date("2026-06-18T12:00:00Z"))).toBe(false)
+  })
+
+  it("treats the last day of the month as inside the month", () => {
+    expect(isSameMonthAs("2026-06-30", new Date("2026-06-18T12:00:00Z"))).toBe(true)
+  })
+
+  it("returns false for an invalid input", () => {
+    expect(isSameMonthAs("not-a-date", new Date())).toBe(false)
+    expect(isSameMonthAs("", new Date())).toBe(false)
+  })
+})
+
+describe("isSameMonthAsInstant", () => {
+  it("returns true for an instant in the reference month", () => {
+    expect(isSameMonthAsInstant("2026-06-15T12:00:00Z", new Date("2026-06-18T12:00:00Z"))).toBe(true)
+  })
+
+  it("returns false for an instant in another month", () => {
+    expect(isSameMonthAsInstant("2026-07-01T12:00:00Z", new Date("2026-06-18T12:00:00Z"))).toBe(false)
   })
 })

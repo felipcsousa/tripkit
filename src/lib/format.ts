@@ -35,6 +35,47 @@ export function formatMonthYear(d: Date): string {
   }).format(d)
 }
 
+/**
+ * Default timezone used for month-boundary math (receivables KPIs, month
+ * filters). Centralized so all "current month" calculations agree even when
+ * the server's UTC clock and the user's local clock disagree.
+ */
+export const APP_TIME_ZONE = "America/Sao_Paulo"
+
+/** Format a Date as a `YYYY-MM-DD` string in the given timezone (default APP_TIME_ZONE). */
+export function formatLocalDate(
+  d: Date,
+  timeZone: string = APP_TIME_ZONE
+): string {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+  return fmt.format(d)
+}
+
+/** Returns true if the given ISO date (YYYY-MM-DD) falls in the same YYYY-MM as the reference, in APP_TIME_ZONE. */
+export function isSameMonthAs(
+  isoDate: string,
+  reference: Date
+): boolean {
+  if (typeof isoDate !== "string" || isoDate.length < 7) return false
+  const refKey = formatLocalDate(reference).slice(0, 7)
+  return isoDate.slice(0, 7) === refKey
+}
+
+/** Returns true if a date+time ISO string falls in the same YYYY-MM as the reference, in APP_TIME_ZONE. */
+export function isSameMonthAsInstant(
+  isoInstant: string,
+  reference: Date
+): boolean {
+  const d = new Date(isoInstant)
+  if (Number.isNaN(d.getTime())) return false
+  return isSameMonthAs(formatLocalDate(d), reference)
+}
+
 /** Format an ISO date string (YYYY-MM-DD) as `dd MMM yyyy` in pt-BR. */
 export function formatDate(dateStr: string): string {
   return new Date(dateStr + "T00:00:00").toLocaleDateString("pt-BR", {

@@ -120,6 +120,146 @@ export type Database = {
           },
         ]
       }
+      payment_installments: {
+        Row: {
+          amount_cents: number
+          due_date: string
+          id: string
+          notes: string | null
+          paid_amount_cents: number | null
+          paid_at: string | null
+          paid_method: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id: string
+          position: number
+          receipt_url: string | null
+          status: Database["public"]["Enums"]["payment_installment_status"]
+        }
+        Insert: {
+          amount_cents: number
+          due_date: string
+          id?: string
+          notes?: string | null
+          paid_amount_cents?: number | null
+          paid_at?: string | null
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id: string
+          position: number
+          receipt_url?: string | null
+          status?: Database["public"]["Enums"]["payment_installment_status"]
+        }
+        Update: {
+          amount_cents?: number
+          due_date?: string
+          id?: string
+          notes?: string | null
+          paid_amount_cents?: number | null
+          paid_at?: string | null
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id?: string
+          position?: number
+          receipt_url?: string | null
+          status?: Database["public"]["Enums"]["payment_installment_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_installments_payment_plan_id_fkey"
+            columns: ["payment_plan_id"]
+            isOneToOne: false
+            referencedRelation: "payment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_plans: {
+        Row: {
+          agency_id: string
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          currency: string
+          deposit_cents: number
+          first_due_date: string
+          id: string
+          installment_count: number
+          notes: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          submission_id: string
+          total_cents: number
+          traveler_id: string
+          trip_group_id: string
+        }
+        Insert: {
+          agency_id: string
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          currency?: string
+          deposit_cents?: number
+          first_due_date: string
+          id?: string
+          installment_count: number
+          notes?: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          submission_id: string
+          total_cents: number
+          traveler_id?: string
+          trip_group_id: string
+        }
+        Update: {
+          agency_id?: string
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          currency?: string
+          deposit_cents?: number
+          first_due_date?: string
+          id?: string
+          installment_count?: number
+          notes?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          submission_id?: string
+          total_cents?: number
+          traveler_id?: string
+          trip_group_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_plans_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_plans_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: true
+            referencedRelation: "trip_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_plans_traveler_id_fkey"
+            columns: ["traveler_id"]
+            isOneToOne: false
+            referencedRelation: "travelers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_plans_trip_group_id_fkey"
+            columns: ["trip_group_id"]
+            isOneToOne: false
+            referencedRelation: "trip_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -342,7 +482,31 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      payment_installments_with_status: {
+        Row: {
+          amount_cents: number
+          due_date: string
+          effective_status: string
+          id: string
+          notes: string | null
+          paid_amount_cents: number | null
+          paid_at: string | null
+          paid_method: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id: string
+          position: number
+          receipt_url: string | null
+          status: Database["public"]["Enums"]["payment_installment_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_installments_payment_plan_id_fkey"
+            columns: ["payment_plan_id"]
+            isOneToOne: false
+            referencedRelation: "payment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       create_agency_for_user: {
@@ -364,9 +528,26 @@ export type Database = {
         Args: { p_agency_slug: string; p_payload: Json; p_trip_slug: string }
         Returns: string
       }
+      transition_to_won_with_payment_plan: {
+        Args: {
+          p_installments: Json
+          p_metadata: Json
+          p_plan: Json
+          p_submission_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
-      [_ in never]: never
+      payment_installment_status: "pending" | "paid" | "canceled"
+      payment_method:
+        | "pix"
+        | "credit_card"
+        | "boleto"
+        | "transfer"
+        | "cash"
+        | "other"
     }
     CompositeTypes: {
       [_ in never]: never

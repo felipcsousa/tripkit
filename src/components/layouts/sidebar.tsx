@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
   Users,
+  Wallet,
   UserCircle,
   DollarSign,
   Settings,
@@ -28,6 +29,7 @@ import { logout } from "@/app/(app)/actions"
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/trips", label: "Viagens", icon: Users },
+  { href: "/receivables", label: "Recebíveis", icon: Wallet },
 ]
 
 interface SidebarProps {
