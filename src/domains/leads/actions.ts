@@ -3,12 +3,169 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
-import { getCurrentUserId } from "@/domains/_shared/current-agency"
+import { getCurrentUserId, requireAgencyAdminRole } from "@/domains/_shared/current-agency"
 import {
   bulkUpdateSubmissionStatusSchema,
   updateSubmissionStatusSchema,
   validateStatusMetadata,
 } from "./schemas/submission"
+import {
+  manualLeadFirstStepSchema,
+  manualLeadConfirmSchema,
+  type ManualLeadFirstStepInput,
+  type ManualLeadConfirmInput,
+} from "./schemas/manual-lead"
+import { findTravelerByEmailOrPhone, upsertTraveler, type TravelerMatchCandidate } from "./repositories/travelers"
+import { insertManualSubmission } from "./repositories/submissions"
+import { getTripGroupForAgency } from "@/domains/trips"
+
+const ERRORS = {
+  FORBIDDEN: "Sem permissão para criar leads manuais.",
+  TRIP_NOT_FOUND: "Viagem não encontrada.",
+  CROSS_AGENCY: "Você não pode adicionar leads a esta viagem.",
+  CLOSED: "Viagem fechada. Leads não podem ser adicionados.",
+  TRAVELER_MISMATCH: "Traveler não encontrado ou não pertence à sua agência.",
+  GENERIC: "Não foi possível adicionar o lead. Tente novamente.",
+} as const
+
+export type CreateManualLeadResult =
+  | { ok: true }
+  | { needs_confirmation: true; candidate: TravelerMatchCandidate; all_matches: number }
+  | { error: string }
+
+async function guard<T>(
+  label: string,
+  fn: () => Promise<T>
+): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+  try {
+    return { ok: true, data: await fn() }
+  } catch (err) {
+    console.error(`createManualLeadAction ${label} failed:`, err)
+    return { ok: false, error: ERRORS.GENERIC }
+  }
+}
+
+export async function createManualLeadAction(rawInput: unknown): Promise<CreateManualLeadResult> {
+  const isConfirmRequest =
+    typeof rawInput === "object" && rawInput !== null &&
+    "confirm_reuse_traveler_id" in (rawInput as Record<string, unknown>) &&
+    "sync_traveler_fields" in (rawInput as Record<string, unknown>)
+
+  const input: ManualLeadFirstStepInput | ManualLeadConfirmInput = isConfirmRequest
+    ? manualLeadConfirmSchema.parse(rawInput)
+    : manualLeadFirstStepSchema.parse(rawInput)
+
+  const confirmInput: ManualLeadConfirmInput | null = isConfirmRequest
+    ? (input as ManualLeadConfirmInput)
+    : null
+
+  let userId: string
+  let agencyId: string
+  try {
+    userId = await getCurrentUserId()
+    agencyId = await requireAgencyAdminRole(ERRORS.FORBIDDEN)
+  } catch (err) {
+    console.error("createManualLeadAction auth failed:", err)
+    if (err instanceof Error && err.message === ERRORS.FORBIDDEN) {
+      return { error: ERRORS.FORBIDDEN }
+    }
+    return { error: ERRORS.GENERIC }
+  }
+
+  const access = await guard("trip lookup", () =>
+    getTripGroupForAgency(input.trip_group_id, agencyId)
+  )
+  if (!access.ok) return { error: access.error }
+  const tripResult = access.data
+  if (!tripResult.ok) {
+    const reason = tripResult.reason
+    const error = reason === "closed" ? ERRORS.CLOSED : ERRORS[reason === "not_found" ? "TRIP_NOT_FOUND" : "CROSS_AGENCY"]
+    return { error }
+  }
+
+  const phoneDigits = input.fixed.phone.replace(/\D/g, "")
+  const matchResult = await guard("traveler match", () =>
+    findTravelerByEmailOrPhone(agencyId, input.fixed.email, phoneDigits)
+  )
+  if (!matchResult.ok) return { error: matchResult.error }
+  const candidates = [...matchResult.data].sort((a, b) => b.submission_count - a.submission_count)
+  const topMatch = candidates[0]
+
+  const reuseInput = confirmInput
+
+  if (topMatch && !isConfirmRequest) {
+    return { needs_confirmation: true, candidate: topMatch, all_matches: candidates.length }
+  }
+
+  if (isConfirmRequest && reuseInput) {
+    if (!topMatch || topMatch.id !== reuseInput.confirm_reuse_traveler_id) {
+      return { error: ERRORS.TRAVELER_MISMATCH }
+    }
+  }
+
+  const travelerId = await resolveTravelerId({
+    input,
+    agencyId,
+    confirm: reuseInput,
+    topMatch,
+  })
+  if (travelerId.kind === "error") return { error: travelerId.message }
+  const travelerIdValue = travelerId.id
+
+  const submissionResult = await guard("submission insert", () =>
+    insertManualSubmission({
+      trip_group_id: input.trip_group_id,
+      traveler_id: travelerIdValue,
+      party_size: input.fixed.party_size,
+      notes: input.fixed.notes ?? null,
+      custom_field_values: input.custom,
+      created_by_user_id: userId,
+    })
+  )
+  if (!submissionResult.ok) return { error: submissionResult.error }
+
+  revalidatePath(`/trips/${input.trip_group_id}`, "layout")
+  revalidateTag(`metrics:trip:${input.trip_group_id}`, "max")
+  revalidateTag(`metrics:agency:${agencyId}`, "max")
+
+  return { ok: true }
+}
+
+type ConfirmInput = ReturnType<typeof manualLeadConfirmSchema.parse>
+
+async function resolveTravelerId(args: {
+  input: ReturnType<typeof manualLeadFirstStepSchema.parse>
+  agencyId: string
+  confirm: ConfirmInput | null
+  topMatch: TravelerMatchCandidate | undefined
+}): Promise<{ kind: "ok"; id: string } | { kind: "error"; message: string }> {
+  const { input, agencyId, confirm, topMatch } = args
+  try {
+    if (topMatch && confirm) {
+      if (confirm.sync_traveler_fields) {
+        const updated = await upsertTraveler({
+          id: topMatch.id,
+          agency_id: agencyId,
+          full_name: input.fixed.full_name,
+          email: input.fixed.email,
+          phone: input.fixed.phone,
+        })
+        return { kind: "ok", id: updated.id }
+      }
+      return { kind: "ok", id: topMatch.id }
+    }
+    const created = await upsertTraveler({
+      agency_id: agencyId,
+      full_name: input.fixed.full_name,
+      email: input.fixed.email,
+      phone: input.fixed.phone,
+    })
+    return { kind: "ok", id: created.id }
+  } catch (err) {
+    console.error("createManualLeadAction traveler upsert failed:", err)
+    return { kind: "error", message: ERRORS.GENERIC }
+  }
+}
 
 export async function updateSubmissionStatusAction(submissionId: string, formData: FormData): Promise<void> {
   const toStatus = String(formData.get("toStatus") ?? "")

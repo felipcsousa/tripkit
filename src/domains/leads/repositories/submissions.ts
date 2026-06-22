@@ -12,6 +12,8 @@ interface SubmissionRow {
   submitted_at: string
   created_at: string
   updated_at: string
+  source: "public_form" | "manual"
+  created_by_user_id: string | null
 }
 
 export interface SubmissionWithTraveler extends SubmissionRow {
@@ -89,4 +91,34 @@ export async function getSubmissionStats(
     conversionRate: total > 0 ? won / total : 0,
     partySizeSum,
   }
+}
+
+export interface InsertManualSubmissionInput {
+  trip_group_id: string
+  traveler_id: string
+  party_size: number
+  notes: string | null
+  custom_field_values: Record<string, unknown>
+  created_by_user_id: string
+}
+
+export async function insertManualSubmission(
+  input: InsertManualSubmissionInput
+): Promise<SubmissionWithTraveler> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trip_submissions")
+    .insert({
+      trip_group_id: input.trip_group_id,
+      traveler_id: input.traveler_id,
+      party_size: input.party_size,
+      notes: input.notes,
+      custom_field_values: input.custom_field_values,
+      source: "manual",
+      created_by_user_id: input.created_by_user_id,
+    })
+    .select("*, travelers(id, full_name, email, phone)")
+    .single()
+  if (error) throw error
+  return data as SubmissionWithTraveler
 }

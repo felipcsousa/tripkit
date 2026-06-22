@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       agencies: {
@@ -175,7 +200,7 @@ export type Database = {
           agency_id: string
           archived_at: string | null
           created_at: string
-          created_by: string
+          created_by: string | null
           currency: string
           deposit_cents: number
           first_due_date: string
@@ -185,14 +210,14 @@ export type Database = {
           payment_method: Database["public"]["Enums"]["payment_method"]
           submission_id: string
           total_cents: number
-          traveler_id: string
-          trip_group_id: string
+          traveler_id: string | null
+          trip_group_id: string | null
         }
         Insert: {
           agency_id: string
           archived_at?: string | null
           created_at?: string
-          created_by: string
+          created_by?: string | null
           currency?: string
           deposit_cents?: number
           first_due_date: string
@@ -202,14 +227,14 @@ export type Database = {
           payment_method: Database["public"]["Enums"]["payment_method"]
           submission_id: string
           total_cents: number
-          traveler_id?: string
-          trip_group_id: string
+          traveler_id?: string | null
+          trip_group_id?: string | null
         }
         Update: {
           agency_id?: string
           archived_at?: string | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           currency?: string
           deposit_cents?: number
           first_due_date?: string
@@ -219,8 +244,8 @@ export type Database = {
           payment_method?: Database["public"]["Enums"]["payment_method"]
           submission_id?: string
           total_cents?: number
-          traveler_id?: string
-          trip_group_id?: string
+          traveler_id?: string | null
+          trip_group_id?: string | null
         }
         Relationships: [
           {
@@ -236,6 +261,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_plans_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: true
+            referencedRelation: "submission_current_state"
+            referencedColumns: ["submission_id"]
           },
           {
             foreignKeyName: "payment_plans_submission_id_fkey"
@@ -284,6 +316,7 @@ export type Database = {
           changed_by_user_id: string | null
           from_status: string | null
           id: string
+          metadata: Json | null
           submission_id: string
           to_status: string
         }
@@ -292,6 +325,7 @@ export type Database = {
           changed_by_user_id?: string | null
           from_status?: string | null
           id?: string
+          metadata?: Json | null
           submission_id: string
           to_status: string
         }
@@ -300,6 +334,7 @@ export type Database = {
           changed_by_user_id?: string | null
           from_status?: string | null
           id?: string
+          metadata?: Json | null
           submission_id?: string
           to_status?: string
         }
@@ -310,6 +345,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "submission_status_history_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "submission_current_state"
+            referencedColumns: ["submission_id"]
           },
           {
             foreignKeyName: "submission_status_history_submission_id_fkey"
@@ -429,10 +471,12 @@ export type Database = {
       trip_submissions: {
         Row: {
           created_at: string
+          created_by_user_id: string | null
           custom_field_values: Json
           id: string
           notes: string | null
           party_size: number
+          source: string
           status: string
           submitted_at: string
           traveler_id: string
@@ -441,10 +485,12 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          created_by_user_id?: string | null
           custom_field_values?: Json
           id?: string
           notes?: string | null
           party_size?: number
+          source?: string
           status?: string
           submitted_at?: string
           traveler_id: string
@@ -453,10 +499,12 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          created_by_user_id?: string | null
           custom_field_values?: Json
           id?: string
           notes?: string | null
           party_size?: number
+          source?: string
           status?: string
           submitted_at?: string
           traveler_id?: string
@@ -464,6 +512,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "trip_submissions_created_by_user_id_fkey"
+            columns: ["created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trip_submissions_traveler_id_fkey"
             columns: ["traveler_id"]
@@ -484,18 +539,52 @@ export type Database = {
     Views: {
       payment_installments_with_status: {
         Row: {
-          amount_cents: number
-          due_date: string
-          effective_status: string
-          id: string
+          amount_cents: number | null
+          due_date: string | null
+          effective_status: string | null
+          id: string | null
           notes: string | null
           paid_amount_cents: number | null
           paid_at: string | null
           paid_method: Database["public"]["Enums"]["payment_method"] | null
-          payment_plan_id: string
-          position: number
+          payment_plan_id: string | null
+          position: number | null
           receipt_url: string | null
-          status: Database["public"]["Enums"]["payment_installment_status"]
+          status:
+            | Database["public"]["Enums"]["payment_installment_status"]
+            | null
+        }
+        Insert: {
+          amount_cents?: number | null
+          due_date?: string | null
+          effective_status?: never
+          id?: string | null
+          notes?: string | null
+          paid_amount_cents?: number | null
+          paid_at?: string | null
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id?: string | null
+          position?: number | null
+          receipt_url?: string | null
+          status?:
+            | Database["public"]["Enums"]["payment_installment_status"]
+            | null
+        }
+        Update: {
+          amount_cents?: number | null
+          due_date?: string | null
+          effective_status?: never
+          id?: string | null
+          notes?: string | null
+          paid_amount_cents?: number | null
+          paid_at?: string | null
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          payment_plan_id?: string | null
+          position?: number | null
+          receipt_url?: string | null
+          status?:
+            | Database["public"]["Enums"]["payment_installment_status"]
+            | null
         }
         Relationships: [
           {
@@ -503,6 +592,34 @@ export type Database = {
             columns: ["payment_plan_id"]
             isOneToOne: false
             referencedRelation: "payment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      submission_current_state: {
+        Row: {
+          agency_id: string | null
+          last_transition_at: string | null
+          metadata: Json | null
+          party_size: number | null
+          status: string | null
+          submission_id: string | null
+          submitted_at: string | null
+          trip_group_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_groups_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_submissions_trip_group_id_fkey"
+            columns: ["trip_group_id"]
+            isOneToOne: false
+            referencedRelation: "trip_groups"
             referencedColumns: ["id"]
           },
         ]
@@ -527,6 +644,10 @@ export type Database = {
       submit_public_interest: {
         Args: { p_agency_slug: string; p_payload: Json; p_trip_slug: string }
         Returns: string
+      }
+      transition_submission_status: {
+        Args: { p_metadata: Json; p_submission_id: string; p_to_status: string }
+        Returns: undefined
       }
       transition_to_won_with_payment_plan: {
         Args: {
@@ -673,7 +794,20 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  public: {
+  graphql_public: {
     Enums: {},
+  },
+  public: {
+    Enums: {
+      payment_installment_status: ["pending", "paid", "canceled"],
+      payment_method: [
+        "pix",
+        "credit_card",
+        "boleto",
+        "transfer",
+        "cash",
+        "other",
+      ],
+    },
   },
 } as const

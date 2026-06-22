@@ -15,6 +15,7 @@ vi.mock("@/integrations/supabase/server", () => ({
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => Promise.resolve("u-1"),
 }))
+vi.mock("server-only", () => ({}))
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),

@@ -55,6 +55,36 @@ export async function getTripGroup(tripId: string): Promise<TripGroupRow> {
   return await selectTripGroupById(tripId)
 }
 
+export const TRIP_STATUSES_ALLOWING_MANUAL_LEAD = [
+  "draft",
+  "capturing",
+  "negotiating",
+  "attention",
+  "confirmed",
+] as const
+
+export type AllowedManualLeadStatus = (typeof TRIP_STATUSES_ALLOWING_MANUAL_LEAD)[number]
+
+export function isManualLeadAllowed(status: string): status is AllowedManualLeadStatus {
+  return (TRIP_STATUSES_ALLOWING_MANUAL_LEAD as readonly string[]).includes(status)
+}
+
+export type TripGroupAccessResult =
+  | { ok: true; trip: TripGroupRow; allowsManualLead: boolean }
+  | { ok: false; reason: "not_found" | "cross_agency" | "closed" }
+
+export async function getTripGroupForAgency(
+  tripId: string,
+  agencyId: string
+): Promise<TripGroupAccessResult> {
+  const trip = await selectTripGroupById(tripId).catch(() => null)
+  if (!trip) return { ok: false, reason: "not_found" }
+  if (trip.agency_id !== agencyId) return { ok: false, reason: "cross_agency" }
+  if (!isManualLeadAllowed(trip.status)) return { ok: false, reason: "closed" }
+  return { ok: true, trip, allowsManualLead: true }
+  return { ok: true, trip }
+}
+
 export async function listTripGroups(
   agencyId: string,
   cursor?: { departureDate: string; id: string }

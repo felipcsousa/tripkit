@@ -1,33 +1,71 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { SubmissionRow } from "@/components/trips/submission-row"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
+import { ManualLeadDrawer } from "@/components/leads/manual-lead-drawer"
 import { Button } from "@/components/ui/button"
 import type { SubmissionWithTraveler } from "@/domains/leads"
+import type { TripGroupStatus } from "@/domains/trips"
 import { LEAD_STAGES, statusLabel } from "@/domains/leads"
 
 interface Props {
   tripId: string
   initialSubmissions: SubmissionWithTraveler[]
+  tripStatus: TripGroupStatus
+  canCreateManual: boolean
 }
 
-export function SubmissionsTab({ tripId, initialSubmissions }: Props) {
-  const router = useRouter()
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [filter, setFilter] = useState<string | null>(null)
-  const [query, setQuery] = useState("")
+type SourceFilter = "all" | "public_form" | "manual"
 
-  const filtered = initialSubmissions.filter((s) => {
-    if (filter && s.status !== filter) return false
-    if (query) {
-      const q = query.toLowerCase()
-      const t = s.travelers
-      if (!t.full_name.toLowerCase().includes(q) && !t.email.toLowerCase().includes(q)) return false
-    }
+interface FilterCriteria {
+  status: SubmissionWithTraveler["status"] | null
+  source: SourceFilter
+  query: string
+}
+
+function filterSubmissions(
+  submissions: SubmissionWithTraveler[],
+  criteria: FilterCriteria
+): SubmissionWithTraveler[] {
+  const q = criteria.query.trim().toLowerCase()
+  return submissions.filter((s) => {
+    if (criteria.status && s.status !== criteria.status) return false
+    if (criteria.source !== "all" && s.source !== criteria.source) return false
+    if (q && !s.travelers.full_name.toLowerCase().includes(q) && !s.travelers.email.toLowerCase().includes(q)) return false
     return true
   })
+}
+
+function countByStatus(submissions: SubmissionWithTraveler[]): Record<string, number> {
+  return submissions.reduce<Record<string, number>>((acc, s) => {
+    acc[s.status] = (acc[s.status] ?? 0) + 1
+    return acc
+  }, {})
+}
+
+export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual }: Props) {
+  const router = useRouter()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(null)
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
+  const [query, setQuery] = useState("")
+  const [createOpen, setCreateOpen] = useState(false)
+
+  const filtered = useMemo(
+    () => filterSubmissions(initialSubmissions, { status: statusFilter, source: sourceFilter, query }),
+    [initialSubmissions, statusFilter, sourceFilter, query]
+  )
+  const counts = useMemo(() => countByStatus(initialSubmissions), [initialSubmissions])
+  const publicCount = counts.public_form ?? 0
+  const manualCount = counts.manual ?? 0
+  const showCreateButton = canCreateManual && tripStatus !== "closed"
+
+  function closeCreate() {
+    setCreateOpen(false)
+    router.refresh()
+  }
 
   return (
     <div className="space-y-4">
@@ -38,35 +76,34 @@ export function SubmissionsTab({ tripId, initialSubmissions }: Props) {
           placeholder="Buscar por nome ou email…"
           className="h-9 w-64 rounded-md border border-input bg-card px-3 text-sm"
         />
-        <div className="flex flex-wrap gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setFilter(null)}
-            aria-pressed={!filter}
-            className={!filter ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
-          >
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
+          <FilterChip active={!statusFilter} onClick={() => setStatusFilter(null)}>
             Todos ({initialSubmissions.length})
-          </Button>
-          {LEAD_STAGES.map((s) => {
-            const count = initialSubmissions.filter((sub) => sub.status === s.key).length
-            const isActive = filter === s.key
-            return (
-              <Button
-                key={s.key}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setFilter(s.key)}
-                aria-pressed={isActive}
-                className={isActive ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
-              >
-                {statusLabel(s.key)} ({count})
-              </Button>
-            )
-          })}
+          </FilterChip>
+          {LEAD_STAGES.map((s) => (
+            <FilterChip key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)}>
+              {statusLabel(s.key)} ({counts[s.key] ?? 0})
+            </FilterChip>
+          ))}
         </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Origem do lead">
+          <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
+            Origem ({initialSubmissions.length})
+          </FilterChip>
+          <FilterChip active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
+            Público ({publicCount})
+          </FilterChip>
+          <FilterChip active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
+            Manual ({manualCount})
+          </FilterChip>
+        </div>
+        {showCreateButton && (
+          <div className="ml-auto">
+            <Button type="button" variant="default" size="sm" onClick={() => setCreateOpen(true)}>
+              + Adicionar lead
+            </Button>
+          </div>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -88,6 +125,33 @@ export function SubmissionsTab({ tripId, initialSubmissions }: Props) {
         submissionId={openId}
         onClose={() => { setOpenId(null); router.refresh() }}
       />
+
+      {showCreateButton && (
+        <ManualLeadDrawer open={createOpen} onOpenChange={closeCreate} tripGroupId={tripId} />
+      )}
     </div>
+  )
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onClick}
+      aria-pressed={active}
+      className={active ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
+    >
+      {children}
+    </Button>
   )
 }
