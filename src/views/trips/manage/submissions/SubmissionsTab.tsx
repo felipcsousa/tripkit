@@ -47,6 +47,18 @@ function countByStatus(submissions: SubmissionWithTraveler[]): Record<string, nu
   }, {})
 }
 
+function countBySource(submissions: SubmissionWithTraveler[]): Record<SourceFilter, number> {
+  return submissions.reduce<Record<SourceFilter, number>>(
+    (acc, s) => {
+      if (s.source === "public_form" || s.source === "manual") {
+        acc[s.source] = (acc[s.source] ?? 0) + 1
+      }
+      return acc
+    },
+    { all: submissions.length, public_form: 0, manual: 0 }
+  )
+}
+
 export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual }: Props) {
   const router = useRouter()
   const [openId, setOpenId] = useState<string | null>(null)
@@ -60,8 +72,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
     [initialSubmissions, statusFilter, sourceFilter, query]
   )
   const counts = useMemo(() => countByStatus(initialSubmissions), [initialSubmissions])
-  const publicCount = counts.public_form ?? 0
-  const manualCount = counts.manual ?? 0
+  const sourceCounts = useMemo(() => countBySource(initialSubmissions), [initialSubmissions])
   const showCreateButton = canCreateManual && tripStatus !== "closed"
 
   function closeCreate() {
@@ -93,10 +104,10 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             Origem ({initialSubmissions.length})
           </FilterChip>
           <FilterChip active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
-            Público ({publicCount})
+            Público ({sourceCounts.public_form})
           </FilterChip>
           <FilterChip active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
-            Manual ({manualCount})
+            Manual ({sourceCounts.manual})
           </FilterChip>
         </div>
         {showCreateButton && (
