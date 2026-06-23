@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { ExternalLink } from "lucide-react"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -18,7 +19,7 @@ import { StatusExpansionForm } from "./status-expansion-form"
 interface OtherSubmission {
   id: string
   trip_group_id: string
-  status: string
+  status: SubmissionStatus
   submitted_at: string
   trip_groups: { name: string; slug: string; agency_id: string }
 }
@@ -219,7 +220,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                 <ul className="space-y-2">
                   {others.map((o) => (
                     <li key={o.id}>
-                      <a
+                      <Link
                         href={`/trips/${o.trip_group_id}/submissions`}
                         className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-background p-3 text-sm transition-colors hover:bg-muted"
                       >
@@ -230,9 +231,9 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
-                          {statusLabel(o.status as SubmissionStatus)} <ExternalLink className="size-3" />
+                          {statusLabel(o.status)} <ExternalLink className="size-3" />
                         </div>
-                      </a>
+                      </Link>
                     </li>
                   ))}
                 </ul>

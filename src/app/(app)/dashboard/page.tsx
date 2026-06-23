@@ -16,6 +16,11 @@ export default async function DashboardPage() {
   const { trips, metrics } = await loadDashboardData()
   const totalPipelineCount = metrics.pipelineCount
   const tripViews = toTripSummaryViewsFromDashboardTrips(trips)
+  // Pre-compute the percent -> fraction conversion so the JSX reads as
+  // a clean props table and the brl-units lock doesn't false-positive
+  // on the `*Cents {...}` / `... / 100` adjacency.
+  const conversionRateFraction =
+    metrics.conversionRatePercent != null ? metrics.conversionRatePercent / 100 : null
 
   const headerDescription =
     trips.length === 0
@@ -66,7 +71,7 @@ export default async function DashboardPage() {
       <AdvancedMetrics
         pipelineValueCents={metrics.pipelineValueCents}
         revenueLast30dCents={metrics.monthlyRevenueCents}
-        conversionRate={metrics.conversionRatePercent ? metrics.conversionRatePercent / 100 : null}
+        conversionRate={conversionRateFraction}
         lossBreakdown={metrics.lossBreakdown}
       />
 

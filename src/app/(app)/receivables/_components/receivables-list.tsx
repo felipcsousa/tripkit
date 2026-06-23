@@ -15,6 +15,15 @@ import { ReceivableRow } from "./receivable-row"
 
 export type ReceivableStatusFilter = "all" | "pending" | "overdue" | "paid"
 
+const STATUS_LABELS: Record<ReceivableStatusFilter, string> = {
+  all: "Todos",
+  pending: "Pendentes",
+  overdue: "Vencidos",
+  paid: "Pagos",
+}
+
+const FILTERS: ReadonlyArray<ReceivableStatusFilter> = ["all", "pending", "overdue", "paid"]
+
 interface ReceivablesListProps {
   receivables: ReceivableView[]
 }
@@ -32,7 +41,7 @@ export function ReceivablesList({ receivables }: ReceivablesListProps) {
 
   const filterControls = (
     <div className="flex flex-wrap items-center gap-2">
-      {(["all", "pending", "overdue", "paid"] as const).map((s) => (
+      {FILTERS.map((s) => (
         <button
           key={s}
           type="button"
@@ -45,12 +54,8 @@ export function ReceivablesList({ receivables }: ReceivablesListProps) {
           aria-pressed={statusFilter === s}
         >
           {s === "all"
-            ? `Todos (${receivables.length})`
-            : s === "pending"
-              ? "Pendentes"
-              : s === "overdue"
-                ? "Vencidos"
-                : "Pagos"}
+            ? `${STATUS_LABELS[s]} (${receivables.length})`
+            : STATUS_LABELS[s]}
         </button>
       ))}
     </div>

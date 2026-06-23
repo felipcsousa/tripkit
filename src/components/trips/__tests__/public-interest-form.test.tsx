@@ -1,18 +1,27 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react"
+import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PublicInterestForm } from "../public-interest-form"
 import type { FormFieldRow, PublicTripGroup } from "@/domains/trips"
-import { createClient } from "@/integrations/supabase/client"
 
-vi.mock("@/integrations/supabase/client", () => ({
-  createClient: vi.fn(() => ({
-    rpc: vi.fn().mockResolvedValue({ data: { submission_id: "sub-1" }, error: null }),
-  })),
-}))
+const submitPublicInterestAction = vi.fn(async () => ({ ok: true as const }))
 
-afterEach(cleanup)
+// The form imports from @/domains/leads/actions (the canonical server
+// actions entrypoint). Mocking the barrel is unnecessary.
+vi.mock("@/domains/leads/actions", async () => {
+  const actual = await vi.importActual<typeof import("@/domains/leads/actions")>("@/domains/leads/actions")
+  return {
+    ...actual,
+    submitPublicInterestAction: (...args: unknown[]) => submitPublicInterestAction(...args),
+  }
+})
+
+afterEach(() => {
+  cleanup()
+  submitPublicInterestAction.mockReset()
+  submitPublicInterestAction.mockResolvedValue({ ok: true })
+})
 
 const baseTrip: PublicTripGroup = {
   id: "t-1", agency_id: "a-1", slug: "r4-form-builder-dogfood-2rmb",
@@ -27,7 +36,7 @@ const baseTrip: PublicTripGroup = {
 
 describe("PublicInterestForm — accent application (CTA + focus)", () => {
   it("uses bg-primary on submit button when branding is null", () => {
-    const { container } = render(
+    render(
       <PublicInterestForm
         trip={baseTrip}
         fields={[]}
@@ -42,7 +51,7 @@ describe("PublicInterestForm — accent application (CTA + focus)", () => {
   })
 
   it("uses bg-[var(--agency-accent)] on submit button when branding.accent is set", () => {
-    const { container } = render(
+    render(
       <PublicInterestForm
         trip={baseTrip}
         fields={[]}
@@ -58,7 +67,7 @@ describe("PublicInterestForm — accent application (CTA + focus)", () => {
   })
 
   it("uses focus-visible:ring-ring on inputs when branding is null", () => {
-    const { container } = render(
+    render(
       <PublicInterestForm
         trip={baseTrip}
         fields={[]}
@@ -113,6 +122,11 @@ describe("PublicInterestForm — custom success message", () => {
     expect(
       screen.getByText(/Interesse enviado para R4 Agency/)
     ).toBeInTheDocument()
+    expect(submitPublicInterestAction).toHaveBeenCalledWith(
+      "form-builder-r4-dogfood-vjyp",
+      baseTrip.slug,
+      expect.objectContaining({ fixed: expect.any(Object), custom: expect.any(Object) })
+    )
   })
 
   it("uses custom success message when messages.success is set", async () => {
@@ -139,5 +153,28 @@ describe("PublicInterestForm — custom success message", () => {
     expect(
       screen.getByText("Valeu! Falamos em breve.")
     ).toBeInTheDocument()
+  })
+
+  it("surfaces a static error when the server action returns ok=false", async () => {
+    submitPublicInterestAction.mockResolvedValueOnce({ error: "Não foi possível enviar. Tente novamente em instantes." })
+    const user = userEvent.setup()
+    render(
+      <PublicInterestForm
+        trip={baseTrip}
+        fields={[]}
+        agencySlug="form-builder-r4-dogfood-vjyp"
+        branding={null}
+        messages={null}
+      />
+    )
+
+    await user.type(screen.getByLabelText(/Nome completo/), "Fulano de Tal")
+    await user.type(screen.getByLabelText(/Email/), "fulano@example.com")
+    await user.type(screen.getByLabelText(/Telefone/), "11999998888")
+    await user.click(screen.getByRole("button", { name: /Enviar interesse/ }))
+
+    await waitFor(() => {
+      expect(screen.getByText("Não foi possível enviar. Tente novamente em instantes.")).toBeInTheDocument()
+    })
   })
 })

@@ -8,6 +8,12 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(root, "./src"),
+      // The `server-only` package throws at build time when bundled
+      // into client code. In tests (run in Node, not in Next's edge
+      // runtime) it would also fail to resolve. Stub it to a no-op so
+      // every `import "server-only"` line in repositories / services
+      // resolves cleanly.
+      "server-only": resolve(root, "vitest.setup.ts"),
     },
   },
   test: {
@@ -29,7 +35,7 @@ export default defineConfig({
         "src/**/index.ts",
         "next.config.*",
         "vitest.config.*",
-        "vitest.setup.ts",
+        "vitest.setup.*",
       ],
       thresholds: {
         lines: 75,

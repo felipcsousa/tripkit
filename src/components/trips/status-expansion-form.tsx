@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { CurrencyInput } from "@/components/ui/currency-input"
 import {
@@ -9,47 +9,103 @@ import {
   CONTACT_METHOD_VALUES,
   lossReasonLabel,
   contactMethodLabel,
+  type SubmissionStatus,
 } from "@/domains/leads"
 
 interface Props {
-  targetStatus: string
+  targetStatus: SubmissionStatus
   onCancel: () => void
   onSave: (metadata: Record<string, unknown>) => void | Promise<void>
   saving?: boolean
 }
 
+interface FormState {
+  contactMethod: string
+  quotedValueCents: number
+  closedValueCents: number
+  bookingConfirmed: boolean
+  lossReason: string
+  notes: string
+}
+
+const EMPTY_STATE: FormState = {
+  contactMethod: "",
+  quotedValueCents: 0,
+  closedValueCents: 0,
+  bookingConfirmed: false,
+  lossReason: "",
+  notes: "",
+}
+
 const LOSS_REASONS = LOSS_REASON_VALUES.map((v) => ({ value: v, label: lossReasonLabel(v) }))
 const CONTACT_METHODS = CONTACT_METHOD_VALUES.map((v) => ({ value: v, label: contactMethodLabel(v) }))
 
+/**
+ * Per-status dispatch table. Each entry:
+ * - `validate`: returns true if the form is submittable
+ * - `toMetadata`: projects the FormState into the server-validated shape
+ *
+ * Centralizes the per-status logic so adding a new status is a single
+ * config entry instead of two new if-branches in `requiredMissing` and
+ * `handleSubmit`.
+ */
+const STATUS_CONFIG: Record<SubmissionStatus, {
+  validate: (s: FormState) => boolean
+  toMetadata: (s: FormState) => Record<string, unknown>
+}> = {
+  new: {
+    validate: () => true,
+    toMetadata: () => ({}),
+  },
+  contacted: {
+    validate: () => true,
+    toMetadata: (s) =>
+      s.contactMethod ? { contact_method: s.contactMethod } : {},
+  },
+  negotiating: {
+    validate: () => true,
+    toMetadata: (s) =>
+      s.quotedValueCents > 0 ? { quoted_value_cents: s.quotedValueCents } : {},
+  },
+  won: {
+    validate: (s) => s.closedValueCents > 0,
+    toMetadata: (s) => ({
+      closed_value_cents: s.closedValueCents,
+      booking_confirmed: s.bookingConfirmed,
+    }),
+  },
+  lost: {
+    validate: (s) => s.lossReason !== "",
+    toMetadata: (s) => ({ loss_reason: s.lossReason }),
+  },
+}
+
 export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: Props) {
   const [submitting, setSubmitting] = useState(false)
-  const [contactMethod, setContactMethod] = useState("")
-  const [quotedValueCents, setQuotedValueCents] = useState(0)
-  const [closedValueCents, setClosedValueCents] = useState(0)
-  const [bookingConfirmed, setBookingConfirmed] = useState(false)
-  const [lossReason, setLossReason] = useState("")
-  const [notes, setNotes] = useState("")
+  const [form, setForm] = useState<FormState>(EMPTY_STATE)
   const [touched, setTouched] = useState(false)
 
-  const isDisabled = (saving ?? false) || submitting
+  // Reset the form whenever the parent opens it for a different status.
+  // Without this, switching from "won" (with closedValueCents set) to
+  // "lost" would carry the cents value over and silently mis-validate.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm(EMPTY_STATE)
+    setTouched(false)
+  }, [targetStatus])
 
-  const requiredMissing =
-    (targetStatus === "won" && closedValueCents === 0) ||
-    (targetStatus === "lost" && !lossReason)
+  const isDisabled = (saving ?? false) || submitting
+  const config = STATUS_CONFIG[targetStatus]
+  const requiredMissing = !config.validate(form)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setTouched(true)
     if (requiredMissing) return
     setSubmitting(true)
-    const metadata: Record<string, unknown> = {}
-    if (contactMethod) metadata.contact_method = contactMethod
-    if (quotedValueCents > 0) metadata.quoted_value_cents = quotedValueCents
-    if (closedValueCents > 0) metadata.closed_value_cents = closedValueCents
-    if (targetStatus === "won") metadata.booking_confirmed = bookingConfirmed
-    if (lossReason) metadata.loss_reason = lossReason
-    if (notes.trim()) metadata.notes = notes.trim()
     try {
+      const metadata = { ...config.toMetadata(form) }
+      if (form.notes.trim()) metadata.notes = form.notes.trim()
       await onSave(metadata)
     } finally {
       setSubmitting(false)
@@ -69,8 +125,8 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
             id="cm"
             disabled={isDisabled}
             className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm disabled:opacity-60"
-            value={contactMethod}
-            onChange={(e) => setContactMethod(e.target.value)}
+            value={form.contactMethod}
+            onChange={(e) => setForm((f) => ({ ...f, contactMethod: e.target.value }))}
           >
             <option value="">—</option>
             {CONTACT_METHODS.map((m) => (
@@ -86,8 +142,8 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
         <Field label="Valor orçado" htmlFor="qv">
           <CurrencyInput
             name="quoted_value_cents"
-            value={quotedValueCents}
-            onChange={setQuotedValueCents}
+            value={form.quotedValueCents}
+            onChange={(cents) => setForm((f) => ({ ...f, quotedValueCents: cents }))}
             disabled={isDisabled}
           />
         </Field>
@@ -98,12 +154,12 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
           <Field label="Valor fechado" htmlFor="cv" required>
             <CurrencyInput
               name="closed_value_cents"
-              value={closedValueCents}
-              onChange={setClosedValueCents}
+              value={form.closedValueCents}
+              onChange={(cents) => setForm((f) => ({ ...f, closedValueCents: cents }))}
               disabled={isDisabled}
             />
           </Field>
-          {touched && closedValueCents === 0 && (
+          {touched && form.closedValueCents === 0 && (
             <p className="text-xs text-destructive">
               Informe o valor fechado para registrar a receita.
             </p>
@@ -114,8 +170,8 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
               type="checkbox"
               disabled={isDisabled}
               className="size-4 rounded border-input disabled:opacity-60"
-              checked={bookingConfirmed}
-              onChange={(e) => setBookingConfirmed(e.target.checked)}
+              checked={form.bookingConfirmed}
+              onChange={(e) => setForm((f) => ({ ...f, bookingConfirmed: e.target.checked }))}
             />
             <label htmlFor="bc" className="text-sm">
               Reserva confirmada
@@ -131,8 +187,8 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
             aria-label="motivo"
             disabled={isDisabled}
             className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm disabled:opacity-60"
-            value={lossReason}
-            onChange={(e) => setLossReason(e.target.value)}
+            value={form.lossReason}
+            onChange={(e) => setForm((f) => ({ ...f, lossReason: e.target.value }))}
           >
             <option value="">—</option>
             {LOSS_REASONS.map((r) => (
@@ -143,7 +199,7 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
           </select>
         </Field>
       )}
-      {targetStatus === "lost" && touched && !lossReason && (
+      {targetStatus === "lost" && touched && !form.lossReason && (
         <p className="text-xs text-destructive">
           Selecione um motivo para registrar a perda.
         </p>
@@ -156,8 +212,8 @@ export function StatusExpansionForm({ targetStatus, onCancel, onSave, saving }: 
           maxLength={2000}
           disabled={isDisabled}
           className="w-full rounded-lg border border-input bg-card p-3 text-sm disabled:opacity-60"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          value={form.notes}
+          onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
         />
       </Field>
 

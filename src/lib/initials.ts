@@ -37,5 +37,8 @@ export function avatarColor(fullName: string | null | undefined): string {
   for (let i = 0; i < fullName.length; i++) {
     hash = fullName.charCodeAt(i) + ((hash << 5) - hash)
   }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+  // `>>> 0` coerces the signed 32-bit hash to an unsigned integer so
+  // Math.abs(-2147483648) === -2147483648 cannot return undefined from
+  // the AVATAR_COLORS lookup.
+  return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length]
 }

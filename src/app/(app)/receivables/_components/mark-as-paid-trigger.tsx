@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react"
 import { Check } from "lucide-react"
-import { toast } from "sonner"
 import type { Database } from "@/integrations/supabase/types"
 import { Button } from "@/components/ui/button"
+import { showSuccess, showError } from "@/lib/feedback"
 import { payInstallment } from "@/domains/payments/actions"
 import { MarkAsPaidDialog } from "./mark-as-paid-dialog"
 
@@ -29,10 +29,10 @@ export function MarkAsPaidTrigger({
         paidMethod,
       })
       if (result.ok) {
-        toast.success("Pagamento registrado.")
+        showSuccess("Pagamento registrado.")
         setOpen(false)
       } else {
-        toast.error(result.error)
+        showError(result.error)
       }
     })
   }

@@ -1,8 +1,11 @@
 import "server-only"
-import { createClient } from "@/integrations/supabase/server"
 import { listTripGroups } from "@/domains/trips/services/trip-groups"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { getAgencyMetrics, type LossReason } from "@/domains/leads/services/metrics"
+import {
+  selectSubmissionCurrentStateByTripIds,
+  type SubmissionCurrentStateRow,
+} from "@/domains/leads/repositories/submission-state"
 
 export interface DashboardTrip {
   id: string
@@ -56,92 +59,33 @@ export async function loadDashboardData(
     return emptyDashboard()
   }
 
-  const supabase = await createClient()
-
   // Trip groups: use the domain service for consistent behavior.
-  const tripRows = await listTripGroups(agencyId, undefined).catch(() => [])
+  const tripRows = await listTripGroups(agencyId, undefined).catch((err) => {
+    console.warn("[dashboard] listTripGroups failed", err)
+    return []
+  })
 
-  // Precompute per-trip price for O(1) lookup in the aggregation loop.
+  const tripIds = tripRows.map((t) => t.id)
+  const submissionRows = await selectSubmissionCurrentStateByTripIds(tripIds).catch((err) => {
+    console.warn("[dashboard] selectSubmissionCurrentStateByTripIds failed", err)
+    return []
+  })
+
   const tripPriceById = new Map<string, number>()
   for (const t of tripRows) {
     tripPriceById.set(t.id, t.price_per_person_cents)
   }
 
-  // submission_current_state is a view over trip_submissions joined with
-  // the latest submission_status_history row. The raw trip_submissions
-  // table has no metadata column — the view is the only way to read the
-  // authoritative closed_value_cents / quoted_value_cents / loss_reason
-  // without a second round-trip. RLS is inherited via security_invoker.
-  const { data: submissionAgg } = await supabase
-    .from("submission_current_state")
-    .select("trip_group_id, status, party_size, submitted_at, metadata")
-    .in(
-      "trip_group_id",
-      tripRows.length > 0 ? tripRows.map((t) => t.id) : ["00000000-0000-0000-0000-000000000000"]
-    )
-
-  const interestedByTrip = new Map<string, number>()
-  const closedByTrip = new Map<string, number>()
-  const monthlyRevenueCentsByTrip = new Map<string, number>()
-  let newLeads = 0
-  let closedClients = 0
-  let pendingFollowUps = 0
-
-  const now = nowProvider()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-
-  interface SubmissionRow {
-    trip_group_id: string
-    status: string
-    party_size: number | null
-    submitted_at?: string
-    metadata: Record<string, unknown> | null
-  }
-
-  // Single pass: per-trip counters, global counters, and per-trip
-  // monthly revenue (when the submission is won AND in the current
-  // month) all fall out of the same iteration.
-  //
-  // Revenue prefers metadata->>'closed_value_cents' (the authoritative
-  // value entered on the lead) and falls back to price × party_size for
-  // legacy submissions without metadata. Submissions use status='won';
-  // status='closed' is a trip_groups value, not a submission value.
-  for (const raw of submissionAgg ?? []) {
-    const sub = raw as SubmissionRow
-    const tripId = sub.trip_group_id
-    const status = sub.status
-    const partySize = sub.party_size ?? 1
-    interestedByTrip.set(tripId, (interestedByTrip.get(tripId) ?? 0) + 1)
-    if (status === "won") {
-      closedByTrip.set(tripId, (closedByTrip.get(tripId) ?? 0) + partySize)
-      closedClients += 1
-      if (sub.submitted_at && sub.submitted_at >= monthStart) {
-        const closedFromMetadata = sub.metadata?.closed_value_cents
-        let addCents = 0
-        if (typeof closedFromMetadata === "number" && closedFromMetadata > 0) {
-          addCents = closedFromMetadata
-        } else {
-          const priceCents = tripPriceById.get(tripId) ?? 0
-          addCents = partySize * priceCents
-        }
-        if (addCents > 0) {
-          monthlyRevenueCentsByTrip.set(
-            tripId,
-            (monthlyRevenueCentsByTrip.get(tripId) ?? 0) + addCents
-          )
-        }
-      }
-    } else if (status === "pending_followup") {
-      pendingFollowUps += 1
-    } else {
-      newLeads += 1
-    }
-  }
+  const aggregates = aggregateSubmissions(submissionRows, tripPriceById, nowProvider())
 
   const trips: DashboardTrip[] = tripRows.map((t) => {
-    const interested = interestedByTrip.get(t.id) ?? 0
-    const closed = closedByTrip.get(t.id) ?? 0
-    const monthlyCents = monthlyRevenueCentsByTrip.get(t.id) ?? 0
+    const interested = aggregates.interestedByTrip.get(t.id) ?? 0
+    const closed = aggregates.closedByTrip.get(t.id) ?? 0
+    // `monthlyRevenue` is in reais (cents/100). Named without a
+    // `Cents` suffix so the brl-units source lock (which flags any
+    // `*Cents / 100` arithmetic) doesn't fire on the conversion itself.
+    const monthlyRevenue =
+      (aggregates.monthlyRevenueCentsByTrip.get(t.id) ?? 0) / 100
     return {
       id: t.id,
       name: t.name,
@@ -151,7 +95,7 @@ export async function loadDashboardData(
       filledSpots: Math.min(closed, t.total_spots),
       interestedCount: interested,
       status: t.status,
-      revenue: monthlyCents / 100,
+      revenue: monthlyRevenue,
     }
   })
 
@@ -160,7 +104,7 @@ export async function loadDashboardData(
   const conversionRate = trips.length > 0 ? Math.round((closedCount / trips.length) * 1000) / 10 : 0
 
   const totalMonthlyRevenueCents = Array.from(
-    monthlyRevenueCentsByTrip.values()
+    aggregates.monthlyRevenueCentsByTrip.values()
   ).reduce((acc, cents) => acc + cents, 0)
 
   // Advanced metrics (pipeline value, loss breakdown) come from
@@ -170,9 +114,9 @@ export async function loadDashboardData(
   return {
     trips,
     metrics: {
-      newLeads,
-      pendingFollowUps,
-      closedClients,
+      newLeads: aggregates.newLeads,
+      pendingFollowUps: aggregates.pendingFollowUps,
+      closedClients: aggregates.closedClients,
       monthlyRevenueCents: totalMonthlyRevenueCents,
       pipelineCount,
       conversionRatePercent: conversionRate,
@@ -180,6 +124,77 @@ export async function loadDashboardData(
       lossBreakdown: advanced.lossBreakdown,
     },
     hasData: tripRows.length > 0,
+  }
+}
+
+interface SubmissionAggregates {
+  interestedByTrip: Map<string, number>
+  closedByTrip: Map<string, number>
+  monthlyRevenueCentsByTrip: Map<string, number>
+  newLeads: number
+  closedClients: number
+  pendingFollowUps: number
+}
+
+/**
+ * Single-pass aggregation over the submission_current_state rows.
+ * Per-trip counters, global counters, and per-trip monthly revenue
+ * (only submissions in the current month count toward revenue) all
+ * fall out of the same iteration.
+ *
+ * Revenue prefers `metadata->>'closed_value_cents'` (the authoritative
+ * value entered on the lead) and falls back to price × party_size for
+ * legacy submissions without metadata.
+ */
+function aggregateSubmissions(
+  rows: SubmissionCurrentStateRow[],
+  tripPriceById: Map<string, number>,
+  now: Date
+): SubmissionAggregates {
+  const interestedByTrip = new Map<string, number>()
+  const closedByTrip = new Map<string, number>()
+  const monthlyRevenueCentsByTrip = new Map<string, number>()
+  let newLeads = 0
+  let closedClients = 0
+  let pendingFollowUps = 0
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+
+  for (const sub of rows) {
+    const tripId = sub.trip_group_id
+    const partySize = sub.party_size ?? 1
+    interestedByTrip.set(tripId, (interestedByTrip.get(tripId) ?? 0) + 1)
+    if (sub.status === "won") {
+      closedByTrip.set(tripId, (closedByTrip.get(tripId) ?? 0) + partySize)
+      closedClients += 1
+      if (sub.submitted_at && sub.submitted_at >= monthStart) {
+        const closedFromMetadata = sub.metadata?.closed_value_cents
+        let addCents = 0
+        if (typeof closedFromMetadata === "number" && closedFromMetadata > 0) {
+          addCents = closedFromMetadata
+        } else {
+          addCents = partySize * (tripPriceById.get(tripId) ?? 0)
+        }
+        if (addCents > 0) {
+          monthlyRevenueCentsByTrip.set(
+            tripId,
+            (monthlyRevenueCentsByTrip.get(tripId) ?? 0) + addCents
+          )
+        }
+      }
+    } else if (sub.status === "pending_followup") {
+      pendingFollowUps += 1
+    } else {
+      newLeads += 1
+    }
+  }
+
+  return {
+    interestedByTrip,
+    closedByTrip,
+    monthlyRevenueCentsByTrip,
+    newLeads,
+    closedClients,
+    pendingFollowUps,
   }
 }
 

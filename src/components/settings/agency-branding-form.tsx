@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
@@ -40,10 +40,6 @@ const DEFAULT_MOCK_TRIP: MockTrip = {
 
 const EMPTY_COPY: Messages = { success: null, closed: null, deadline_passed: null }
 
-function isEqual(a: PublicBranding, b: PublicBranding): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
 export function AgencyBrandingForm({
   agencyId,
   agencyName,
@@ -51,34 +47,33 @@ export function AgencyBrandingForm({
   canEdit,
   mockTrip = DEFAULT_MOCK_TRIP,
 }: AgencyBrandingFormProps) {
-  const [baseline, setBaseline] = useState<PublicBranding>(initialBranding)
   const [branding, setBranding] = useState<PublicBranding>(initialBranding)
+  const [isDirty, setIsDirty] = useState(false)
   const [pending, startTransition] = useTransition()
   const [savedFlash, setSavedFlash] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [detectedColor, setDetectedColor] = useState<string | null>(null)
-  const wasDirty = useRef(false)
 
-  const pristine = isEqual(branding, baseline)
+  const pristine = !isDirty
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (wasDirty.current) {
+      if (isDirty) {
         e.preventDefault()
         e.returnValue = ""
       }
     }
     window.addEventListener("beforeunload", handler)
     return () => window.removeEventListener("beforeunload", handler)
-  }, [])
+  }, [isDirty])
 
   const setLogo = (logo: Logo | null) => {
-    wasDirty.current = true
+    setIsDirty(true)
     setBranding((b) => ({ ...b, logo }))
   }
 
   const setAccent = (bg: string | null) => {
-    wasDirty.current = true
+    setIsDirty(true)
     setBranding((b) => ({
       ...b,
       accent: bg
@@ -93,7 +88,7 @@ export function AgencyBrandingForm({
   }
 
   const setCopy = (copy: Messages) => {
-    wasDirty.current = true
+    setIsDirty(true)
     setBranding((b) => ({ ...b, copy }))
   }
 
@@ -102,12 +97,11 @@ export function AgencyBrandingForm({
     setErrorMsg(null)
     startTransition(async () => {
       const result = await updateAgencyBrandingAction(branding)
-      if (!result.ok) {
+      if ("error" in result) {
         setErrorMsg(result.error)
         return
       }
-      setBaseline(branding)
-      wasDirty.current = false
+      setIsDirty(false)
       setSavedFlash(true)
       setTimeout(() => setSavedFlash(false), 2000)
     })

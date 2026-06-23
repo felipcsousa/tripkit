@@ -7,7 +7,7 @@ import { MetricCard } from "@/components/metrics/metric-card"
 import { FunnelChart } from "@/components/metrics/funnel-chart"
 import { contactMethodLabel, lossReasonLabel, type ContactMethod } from "@/domains/leads"
 import Link_ from "next/link"
-import { formatCurrency, formatDate } from "@/lib/format"
+import { formatBRLFromCents, formatDate } from "@/lib/format"
 
 type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
 
@@ -59,7 +59,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
             <div>
               <dt className="text-muted-foreground">Receita</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatCurrency(metrics.closedRevenueCents / 100)}
+                {formatBRLFromCents(metrics.closedRevenueCents)}
               </dd>
             </div>
           </dl>
@@ -74,9 +74,9 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <MetricCard label="Receita" value={formatCurrency(metrics.closedRevenueCents / 100)} helper={`${stats.won} vendas`} />
-          <MetricCard label="Pipeline orçado" value={formatCurrency(metrics.pipelineQuotedCents / 100)} helper="Em negociação" />
-          <MetricCard label="Ticket médio" value={metrics.averageTicketCents === null ? "—" : formatCurrency(metrics.averageTicketCents / 100)} helper="Em vendas ganhas" />
+          <MetricCard label="Receita" value={formatBRLFromCents(metrics.closedRevenueCents)} helper={`${stats.won} vendas`} />
+          <MetricCard label="Pipeline orçado" value={formatBRLFromCents(metrics.pipelineQuotedCents)} helper="Em negociação" />
+          <MetricCard label="Ticket médio" value={metrics.averageTicketCents === null ? "—" : formatBRLFromCents(metrics.averageTicketCents)} helper="Em vendas ganhas" />
         </div>
 
         <div className="rounded-lg border border-border bg-card p-4">
@@ -94,7 +94,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
           <div><dt className="text-muted-foreground">Ida</dt><dd className="font-medium">{formatDate(trip.departure_date)}</dd></div>
           <div><dt className="text-muted-foreground">Volta</dt><dd className="font-medium">{formatDate(trip.return_date)}</dd></div>
           <div><dt className="text-muted-foreground">Vagas</dt><dd className="font-medium">{trip.total_spots}</dd></div>
-          <div><dt className="text-muted-foreground">Valor por pessoa</dt><dd className="font-medium">{formatCurrency(trip.price_per_person_cents / 100)}</dd></div>
+          <div><dt className="text-muted-foreground">Valor por pessoa</dt><dd className="font-medium">{formatBRLFromCents(trip.price_per_person_cents)}</dd></div>
           <div><dt className="text-muted-foreground">Slug</dt><dd className="font-mono text-xs">{trip.slug}</dd></div>
         </dl>
       </div>

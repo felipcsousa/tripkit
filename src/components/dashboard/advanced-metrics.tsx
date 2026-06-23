@@ -1,7 +1,7 @@
 import { Panel } from "@/components/ui/panel"
 import { MetricCard } from "@/components/metrics/metric-card"
 import { LossBreakdown } from "@/components/metrics/loss-breakdown"
-import { formatCurrency } from "@/lib/format"
+import { formatBRLFromCents } from "@/lib/format"
 import type { LossReason } from "@/domains/leads"
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 }
 
 function brl(cents: number) {
-  return formatCurrency(cents / 100)
+  return formatBRLFromCents(cents)
 }
 
 export function AdvancedMetrics({

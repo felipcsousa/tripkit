@@ -5,6 +5,8 @@ import type { PublicBranding } from "../schemas/branding"
 
 export type AgencyBrandingRow = {
   id: string
+  name: string
+  slug: string
   public_branding: PublicBranding | Record<string, never>
 }
 
@@ -14,7 +16,7 @@ export async function selectAgencyBranding(
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("agencies")
-    .select("id, public_branding")
+    .select("id, name, slug, public_branding")
     .eq("id", agencyId)
     .maybeSingle()
 

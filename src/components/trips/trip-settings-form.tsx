@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useActionState } from "react"
+import { useEffect, useRef, useState, useActionState } from "react"
 import { Lock } from "lucide-react"
-import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import type { TripGroupRow } from "@/domains/trips"
 import { brlToCents } from "@/lib/brl"
 import { Button } from "@/components/ui/button"
 import { CurrencyInput } from "@/components/ui/currency-input"
@@ -24,15 +24,22 @@ const inputClass = "h-10 w-full rounded-md border border-input bg-background px-
 export function TripSettingsForm({ trip, isPublished, action }: Props) {
   const [state, formAction, pending] = useActionState<UpdateActionState, FormData>(action, null)
   const v = state?.values
-  const [priceCents, setPriceCents] = useState<number>(trip.price_per_person_cents)
-  const [lastSeenPrice, setLastSeenPrice] = useState<string | undefined>(undefined)
+  const [typedPriceCents, setTypedPriceCents] = useState<number>(trip.price_per_person_cents)
+  // Tracks the last server-echoed value so a keystroke after a failed
+  // submit isn't immediately overridden by the still-set `v.pricePerPerson`.
+  const lastEchoedPricePerPerson = useRef<string | undefined>(undefined)
 
-  if (v?.pricePerPerson !== lastSeenPrice) {
-    setLastSeenPrice(v?.pricePerPerson)
-    if (v?.pricePerPerson !== undefined) {
-      setPriceCents(brlToCents(v.pricePerPerson))
+  useEffect(() => {
+    if (v?.pricePerPerson === undefined) return
+    // Only sync typedPriceCents when the server-side value actually changed
+    // (new submit); otherwise the user's in-flight typing would be clobbered.
+    if (v.pricePerPerson !== lastEchoedPricePerPerson.current) {
+      lastEchoedPricePerPerson.current = v.pricePerPerson
+      setTypedPriceCents(brlToCents(v.pricePerPerson))
     }
-  }
+  }, [v?.pricePerPerson])
+
+  const priceCents = typedPriceCents
 
   return (
     <form action={formAction} className="space-y-5 rounded-lg border border-border bg-card p-5">
@@ -70,7 +77,7 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
             id="pricePerPerson"
             name="pricePerPerson"
             value={priceCents}
-            onChange={setPriceCents}
+            onChange={setTypedPriceCents}
             placeholder="0,00"
             wrapperClassName="relative"
             inputClassName="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -1,18 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const requireAdminMock = vi.fn()
-const getCurrentUserIdMock = vi.fn()
-const getTripGroupForAgencyMock = vi.fn()
-const findTravelerByEmailOrPhoneMock = vi.fn()
-const upsertTravelerMock = vi.fn()
-const insertManualSubmissionMock = vi.fn()
-const revalidatePathMock = vi.fn()
-const revalidateTagMock = vi.fn()
+const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, findTravelerByEmailOrPhoneMock, upsertTravelerMock, insertManualSubmissionMock, revalidatePathMock, revalidateTagMock, AgencyRoleErrorMock } = vi.hoisted(() => ({
+  requireContextMock: vi.fn(),
+  getCurrentUserIdMock: vi.fn(),
+  getTripGroupForAgencyMock: vi.fn(),
+  findTravelerByEmailOrPhoneMock: vi.fn(),
+  upsertTravelerMock: vi.fn(),
+  insertManualSubmissionMock: vi.fn(),
+  revalidatePathMock: vi.fn(),
+  revalidateTagMock: vi.fn(),
+  AgencyRoleErrorMock: class extends Error {
+    constructor(message = "Sem permissão para realizar esta ação.") {
+      super(message)
+      this.name = "AgencyRoleError"
+    }
+  },
+}))
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => getCurrentUserIdMock(),
-  requireAgencyAdminRole: (msg?: string) => requireAdminMock(msg),
+  requireAgencyContext: (msg?: string) => requireContextMock(msg),
+  requireAgencyAdminRole: (msg?: string) => requireContextMock(msg),
+  AgencyRoleError: AgencyRoleErrorMock,
 }))
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
@@ -25,8 +35,10 @@ vi.mock("@/domains/leads/repositories/travelers", () => ({
 vi.mock("@/domains/leads/repositories/submissions", () => ({
   insertManualSubmission: (...args: unknown[]) => insertManualSubmissionMock(...args),
 }))
-vi.mock("@/domains/trips", async () => {
-  const actual = await vi.importActual<typeof import("@/domains/trips")>("@/domains/trips")
+vi.mock("@/domains/trips/services/trip-groups", async () => {
+  const actual = await vi.importActual<typeof import("@/domains/trips/services/trip-groups")>(
+    "@/domains/trips/services/trip-groups"
+  )
   return {
     ...actual,
     getTripGroupForAgency: (...args: unknown[]) => getTripGroupForAgencyMock(...args),
@@ -49,7 +61,7 @@ describe("createManualLeadAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getCurrentUserIdMock.mockResolvedValue("user-1")
-    requireAdminMock.mockResolvedValue("agency-1")
+    requireContextMock.mockResolvedValue({ userId: "user-1", agencyId: "agency-1", role: "owner" })
     getTripGroupForAgencyMock.mockResolvedValue({
       ok: true,
       trip: { id: validInput.trip_group_id, agency_id: "agency-1", status: "capturing" },
@@ -138,7 +150,9 @@ describe("createManualLeadAction", () => {
   })
 
   it("returns FORBIDDEN when user is not admin", async () => {
-    requireAdminMock.mockRejectedValue(new Error("Sem permissão para criar leads manuais."))
+    requireContextMock.mockRejectedValue(
+      new AgencyRoleErrorMock("Sem permissão para criar leads manuais.")
+    )
     const result = await createManualLeadAction(validInput)
     expect(result).toEqual({ error: "Sem permissão para criar leads manuais." })
     expect(insertManualSubmissionMock).not.toHaveBeenCalled()

@@ -23,8 +23,6 @@ describe("useMediaQuery", () => {
   }
 
   beforeEach(() => {
-    // Re-install a real (spyable) matchMedia for tests that need it.
-    // The "missing matchMedia" test overrides to undefined below.
     const noopMql = {
       matches: false,
       media: "",
@@ -42,39 +40,33 @@ describe("useMediaQuery", () => {
     vi.restoreAllMocks()
   })
 
-  it("stays [null, false] when matchMedia is missing: effect notices and bails", async () => {
-    // The hook must return [null, false] initially, AND the effect must also
-    // notice that window.matchMedia is undefined and bail without calling
-    // setMatches/setIsResolved. We verify this by waiting for the effect to
-    // run and asserting the tuple is still [null, false] afterwards.
+  it("returns undefined when matchMedia is missing: effect bails", async () => {
     ;(window as unknown as { matchMedia?: unknown }).matchMedia = undefined
     const { result } = renderHook(() => useMediaQuery("(min-width: 768px)"))
-    expect(result.current).toEqual([null, false])
+    expect(result.current).toBeUndefined()
     await act(async () => {
       await Promise.resolve()
     })
-    expect(result.current).toEqual([null, false])
+    expect(result.current).toBeUndefined()
   })
 
-  it("returns [matches, true] after the effect runs when matchMedia is defined", () => {
+  it("returns matches=true after the effect runs when matchMedia is defined", () => {
     const { mql } = mockMatchMedia(true)
     vi.spyOn(window, "matchMedia").mockImplementation(() => mql as unknown as MediaQueryList)
     const { result } = renderHook(() => useMediaQuery("(min-width: 768px)"))
-    expect(result.current).toEqual([true, true])
+    expect(result.current).toBe(true)
   })
 
-  it("re-renders with the new value when the query changes", () => {
+  it("re-renders with the new value when matchMedia fires change", () => {
     const { mql, fire } = mockMatchMedia(false)
     vi.spyOn(window, "matchMedia").mockImplementation(() => mql as unknown as MediaQueryList)
     const { result } = renderHook(() => useMediaQuery("(min-width: 768px)"))
-    expect(result.current).toEqual([false, true])
+    expect(result.current).toBe(false)
     act(() => fire(true))
-    expect(result.current).toEqual([true, true])
+    expect(result.current).toBe(true)
   })
 
   it("re-subscribes when the query changes: removes old listener and calls matchMedia with the new query", () => {
-    // Each call to the mockImplementation factory should yield a fresh mql
-    // so we can verify cleanup of the previous effect's listener.
     const mqlA = {
       matches: false,
       media: "",
@@ -105,18 +97,14 @@ describe("useMediaQuery", () => {
 
     expect(matchMediaSpy).toHaveBeenLastCalledWith("(min-width: 768px)")
     expect(mqlA.addEventListener).toHaveBeenCalledWith("change", expect.any(Function))
-    expect(result.current).toEqual([false, true])
+    expect(result.current).toBe(false)
 
     rerender({ q: "(min-width: 1024px)" })
 
-    // New matchMedia call with the new query.
     expect(matchMediaSpy).toHaveBeenLastCalledWith("(min-width: 1024px)")
-    // Old listener was removed by the previous effect's cleanup.
     expect(mqlA.removeEventListener).toHaveBeenCalledWith("change", expect.any(Function))
-    // New listener was attached to the new mql.
     expect(mqlB.addEventListener).toHaveBeenCalledWith("change", expect.any(Function))
-    // State reflects the new mql's initial matches.
-    expect(result.current).toEqual([true, true])
+    expect(result.current).toBe(true)
   })
 
   it("removes its listener on unmount", () => {

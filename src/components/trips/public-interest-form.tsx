@@ -3,9 +3,12 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { CheckCircle2 } from "lucide-react"
-import { createClient } from "@/integrations/supabase/client"
 import { type FormFieldRow, type PublicTripGroup } from "@/domains/trips"
-import { publicSubmissionPayloadSchema, validateRequiredCustomFields } from "@/domains/leads"
+import {
+  publicSubmissionPayloadSchema,
+  validateRequiredCustomFields,
+} from "@/domains/leads"
+import { submitPublicInterestAction } from "@/domains/leads/actions"
 import { type PublicBranding } from "@/domains/agencies"
 import { RequiredIndicator } from "@/components/ui/required-indicator"
 
@@ -114,7 +117,6 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [pending, startTransition] = useTransition()
-  const supabase = createClient()
 
   const hasAccent = Boolean(branding?.accent)
   const buttonClass = hasAccent
@@ -167,13 +169,9 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
       return
     }
     startTransition(async () => {
-      const { data, error: rpcErr } = await supabase.rpc("submit_public_interest", {
-        p_agency_slug: agencySlug,
-        p_trip_slug: trip.slug,
-        p_payload: parsed.data,
-      })
-      if (rpcErr || !data) {
-        setError("Não foi possível enviar. Tente novamente em instantes.")
+      const result = await submitPublicInterestAction(agencySlug, trip.slug, { fixed, custom })
+      if (!result.ok) {
+        setError(result.error)
         return
       }
       setSubmitted(true)

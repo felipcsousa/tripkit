@@ -19,12 +19,14 @@ import { z } from "zod"
 const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z
     .string({ error: "NEXT_PUBLIC_SUPABASE_URL is required and must be a valid URL." })
-    .url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL."),
+    .url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL.")
+    .max(2048, "NEXT_PUBLIC_SUPABASE_URL is too long."),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
     .string({
       error: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required.",
     })
-    .min(10, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a non-empty publishable key."),
+    .min(10, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a non-empty publishable key.")
+    .max(4096, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is too long."),
 })
 
 export type SupabaseEnv = z.infer<typeof envSchema>

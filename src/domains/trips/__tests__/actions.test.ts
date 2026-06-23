@@ -19,7 +19,7 @@ vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentAgencyId: () => mocks.getCurrentAgencyId(),
 }))
 
-vi.mock("@/app/(app)/actions", () => ({
+vi.mock("@/domains/_shared/actions", () => ({
   logout: () => mocks.logoutWithReason(undefined as never),
   logoutWithReason: (reason: "no_agency") => mocks.logoutWithReason(reason),
 }))

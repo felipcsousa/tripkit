@@ -3,10 +3,15 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
-import { getCurrentUserId, requireAgencyAdminRole } from "@/domains/_shared/current-agency"
+import {
+  getCurrentUserId,
+  requireAgencyContext,
+} from "@/domains/_shared/current-agency"
+import { runAction } from "@/domains/_shared/action-result"
 import {
   bulkUpdateSubmissionStatusSchema,
   updateSubmissionStatusSchema,
+  publicSubmissionPayloadSchema,
   validateStatusMetadata,
 } from "./schemas/submission"
 import {
@@ -15,9 +20,13 @@ import {
   type ManualLeadFirstStepInput,
   type ManualLeadConfirmInput,
 } from "./schemas/manual-lead"
-import { findTravelerByEmailOrPhone, upsertTraveler, type TravelerMatchCandidate } from "./repositories/travelers"
+import {
+  findTravelerByEmailOrPhone,
+  upsertTraveler,
+  type TravelerMatchCandidate,
+} from "./repositories/travelers"
 import { insertManualSubmission } from "./repositories/submissions"
-import { getTripGroupForAgency } from "@/domains/trips"
+import { getTripGroupForAgency } from "@/domains/trips/services/trip-groups"
 
 const ERRORS = {
   FORBIDDEN: "Sem permissão para criar leads manuais.",
@@ -25,7 +34,8 @@ const ERRORS = {
   CROSS_AGENCY: "Você não pode adicionar leads a esta viagem.",
   CLOSED: "Viagem fechada. Leads não podem ser adicionados.",
   TRAVELER_MISMATCH: "Traveler não encontrado ou não pertence à sua agência.",
-  GENERIC: "Não foi possível adicionar o lead. Tente novamente.",
+  INVALID_PAYLOAD: "Verifique os campos e tente novamente.",
+  SUBMIT_FAILED: "Não foi possível enviar. Tente novamente em instantes.",
 } as const
 
 export type CreateManualLeadResult =
@@ -33,102 +43,147 @@ export type CreateManualLeadResult =
   | { needs_confirmation: true; candidate: TravelerMatchCandidate; all_matches: number }
   | { error: string }
 
-async function guard<T>(
-  label: string,
-  fn: () => Promise<T>
-): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-  try {
-    return { ok: true, data: await fn() }
-  } catch (err) {
-    console.error(`createManualLeadAction ${label} failed:`, err)
-    return { ok: false, error: ERRORS.GENERIC }
+export type SubmitPublicInterestResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+export async function submitPublicInterestAction(
+  agencySlug: string,
+  tripSlug: string,
+  payload: unknown
+): Promise<SubmitPublicInterestResult> {
+  const parsed = publicSubmissionPayloadSchema.safeParse(payload)
+  if (!parsed.success) {
+    return { ok: false, error: ERRORS.INVALID_PAYLOAD }
   }
+
+  const supabase = await createClient()
+  const { data: submissionId, error } = await supabase.rpc("submit_public_interest", {
+    p_agency_slug: agencySlug,
+    p_trip_slug: tripSlug,
+    p_payload: parsed.data,
+  })
+  if (error) {
+    console.error("[submitPublicInterestAction] rpc failed", error)
+    return { ok: false, error: ERRORS.SUBMIT_FAILED }
+  }
+
+  // The RPC writes to trip_submissions + submission_status_history.
+  // Resolve the trip_group_id + agency_id from the new submission so we
+  // can invalidate the exact cache tags. Next.js `revalidateTag` does
+  // exact-string matching (no glob), so a literal "metrics:agency:*"
+  // would never match the `metrics:agency:${agencyId}` tag the dashboard
+  // registers. Cache invalidation is best-effort: the submission itself
+  // already succeeded, so a lookup failure must not turn a success into
+  // an error.
+  try {
+    const { data: ctx } = await supabase
+      .from("trip_submissions")
+      .select("trip_group_id, trip_groups(agency_id)")
+      .eq("id", submissionId)
+      .single()
+    const row = ctx as unknown as
+      | { trip_group_id: string; trip_groups: { agency_id: string } }
+      | null
+    const agencyId = row?.trip_groups?.agency_id
+    const tripId = row?.trip_group_id
+
+    if (agencyId) revalidateTag(`metrics:agency:${agencyId}`, "max")
+    if (tripId) {
+      revalidateTag(`metrics:trip:${tripId}`, "max")
+      revalidatePath(`/trips/${tripId}`, "layout")
+    }
+  } catch (err) {
+    console.error("[submitPublicInterestAction] cache invalidation lookup failed", err)
+  }
+
+  return { ok: true }
 }
 
-export async function createManualLeadAction(rawInput: unknown): Promise<CreateManualLeadResult> {
-  const isConfirmRequest =
-    typeof rawInput === "object" && rawInput !== null &&
-    "confirm_reuse_traveler_id" in (rawInput as Record<string, unknown>) &&
-    "sync_traveler_fields" in (rawInput as Record<string, unknown>)
+export async function createManualLeadAction(
+  rawInput: unknown
+): Promise<CreateManualLeadResult> {
+  const result = await runAction("createManualLeadAction", async () => {
+    // Discriminate "first step" vs "confirm" by the shape of the payload,
+    // not by key sniffing. The schemas are .strict() so any unknown key
+    // (including the discriminator itself) would fail parsing.
+    const isConfirmRequest =
+      typeof rawInput === "object" &&
+      rawInput !== null &&
+      "confirm_reuse_traveler_id" in (rawInput as Record<string, unknown>) &&
+      "sync_traveler_fields" in (rawInput as Record<string, unknown>)
 
-  const input: ManualLeadFirstStepInput | ManualLeadConfirmInput = isConfirmRequest
-    ? manualLeadConfirmSchema.parse(rawInput)
-    : manualLeadFirstStepSchema.parse(rawInput)
+    const input: ManualLeadFirstStepInput | ManualLeadConfirmInput = isConfirmRequest
+      ? manualLeadConfirmSchema.parse(rawInput)
+      : manualLeadFirstStepSchema.parse(rawInput)
 
-  const confirmInput: ManualLeadConfirmInput | null = isConfirmRequest
-    ? (input as ManualLeadConfirmInput)
-    : null
+    const confirmInput: ManualLeadConfirmInput | null = isConfirmRequest
+      ? (input as ManualLeadConfirmInput)
+      : null
 
-  let userId: string
-  let agencyId: string
-  try {
-    userId = await getCurrentUserId()
-    agencyId = await requireAgencyAdminRole(ERRORS.FORBIDDEN)
-  } catch (err) {
-    console.error("createManualLeadAction auth failed:", err)
-    if (err instanceof Error && err.message === ERRORS.FORBIDDEN) {
-      return { error: ERRORS.FORBIDDEN }
+    const ctx = await requireAgencyContext(ERRORS.FORBIDDEN)
+    const userId = ctx.userId
+    const agencyId = ctx.agencyId
+
+    const tripResult = await getTripGroupForAgency(input.trip_group_id, agencyId)
+    if (!tripResult.ok) {
+      const errorByReason: Record<typeof tripResult.reason, string> = {
+        not_found: ERRORS.TRIP_NOT_FOUND,
+        cross_agency: ERRORS.CROSS_AGENCY,
+        closed: ERRORS.CLOSED,
+      }
+      return { error: errorByReason[tripResult.reason] }
     }
-    return { error: ERRORS.GENERIC }
-  }
 
-  const access = await guard("trip lookup", () =>
-    getTripGroupForAgency(input.trip_group_id, agencyId)
-  )
-  if (!access.ok) return { error: access.error }
-  const tripResult = access.data
-  if (!tripResult.ok) {
-    const reason = tripResult.reason
-    const error = reason === "closed" ? ERRORS.CLOSED : ERRORS[reason === "not_found" ? "TRIP_NOT_FOUND" : "CROSS_AGENCY"]
-    return { error }
-  }
+    const phoneDigits = input.fixed.phone.replace(/\D/g, "")
+    const candidates = (
+      await findTravelerByEmailOrPhone(agencyId, input.fixed.email, phoneDigits)
+    )
+      .slice()
+      .sort((a, b) => b.submission_count - a.submission_count)
+    const topMatch = candidates[0]
 
-  const phoneDigits = input.fixed.phone.replace(/\D/g, "")
-  const matchResult = await guard("traveler match", () =>
-    findTravelerByEmailOrPhone(agencyId, input.fixed.email, phoneDigits)
-  )
-  if (!matchResult.ok) return { error: matchResult.error }
-  const candidates = [...matchResult.data].sort((a, b) => b.submission_count - a.submission_count)
-  const topMatch = candidates[0]
-
-  const reuseInput = confirmInput
-
-  if (topMatch && !isConfirmRequest) {
-    return { needs_confirmation: true, candidate: topMatch, all_matches: candidates.length }
-  }
-
-  if (isConfirmRequest && reuseInput) {
-    if (!topMatch || topMatch.id !== reuseInput.confirm_reuse_traveler_id) {
-      return { error: ERRORS.TRAVELER_MISMATCH }
+    if (topMatch && !isConfirmRequest) {
+      return {
+        needs_confirmation: true as const,
+        candidate: topMatch,
+        all_matches: candidates.length,
+      }
     }
-  }
 
-  const travelerId = await resolveTravelerId({
-    input,
-    agencyId,
-    confirm: reuseInput,
-    topMatch,
-  })
-  if (travelerId.kind === "error") return { error: travelerId.message }
-  const travelerIdValue = travelerId.id
+    if (isConfirmRequest && confirmInput) {
+      if (!topMatch || topMatch.id !== confirmInput.confirm_reuse_traveler_id) {
+        return { error: ERRORS.TRAVELER_MISMATCH }
+      }
+    }
 
-  const submissionResult = await guard("submission insert", () =>
-    insertManualSubmission({
+    const travelerId = await resolveTravelerId({
+      input,
+      agencyId,
+      confirm: confirmInput,
+      topMatch,
+    })
+    if ("error" in travelerId) return { error: travelerId.error }
+
+    await insertManualSubmission({
       trip_group_id: input.trip_group_id,
-      traveler_id: travelerIdValue,
+      traveler_id: travelerId.id,
       party_size: input.fixed.party_size,
       notes: input.fixed.notes ?? null,
       custom_field_values: input.custom,
       created_by_user_id: userId,
     })
-  )
-  if (!submissionResult.ok) return { error: submissionResult.error }
 
-  revalidatePath(`/trips/${input.trip_group_id}`, "layout")
-  revalidateTag(`metrics:trip:${input.trip_group_id}`, "max")
-  revalidateTag(`metrics:agency:${agencyId}`, "max")
+    revalidatePath(`/trips/${input.trip_group_id}`, "layout")
+    revalidateTag(`metrics:trip:${input.trip_group_id}`, "max")
+    revalidateTag(`metrics:agency:${agencyId}`, "max")
 
-  return { ok: true }
+    return { ok: true as const }
+  })
+
+  // `runAction` flattens the failure branch to `{ error: string }`; on
+  // success it returns the action's own return shape unchanged.
+  return result
 }
 
 type ConfirmInput = ReturnType<typeof manualLeadConfirmSchema.parse>
@@ -138,7 +193,7 @@ async function resolveTravelerId(args: {
   agencyId: string
   confirm: ConfirmInput | null
   topMatch: TravelerMatchCandidate | undefined
-}): Promise<{ kind: "ok"; id: string } | { kind: "error"; message: string }> {
+}): Promise<{ id: string } | { error: string }> {
   const { input, agencyId, confirm, topMatch } = args
   try {
     if (topMatch && confirm) {
@@ -150,9 +205,9 @@ async function resolveTravelerId(args: {
           email: input.fixed.email,
           phone: input.fixed.phone,
         })
-        return { kind: "ok", id: updated.id }
+        return { id: updated.id }
       }
-      return { kind: "ok", id: topMatch.id }
+      return { id: topMatch.id }
     }
     const created = await upsertTraveler({
       agency_id: agencyId,
@@ -160,10 +215,13 @@ async function resolveTravelerId(args: {
       email: input.fixed.email,
       phone: input.fixed.phone,
     })
-    return { kind: "ok", id: created.id }
+    return { id: created.id }
   } catch (err) {
+    // Re-throw so runAction() can log + return the generic static
+    // fallback. Mapping every failure to TRAVELER_MISMATCH would lie to
+    // the user about a real DB / network problem.
     console.error("createManualLeadAction traveler upsert failed:", err)
-    return { kind: "error", message: ERRORS.GENERIC }
+    throw err
   }
 }
 
@@ -172,11 +230,8 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
   const rawMetadata = formData.get("metadata")
   const metadataJson = typeof rawMetadata === "string" && rawMetadata.length > 0 ? rawMetadata : "{}"
 
-  // Validate the status itself first.
   const parsed = updateSubmissionStatusSchema.parse({ submissionId, toStatus })
 
-  // Validate metadata against the SPECIFIC status schema (not a union).
-  // Cross-status fields are rejected here, before any DB call.
   let metadata: Record<string, unknown>
   try {
     metadata = validateStatusMetadata(parsed.toStatus, JSON.parse(metadataJson))
@@ -188,14 +243,8 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
   }
 
   const supabase = await createClient()
-  // Auth boundary check (defense-in-depth): throws "unauthenticated" if
-  // there is no JWT, before any DB call. The RPC also checks auth.uid()
-  // internally so the audit trail is attributed to the actual caller.
   await getCurrentUserId()
 
-  // Single atomic RPC call: ownership check + status update + history insert.
-  // The RPC reads auth.uid() internally so the audit trail is attributed
-  // to the actual caller (not a caller-supplied value).
   const { error: rpcErr } = await supabase.rpc("transition_submission_status", {
     p_submission_id: parsed.submissionId,
     p_to_status: parsed.toStatus,
@@ -206,7 +255,6 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
     throw new Error("Nao foi possivel atualizar o status.")
   }
 
-  // Fetch the agency_id + trip_group_id for cache invalidation.
   const { data: ctx } = await supabase
     .from("trip_submissions")
     .select("trip_group_id, trip_groups(agency_id)")
@@ -218,9 +266,6 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
   const agencyId = row?.trip_groups?.agency_id
   const tripId = row?.trip_group_id
 
-  // Invalidate metric cache tags. Next 16 requires an explicit cache-life
-  // profile; "max" marks the entries stale (stale-while-revalidate) which
-  // is the documented default for on-demand revalidation in Server Actions.
   if (agencyId) revalidateTag(`metrics:agency:${agencyId}`, "max")
   if (tripId) revalidateTag(`metrics:trip:${tripId}`, "max")
   if (tripId) revalidatePath(`/trips/${tripId}`, "layout")
@@ -232,9 +277,6 @@ export async function bulkUpdateSubmissionStatusAction(
   tripId: string,
   metadata: Record<string, unknown> = {}
 ): Promise<void> {
-  // Validate all inputs BEFORE any database call so a bad payload never
-  // partially mutates the table. ZodError is caught and converted to a
-  // static, localized user-facing message.
   let parsed
   try {
     parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds, metadata })
@@ -245,9 +287,6 @@ export async function bulkUpdateSubmissionStatusAction(
     throw new Error("Selecao invalida para atualizacao em massa.")
   }
 
-  // Validate metadata against the SPECIFIC target status schema (same
-  // gate as the single-row action). Cross-status fields are rejected
-  // here, before any DB write.
   try {
     validateStatusMetadata(parsed.toStatus, parsed.metadata)
   } catch (err) {
@@ -259,8 +298,6 @@ export async function bulkUpdateSubmissionStatusAction(
 
   const supabase = await createClient()
   const userId = await getCurrentUserId()
-  // Single read also fetches the agency_id (via trip_groups) once, so we
-  // can invalidate metric cache tags without a second round-trip.
   const { data: rows, error: readErr } = await supabase
     .from("trip_submissions")
     .select("id, status, trip_groups(agency_id)")

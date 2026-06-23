@@ -4,6 +4,7 @@ import {
   type ContactMethod,
   type LossReason,
 } from "@/domains/leads"
+import { fmtBRLCompact } from "@/lib/brl"
 
 interface ChipValidationSets {
   contactMethods: Set<string>
@@ -21,12 +22,12 @@ export function formatMetadataChips(
     chips.push(contactMethodLabel(cm as ContactMethod))
   }
   if (typeof metadata.quoted_value_cents === "number") {
-    chips.push(`R$ ${(metadata.quoted_value_cents / 100).toFixed(0)}`)
+    chips.push(`R$ ${fmtBRLCompact(metadata.quoted_value_cents)}`)
   }
   if (typeof metadata.closed_value_cents === "number") {
     const confirmed = metadata.booking_confirmed === true
     chips.push(
-      `R$ ${(metadata.closed_value_cents / 100).toFixed(0)} · ${
+      `R$ ${fmtBRLCompact(metadata.closed_value_cents)} · ${
         confirmed ? "reserva confirmada" : "sem reserva"
       }`
     )

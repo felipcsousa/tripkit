@@ -39,8 +39,8 @@ vi.mock("@/domains/trips/services/trip-groups", () => ({
   listTripGroups: (agencyId: string) => mocks.listTripGroups(agencyId),
 }))
 
-vi.mock("@/app/(app)/actions", () => ({
-  logout: () => mocks.logout(),
+vi.mock("@/domains/_shared/actions", () => ({
+  logout: () => mocks.logout(undefined as never),
   logoutWithReason: (reason: "no_agency") => mocks.logout(reason),
 }))
 

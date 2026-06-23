@@ -130,11 +130,11 @@ function LoginCard() {
         <button
           type="button"
           onClick={() => setMode(mode === "login" ? "signup" : "login")}
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm"
         >
           {mode === "login"
-            ? "Nao tem conta? Criar conta"
-            : "Ja tem conta? Entrar"}
+            ? "Não tem conta? Criar conta"
+            : "Já tem conta? Entrar"}
         </button>
       </CardContent>
     </Card>

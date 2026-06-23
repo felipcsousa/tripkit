@@ -2,11 +2,14 @@ export * from "./schemas/trip-group"
 export * from "./schemas/form-field"
 export type { TripGroupRow, FormFieldRow } from "./types"
 export type { PublicTripGroup } from "./services/public-form"
+// Pure policy helpers (no server-only side effects) — safe to
+// re-export from the client-safe barrel. Server-side services
+// live behind `@/domains/trips/services/*` and must not be
+// re-exported here.
 export {
-  getTripGroupForAgency,
-  isManualLeadAllowed,
   TRIP_STATUSES_ALLOWING_MANUAL_LEAD,
+  isManualLeadAllowed,
   type AllowedManualLeadStatus,
   type TripGroupAccessResult,
-} from "./services/trip-groups"
+} from "./policy"
 export { TYPE_LABEL } from "./labels"

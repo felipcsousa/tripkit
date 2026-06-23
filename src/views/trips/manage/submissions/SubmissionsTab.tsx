@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Inbox, Share2 } from "lucide-react"
 import { SubmissionRow } from "@/components/trips/submission-row"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
 import { ManualLeadDrawer } from "@/components/leads/manual-lead-drawer"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import type { SubmissionWithTraveler } from "@/domains/leads"
 import type { TripGroupStatus } from "@/domains/trips"
 import { LEAD_STAGES, statusLabel } from "@/domains/leads"
@@ -107,11 +109,18 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-card/50 p-8 text-center text-sm text-muted-foreground">
-          {initialSubmissions.length === 0
-            ? "Nenhum interesse registrado ainda. Compartilhe o link público para começar a captar."
-            : "Nenhuma submissão corresponde ao filtro."}
-        </div>
+        initialSubmissions.length === 0 ? (
+          <EmptyState
+            icon={<Share2 className="size-4" />}
+            title="Nenhum interesse registrado ainda"
+            description="Compartilhe o link público para começar a captar."
+          />
+        ) : (
+          <EmptyState
+            icon={<Inbox className="size-4" />}
+            title="Nenhuma submissão corresponde ao filtro"
+          />
+        )
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           {filtered.map((s) => (

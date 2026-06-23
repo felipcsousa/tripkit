@@ -18,6 +18,9 @@ const eslintConfig = defineConfig([
     // (forked from upstream) and intentionally don't follow the project's
     // TypeScript import rules. Lint them with their own toolchain if needed.
     ".github/actions/**",
+    // Parallel agent worktrees contain their own .next / build outputs
+    // and vendored bundles that are not part of this branch's lint surface.
+    ".worktrees/**",
   ]),
 ]);
 

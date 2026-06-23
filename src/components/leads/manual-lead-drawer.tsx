@@ -72,11 +72,14 @@ function buildConfirmPayload(
 }
 
 export function ManualLeadDrawer({ open, onOpenChange, tripGroupId }: Props) {
-  const [isDesktop] = useMediaQuery("(min-width: 768px)")
+  const isDesktop = useMediaQuery("(min-width: 768px)")
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={isDesktop ? "right" : "bottom"} className="flex flex-col gap-4 p-6">
+      <SheetContent
+        side={isDesktop === true ? "right" : "bottom"}
+        className="flex flex-col gap-4 p-6"
+      >
         {open && <ManualLeadBody tripGroupId={tripGroupId} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>

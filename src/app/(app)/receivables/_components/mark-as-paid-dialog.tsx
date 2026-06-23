@@ -9,7 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { formatCurrency, formatDate } from "@/lib/format"
+import { formatBRLFromCents, formatDate } from "@/lib/format"
 import type { Database } from "@/integrations/supabase/types"
 
 interface MarkAsPaidDialogProps {
@@ -64,7 +64,7 @@ export function MarkAsPaidDialog({
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Valor</dt>
               <dd className="font-semibold tabular-nums text-foreground">
-                {formatCurrency(amountCents / 100)}
+                {formatBRLFromCents(amountCents)}
               </dd>
             </div>
             <div className="mt-1 flex items-center justify-between">

@@ -1,6 +1,6 @@
 import { CalendarClock, AlertTriangle, CheckCircle2, Wallet } from "lucide-react"
 import type { Database } from "@/integrations/supabase/types"
-import { formatCurrency, formatDate } from "@/lib/format"
+import { formatBRLFromCents, formatDate } from "@/lib/format"
 import type { ReceivableEffectiveStatus, ReceivableView } from "@/domains/payments"
 import { MarkAsPaidTrigger } from "./mark-as-paid-trigger"
 
@@ -49,8 +49,8 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
   const trip = receivable.payment_plans?.trip_groups
   const traveler = receivable.payment_plans?.travelers
   const position = receivable.position
-  const total = receivable.payment_plans ? receivable.payment_plans.total_cents / 100 : 0
-  const amount = receivable.amount_cents / 100
+  const total = receivable.payment_plans ? receivable.payment_plans.total_cents : 0
+  const amount = receivable.amount_cents
   const paidMethod = receivable.payment_plans?.payment_method ?? DEFAULT_PAYMENT_METHOD
   const isTable = variant === "table"
 
@@ -77,10 +77,10 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
       </div>
       <div role={isTable ? "cell" : undefined} className="md:order-4">
         <p className="text-right text-sm font-semibold tabular-nums text-foreground">
-          {formatCurrency(amount)}
+          {formatBRLFromCents(amount)}
         </p>
         <p className="text-right text-[11px] text-muted-foreground md:hidden">
-          {position}ª de {formatCurrency(total)}
+          {position}ª de {formatBRLFromCents(total)}
         </p>
       </div>
       <div role={isTable ? "cell" : undefined} className="flex items-center justify-end gap-3 md:order-5">

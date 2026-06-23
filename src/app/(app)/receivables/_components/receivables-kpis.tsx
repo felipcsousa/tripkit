@@ -1,5 +1,5 @@
 import { CalendarClock, AlertTriangle, CheckCircle2, Wallet } from "lucide-react"
-import { formatCurrency } from "@/lib/format"
+import { formatBRLFromCents } from "@/lib/format"
 import type { ReceivablesKpis } from "@/domains/payments"
 
 interface ReceivablesKpiCardsProps {
@@ -10,21 +10,21 @@ export function ReceivablesKpiCards({ kpis }: ReceivablesKpiCardsProps) {
   const cards = [
     {
       label: "A receber este mês",
-      value: formatCurrency(kpis.toReceiveThisMonthCents / 100),
+      value: formatBRLFromCents(kpis.toReceiveThisMonthCents),
       icon: CalendarClock,
       delta: kpis.toReceiveThisMonthCents === 0 ? "—" : "próximos vencimentos",
       deltaType: "neutral" as const,
     },
     {
       label: "Em atraso",
-      value: formatCurrency(kpis.overdueCents / 100),
+      value: formatBRLFromCents(kpis.overdueCents),
       icon: AlertTriangle,
       delta: kpis.overdueCents === 0 ? "—" : "requer atenção",
       deltaType: kpis.overdueCents === 0 ? ("neutral" as const) : ("negative" as const),
     },
     {
       label: "Recebido este mês",
-      value: formatCurrency(kpis.receivedThisMonthCents / 100),
+      value: formatBRLFromCents(kpis.receivedThisMonthCents),
       icon: CheckCircle2,
       delta: kpis.receivedThisMonthCents === 0 ? "—" : "tempo real",
       deltaType:

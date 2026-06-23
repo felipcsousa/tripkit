@@ -35,3 +35,24 @@ export function fmtBRL(cents: number): string {
     maximumFractionDigits: 2,
   })
 }
+
+/**
+ * Compact numeric BRL display for chips/inline UI. Returns a plain
+ * string (no `R$` prefix) — callers compose the symbol themselves so
+ * they can mix it with surrounding copy (e.g. `R$ ${fmtBRLCompact(x)} · ...`).
+ *
+ * Whole-reais amounts are shown without a decimal portion
+ * (e.g. 100000 cents → "1000"); fractional values use a 2-decimal
+ * pt-BR format (e.g. 50 cents → "0,50"). The thousands separator is
+ * intentionally omitted because chips have a tiny width budget and the
+ * surrounding context already implies the magnitude.
+ */
+export function fmtBRLCompact(cents: number): string {
+  const reais = cents / 100
+  const isWhole = Number.isInteger(reais)
+  if (isWhole) return String(reais)
+  return reais.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}

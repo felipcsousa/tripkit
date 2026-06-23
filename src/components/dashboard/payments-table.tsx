@@ -1,5 +1,5 @@
 import { Wallet } from "lucide-react"
-import { formatCurrency } from "@/lib/format"
+import { formatBRLFromCents } from "@/lib/format"
 import { EmptyState } from "@/components/ui/empty-state"
 
 interface PaymentsTableProps {
@@ -18,7 +18,7 @@ export function PaymentsTable({ monthlyRevenueCents }: PaymentsTableProps) {
       <div className="mb-4 flex items-baseline justify-between">
         <h3 className="text-sm font-medium text-foreground">Próximos vencimentos</h3>
         <p className="text-sm font-semibold tabular-nums text-foreground">
-          {formatCurrency(monthlyRevenueCents / 100)}
+          {formatBRLFromCents(monthlyRevenueCents)}
         </p>
       </div>
       <EmptyState

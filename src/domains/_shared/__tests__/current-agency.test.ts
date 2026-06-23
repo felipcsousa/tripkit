@@ -17,16 +17,15 @@ function mockSupabase({
   errorCode,
 }: {
   claims: { sub: string } | null
-  membership: { agency_id: string } | null
+  membership: { agency_id: string; role?: string } | null
   queryError: { message: string; code?: string } | null
   errorCode?: string
 }) {
-  const single = vi.fn().mockResolvedValue({
+  const maybeSingle = vi.fn().mockResolvedValue({
     data: membership,
     error: queryError ? { ...queryError, code: errorCode ?? queryError.code } : null,
   })
-  const limit = vi.fn().mockReturnValue({ single })
-  const eq = vi.fn().mockReturnValue({ limit })
+  const eq = vi.fn().mockReturnValue({ maybeSingle })
   const select = vi.fn().mockReturnValue({ eq })
   const from = vi.fn().mockReturnValue({ select })
   const getClaims = vi.fn().mockResolvedValue({ data: claims ? { claims } : null })
@@ -36,7 +35,7 @@ function mockSupabase({
     from,
   })
 
-  return { from, eq, limit, single, getClaims }
+  return { from, eq, maybeSingle, getClaims }
 }
 
 describe("getCurrentAgencyId", () => {

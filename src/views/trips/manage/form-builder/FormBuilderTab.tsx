@@ -23,6 +23,24 @@ import { FormBuilderAddDrawer } from "./FormBuilderAddDrawer"
 import { FormBuilderEditSheet } from "./FormBuilderEditSheet"
 import type { FormBuilderFieldPatch } from "@/components/trips/form-builder-field-editor"
 
+/**
+ * Merge a single field editor patch into an existing UpdateFormFieldPatch
+ * (skipping undefined values). Single source of truth so the optimistic
+ * UI update and the debounced-save payload stay in lock-step.
+ */
+function mergePatch(
+  base: UpdateFormFieldPatch,
+  p: FormBuilderFieldPatch
+): UpdateFormFieldPatch {
+  const next: UpdateFormFieldPatch = { ...base }
+  if (p.label !== undefined) next.label = p.label
+  if (p.help_text !== undefined) next.help_text = p.help_text
+  if (p.type !== undefined) next.type = p.type
+  if (p.is_required !== undefined) next.is_required = p.is_required
+  if (p.options !== undefined) next.options = p.options
+  return next
+}
+
 export function FormBuilderTab({
   tripId,
   active,
@@ -42,7 +60,7 @@ export function FormBuilderTab({
   // a phantom expanded card on the desktop canvas.
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null)
   const [, startTransition] = useTransition()
-  const [isMobile, isResolved] = useMediaQuery("(max-width: 767px)")
+  const isMobile = useMediaQuery("(max-width: 767px)")
   const [mobileAddOpen, setMobileAddOpen] = useState(false)
   // Pending (uncommitted) patches for optimistic UI: when the user edits a
   // field, the change must appear in the canvas immediately even though the
@@ -160,25 +178,10 @@ export function FormBuilderTab({
   const onPatch = (id: string, p: FormBuilderFieldPatch) => {
     if (id !== editingFieldId) setEditingFieldId(id)
     // Optimistic UI: update the pending patch map so the canvas re-renders
-    // with the new value before the debounced save completes.
-    setPendingPatches((prev) => {
-      const current = prev[id] ?? {}
-      const next: UpdateFormFieldPatch = { ...current }
-      if (p.label !== undefined) next.label = p.label
-      if (p.help_text !== undefined) next.help_text = p.help_text
-      if (p.type !== undefined) next.type = p.type
-      if (p.is_required !== undefined) next.is_required = p.is_required
-      if (p.options !== undefined) next.options = p.options
-      return { ...prev, [id]: next }
-    })
-    // Schedule debounced save with the merged patch.
-    const mapped: UpdateFormFieldPatch = {}
-    if (p.label !== undefined) (mapped as { label?: string }).label = p.label
-    if (p.help_text !== undefined) (mapped as { help_text?: string | null }).help_text = p.help_text
-    if (p.type !== undefined) (mapped as { type?: FormFieldType }).type = p.type
-    if (p.is_required !== undefined) (mapped as { is_required?: boolean }).is_required = p.is_required
-    if (p.options !== undefined) (mapped as { options?: { value: string; label: string }[] | null }).options = p.options
-    patch(mapped)
+    // with the new value before the debounced save completes. The merged
+    // patch is computed once via `mergePatch` and shared with the save.
+    setPendingPatches((prev) => ({ ...prev, [id]: mergePatch(prev[id] ?? {}, p) }))
+    patch(mergePatch(pendingPatches[id] ?? {}, p))
   }
 
   const onDone = () => {
@@ -208,7 +211,7 @@ export function FormBuilderTab({
     setEditingFieldId(id)
   }
 
-  if (!isResolved) {
+  if (isMobile === undefined) {
     return (
       <div
         data-testid="form-builder-skeleton"

@@ -7,11 +7,14 @@ import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { listTripGroups } from "@/domains/trips/services/trip-groups"
 import { toTripSummaryViewsFromTripGroupRows } from "@/components/trips/trip-summary-adapters"
 import { TripsList } from "@/views/trips/list/TripsList"
-import { logoutWithReason } from "@/app/(app)/actions"
+import { logoutWithReason } from "@/domains/_shared/actions"
 
 export default async function TripsPage() {
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
+    // The action calls `signOut()` then `redirect()` internally. The
+    // redirect throws NEXT_REDIRECT, so the `return null` below is
+    // unreachable — but TypeScript needs a return path on the function.
     await logoutWithReason("no_agency")
     return null
   }

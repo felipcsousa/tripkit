@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { Sidebar } from "@/components/layouts/sidebar"
 import { BottomNavigation } from "@/components/layouts/bottom-navigation"
-import { createClient } from "@/integrations/supabase/server"
 import { Bell, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -14,49 +13,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { logout } from "@/app/(app)/actions"
+import { logout } from "@/domains/_shared/actions"
+import { getSidebarContext } from "@/domains/_shared/get-sidebar-context"
 import { computeInitials } from "@/lib/initials"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  let userName: string | undefined
-  let agencyName: string | undefined
+  // getSidebarContext already logs server-side and returns null on any
+  // failure; the new (app)/error.tsx renders the recovery UI for the
+  // case where the entire layout throws.
+  const ctx = await getSidebarContext()
 
-  const supabase = await createClient()
-  const { data } = await supabase.auth.getClaims()
-
-  if (data?.claims) {
-    const userId = data.claims.sub as string
-
-    const [profileResult, membershipResult] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", userId)
-        .single(),
-      supabase
-        .from("agency_members")
-        .select("agency_id, agencies(name)")
-        .eq("user_id", userId)
-        .limit(1)
-        .single(),
-    ])
-
-    const profile = profileResult.data
-    const membership = membershipResult.data
-
-    if (profile?.full_name) {
-      userName = profile.full_name
-    }
-
-    if (membership) {
-      const agencies = membership.agencies as unknown as { name: string }[] | { name: string } | null
-      const agencyNameFromDb = Array.isArray(agencies) ? agencies[0]?.name : agencies?.name
-      if (agencyNameFromDb) {
-        agencyName = agencyNameFromDb
-      }
-    }
-  }
-
+  const userName = ctx?.userName ?? undefined
+  const agencyName = ctx?.agencyName ?? undefined
   const userInitials = computeInitials(userName)
 
   return (

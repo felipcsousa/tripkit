@@ -1,4 +1,6 @@
 import { statusLabel, type LeadStage } from "@/domains/leads"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Inbox } from "lucide-react"
 
 interface Props {
   funnel: Record<string, number>
@@ -11,12 +13,11 @@ export function FunnelChart({ funnel }: Props) {
   const total = STAGE_ORDER.reduce((acc, s) => acc + (funnel[s] ?? 0), 0)
   if (total === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border bg-surface-secondary px-6 py-10 text-center">
-        <p className="text-sm font-medium text-foreground">Sem submissões nesta viagem</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Quando o formulário público receber manifestações, a distribuição aparece aqui.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Inbox className="size-4" />}
+        title="Sem submissões nesta viagem"
+        description="Quando o formulário público receber manifestações, a distribuição aparece aqui."
+      />
     )
   }
   return (

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ChevronRight, MapPin } from "lucide-react"
-import { formatCurrency, formatDate, formatDateRange } from "@/lib/format"
+import { formatBRLFromCents, formatDate, formatDateRange } from "@/lib/format"
 import { TripStatusBadge } from "./trip-status-badge"
 import type { TripSummaryView } from "./trip-summary-adapters"
 
@@ -56,7 +56,7 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
       </div>
       <div className="hidden text-right md:block">
         <p className="text-sm font-semibold tabular-nums text-foreground">
-          {formatCurrency(trip.revenueCents / 100)}
+          {formatBRLFromCents(trip.revenueCents)}
         </p>
         <p className="text-[11px] text-muted-foreground">receita</p>
       </div>
@@ -95,7 +95,7 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
       <div role="cell" className="text-right tabular-nums text-muted-foreground">
         <span className="tabular-nums text-right">
           {trip.pricePerPersonCents !== undefined
-            ? formatCurrency(trip.pricePerPersonCents / 100)
+            ? formatBRLFromCents(trip.pricePerPersonCents)
             : "—"}
         </span>
       </div>

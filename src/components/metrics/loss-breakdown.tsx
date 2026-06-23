@@ -1,4 +1,6 @@
+import { ShieldOff } from "lucide-react"
 import { lossReasonLabel, type LossReason } from "@/domains/leads"
+import { EmptyState } from "@/components/ui/empty-state"
 
 interface Props {
   breakdown: Array<{ reason: LossReason; count: number }>
@@ -7,12 +9,11 @@ interface Props {
 export function LossBreakdown({ breakdown }: Props) {
   if (breakdown.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border bg-surface-secondary px-6 py-10 text-center">
-        <p className="text-sm font-medium text-foreground">Sem perdas registradas</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Quando você move leads para Perdido com motivo, a distribuição aparece aqui.
-        </p>
-      </div>
+      <EmptyState
+        icon={<ShieldOff className="size-4" />}
+        title="Sem perdas registradas"
+        description="Quando você move leads para Perdido com motivo, a distribuição aparece aqui."
+      />
     )
   }
   const total = breakdown.reduce((acc, b) => acc + b.count, 0)

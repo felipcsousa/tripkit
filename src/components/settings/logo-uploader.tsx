@@ -40,7 +40,7 @@ export function LogoUploader({
 
     startTransition(async () => {
       const result = await uploadAgencyLogoAction(formData)
-      if (!result.ok) {
+      if ("error" in result) {
         setError(result.error)
         return
       }
@@ -74,7 +74,7 @@ export function LogoUploader({
       const result = await removeAgencyLogoAction({
         storagePath: value.storagePath!,
       })
-      if (!result.ok) {
+      if ("error" in result) {
         setError(result.error)
         return
       }

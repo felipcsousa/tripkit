@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { createHash } from "node:crypto"
 import { z } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import { getAuthErrorMessage } from "@/lib/auth-errors"
@@ -24,6 +25,15 @@ const signupSchema = z.object({
 
 function safeFormValue(v: FormDataEntryValue | null): string {
   return typeof v === "string" ? v : ""
+}
+
+/**
+ * Stable short hash of an email for log correlation. Keeps the same
+ * identity across log lines (so you can grep a single user's session)
+ * without leaking the raw PII into log aggregators.
+ */
+function emailFingerprint(email: string): string {
+  return createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 12)
 }
 
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -82,6 +92,8 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
     return { error: getAuthErrorMessage(error), values }
   }
 
+  const fingerprint = emailFingerprint(parsed.data.email)
+
   if (data.user) {
     const slug = generateSlug(parsed.data.agencyName)
 
@@ -93,7 +105,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
 
     if (rpcError) {
       console.error("create_agency_for_user failed", {
-        email: parsed.data.email,
+        emailFp: fingerprint,
         code: rpcError.code,
         message: rpcError.message,
       })
@@ -101,7 +113,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
     }
   } else {
     console.error("signUp returned no user (auto-confirm expected to be ON)", {
-      email: parsed.data.email,
+      emailFp: fingerprint,
     })
     return {
       error: "Conta criada, mas houve um problema. Faca login e tente novamente.",

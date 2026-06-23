@@ -1,7 +1,7 @@
 "use client"
 
 import { Copy } from "lucide-react"
-import { toast } from "sonner"
+import { showQuickSuccess } from "@/lib/feedback"
 
 import { Button } from "./button"
 
@@ -21,7 +21,7 @@ export function CopyButton({ value, label }: CopyButtonProps) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
-          toast.success("Copiado")
+          showQuickSuccess("Copiado")
         } catch {
           // clipboard API unavailable — silent fallback
         }

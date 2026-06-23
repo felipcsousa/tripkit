@@ -11,10 +11,39 @@ const ptBRL = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 })
 
-/** Format a BRL amount (in REAIS, not cents) as a localized currency string. */
-export function formatCurrency(value: number): string {
+/**
+ * Format a BRL amount expressed in REAIS (decimal currency, e.g.
+ * `1234.56`) as a localized currency string (`R$ 1.234,56`).
+ *
+ * For the much more common case of formatting an integer-cents value
+ * stored in the database, prefer `formatBRLFromCents` — it removes the
+ * `/ 100` footgun that bit the dogfood session (bug #8: "2300" cents
+ * displayed as R$ 23,00).
+ *
+ * @deprecated Prefer `formatBRLFromCents` when the input is cents.
+ */
+export function formatBRLFromReais(value: number): string {
   return ptBRL.format(value)
 }
+
+/**
+ * Format an integer-cents BRL value as a localized currency string.
+ * This is the canonical display helper for any monetary value that
+ * comes from the database — every `*_cents` column and every
+ * installment/quote/closed value uses cents.
+ */
+export function formatBRLFromCents(cents: number): string {
+  return ptBRL.format(cents / 100)
+}
+
+/**
+ * Backwards-compatible alias for `formatBRLFromReais`. Existing call
+ * sites continue to work; new code should call the explicit
+ * `formatBRLFromCents` / `formatBRLFromReais` variant.
+ *
+ * @deprecated Use `formatBRLFromCents` (cents) or `formatBRLFromReais` (reais).
+ */
+export const formatCurrency = formatBRLFromReais
 
 /** Format a date+time (ISO string or Date) in pt-BR `dd de MMM., HH:mm`. */
 export function formatDateTime(d: string | Date): string {

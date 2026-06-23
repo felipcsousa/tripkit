@@ -1,5 +1,5 @@
 import { UserPlus, Clock, UserCheck, DollarSign, TrendingUp, TrendingDown } from "lucide-react"
-import { formatCurrency } from "@/lib/format"
+import { formatBRLFromCents } from "@/lib/format"
 import type { DashboardMetrics } from "@/domains/trips/services/dashboard"
 
 interface MetricCardsProps {
@@ -49,7 +49,7 @@ export function MetricCards({ metrics }: MetricCardsProps) {
     },
     {
       label: "Recebimentos no mês",
-      value: formatCurrency(metrics.monthlyRevenueCents / 100),
+      value: formatBRLFromCents(metrics.monthlyRevenueCents),
       rawValue: metrics.monthlyRevenueCents,
       icon: DollarSign,
       delta: metrics.monthlyRevenueCents === 0 ? "—" : "tempo real",

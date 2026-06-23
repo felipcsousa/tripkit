@@ -1,4 +1,5 @@
 import "server-only"
+import { cache } from "react"
 import { revalidatePath } from "next/cache"
 import { generateSlug } from "@/lib/slug"
 import {
@@ -15,6 +16,23 @@ import {
   updateTripGroupSchema,
   type TripGroupStatus,
 } from "../schemas/trip-group"
+import {
+  TRIP_STATUSES_ALLOWING_MANUAL_LEAD,
+  isManualLeadAllowed,
+  type AllowedManualLeadStatus,
+  type TripGroupAccessResult,
+} from "../policy"
+
+// Re-export pure policy constants/types from this module so existing
+// consumers can keep importing from the service. The policy.ts module
+// exists so the client-safe barrel does not pull server-only modules
+// into the client bundle.
+export {
+  TRIP_STATUSES_ALLOWING_MANUAL_LEAD,
+  isManualLeadAllowed,
+  type AllowedManualLeadStatus,
+  type TripGroupAccessResult,
+}
 
 export async function createTripGroupDraft(input: {
   agencyId: string
@@ -51,27 +69,16 @@ export async function createTripGroupDraft(input: {
   throw new Error("slug_collision")
 }
 
-export async function getTripGroup(tripId: string): Promise<TripGroupRow> {
-  return await selectTripGroupById(tripId)
-}
-
-export const TRIP_STATUSES_ALLOWING_MANUAL_LEAD = [
-  "draft",
-  "capturing",
-  "negotiating",
-  "attention",
-  "confirmed",
-] as const
-
-export type AllowedManualLeadStatus = (typeof TRIP_STATUSES_ALLOWING_MANUAL_LEAD)[number]
-
-export function isManualLeadAllowed(status: string): status is AllowedManualLeadStatus {
-  return (TRIP_STATUSES_ALLOWING_MANUAL_LEAD as readonly string[]).includes(status)
-}
-
-export type TripGroupAccessResult =
-  | { ok: true; trip: TripGroupRow; allowsManualLead: boolean }
-  | { ok: false; reason: "not_found" | "cross_agency" | "closed" }
+/**
+ * Per-request memoized trip lookup. The trip detail layout + every
+ * child page (`/trips/[id]`, `/trips/[id]/form`, etc.) all need the
+ * same row; without `cache()` we'd fire N identical queries per render.
+ */
+export const getTripGroup = cache(
+  async (tripId: string): Promise<TripGroupRow & { agencies: { slug: string } }> => {
+    return await selectTripGroupById(tripId)
+  }
+)
 
 export async function getTripGroupForAgency(
   tripId: string,
@@ -82,7 +89,6 @@ export async function getTripGroupForAgency(
   if (trip.agency_id !== agencyId) return { ok: false, reason: "cross_agency" }
   if (!isManualLeadAllowed(trip.status)) return { ok: false, reason: "closed" }
   return { ok: true, trip, allowsManualLead: true }
-  return { ok: true, trip }
 }
 
 export async function listTripGroups(

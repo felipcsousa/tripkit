@@ -4,7 +4,7 @@ import { ZodError } from "zod"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
-import { logoutWithReason } from "@/app/(app)/actions"
+import { logoutWithReason } from "@/domains/_shared/actions"
 import { brlToCents } from "@/lib/brl"
 import {
   addFormField, archiveFormField, editFormField,
@@ -15,8 +15,8 @@ import {
   reopenTripGroup, softDeleteTrip, unpublishTripGroup,
   updateTripGroupSettings,
 } from "./services/trip-groups"
+import { updateFormField as repoUpdateFormField } from "./repositories/form-fields"
 import { parseFormFieldOptions } from "./schemas/form-field"
-import { createClient } from "@/integrations/supabase/server"
 
 type ActionState = { error?: string; values?: Record<string, string> } | null
 
@@ -224,12 +224,7 @@ export async function updateFormFieldAction(
   patch: UpdateFormFieldPatch
 ): Promise<UpdateFormFieldResult> {
   try {
-    const supabase = await createClient()
-    const { error } = await supabase
-      .from("form_fields")
-      .update(patch)
-      .eq("id", fieldId)
-    if (error) throw error
+    await repoUpdateFormField(fieldId, patch)
     return { ok: true }
   } catch (err) {
     console.error("updateFormFieldAction failed:", err)

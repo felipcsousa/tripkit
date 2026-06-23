@@ -10,7 +10,7 @@ vi.mock("@/domains/leads/actions", () => ({
   createManualLeadAction: (...args: unknown[]) => createManualLeadActionMock(...args),
 }))
 vi.mock("@/hooks/use-media-query", () => ({
-  useMediaQuery: vi.fn().mockReturnValue([false, true]),
+  useMediaQuery: vi.fn().mockReturnValue(false),
 }))
 
 afterEach(() => {

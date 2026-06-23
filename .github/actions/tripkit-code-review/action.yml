@@ -1,17 +1,33 @@
 name: "TripKit Code Review"
-description: "AI-powered code review using MiniMax models. In-house fork of tarmojussila/minimax-code-review@v0.4.0 with a configurable REQUEST_TIMEOUT_MS input."
+description: "AI-powered code review using MiniMax models. In-house fork of tarmojussila/minimax-code-review@v0.4.0 with configurable inputs for timeouts, chunking, retry, prompt templates, and external system-prompt files."
 inputs:
   MINIMAX_API_KEY:
     description: "MiniMax API key"
     required: true
+  MINIMAX_API_URL:
+    description: "MiniMax API endpoint"
+    required: false
+    default: "https://api.minimaxi.chat/v1/chat/completions"
   MINIMAX_MODEL:
     description: "MiniMax AI model"
     required: false
     default: "MiniMax-M2.5"
   MINIMAX_SYSTEM_PROMPT:
-    description: "Custom system prompt for the AI reviewer"
+    description: "System prompt for the AI reviewer (inline). Ignored when MINIMAX_SYSTEM_PROMPT_FILE is set."
     required: false
     default: "You are an expert code reviewer. Review the provided code changes and give clear, actionable feedback."
+  MINIMAX_SYSTEM_PROMPT_FILE:
+    description: "Path (relative to the repo root or absolute) to a file containing the system prompt. Takes precedence over MINIMAX_SYSTEM_PROMPT."
+    required: false
+    default: ""
+  MINIMAX_CHUNK_PROMPT:
+    description: "Template for the per-chunk review header. Supports placeholders: {context} (PR or chunk description), {diff} (rendered diff). Keep this concise to maximize useful output per chunk."
+    required: false
+    default: ""
+  MINIMAX_META_PROMPT:
+    description: "Template for the META merge call that combines partial reviews. Supports placeholders: {N} (number of partial reviews), {reviews} (formatted partial reviews). Defines the final review format."
+    required: false
+    default: ""
   MINIMAX_REVIEWER_NAME:
     description: "Name shown in the review comment header"
     required: false
@@ -21,21 +37,29 @@ inputs:
     required: false
     default: "*.lock,package-lock.json,yarn.lock,pnpm-lock.yaml"
   MAX_DIFF_CHARS:
-    description: "Maximum total characters for the diff sent to the API (0 = unlimited)"
+    description: "Maximum total characters for the diff sent to the API (0 = unlimited). Applied per chunk."
     required: false
     default: "0"
-  REQUEST_TIMEOUT_MS:
-    description: "MiniMax API request timeout in milliseconds. Default 900000 (15 min) — 3x the upstream hardcoded 300000."
-    required: false
-    default: "900000"
   CHUNK_SIZE_CHARS:
-    description: "Max characters of diff per chunk. Diffs larger than this are split into multiple parallel API calls and merged via a META review call. Set to 0 to disable chunking. Default 8000."
+    description: "Max characters of diff per chunk. Diffs larger than this are split into multiple parallel API calls and merged via a META review call. Set to 0 to disable chunking."
     required: false
     default: "8000"
   CHUNK_PARALLEL:
-    description: "Run chunk reviews in parallel via Promise.allSettled. Set to 'false' for sequential. Default 'true'."
+    description: "Run chunk reviews in parallel via Promise.allSettled. Set to 'false' for sequential."
     required: false
     default: "true"
+  REQUEST_TIMEOUT_MS:
+    description: "MiniMax API request timeout in milliseconds. Default 900000 (15 min)."
+    required: false
+    default: "900000"
+  RETRY_ATTEMPTS:
+    description: "Number of attempts per API call (1 = no retry). Applies to chunk and META calls. Retries on 5xx, network errors, and timeouts."
+    required: false
+    default: "2"
+  RETRY_BACKOFF_MS:
+    description: "Base backoff between retries in milliseconds. Multiplied by the attempt number (linear backoff)."
+    required: false
+    default: "2000"
   GITHUB_TOKEN:
     description: "GitHub token for API access"
     required: false

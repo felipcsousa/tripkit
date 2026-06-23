@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const createClientMock = vi.fn()
 const requireAdminMock = vi.fn()
+const requireContextMock = vi.fn()
+const getCurrentAgencyIdMock = vi.fn()
 const uploadLogoMock = vi.fn()
 const deleteLogoMock = vi.fn()
 
@@ -11,6 +13,8 @@ vi.mock("@/integrations/supabase/server", () => ({
 }))
 vi.mock("@/domains/_shared/current-agency", () => ({
   requireAgencyAdminRole: () => requireAdminMock(),
+  requireAgencyContext: () => requireContextMock(),
+  getCurrentAgencyId: () => getCurrentAgencyIdMock(),
   AgencyRoleError: class extends Error {
     constructor() {
       super("Sem permissão para editar a identidade visual.")
@@ -64,7 +68,6 @@ describe("updateAgencyBrandingAction", () => {
     })
 
     expect(result).toEqual({
-      ok: false,
       error: "Sem permissão para editar a identidade visual.",
     })
   })
@@ -76,8 +79,8 @@ describe("updateAgencyBrandingAction", () => {
       copy: null,
     })
 
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
+    expect("error" in result).toBe(true)
+    if ("error" in result) {
       expect(result.error).toBe("Dados inválidos.")
     }
   })
@@ -115,7 +118,13 @@ describe("uploadAgencyLogoAction", () => {
 describe("removeAgencyLogoAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    requireAdminMock.mockResolvedValue("agency-1")
+    // removeAgencyLogoAction calls requireAgencyContext (admin/owner only),
+    // not the older requireAgencyAdminRole shim.
+    requireContextMock.mockResolvedValue({
+      userId: "user-1",
+      agencyId: "agency-1",
+      role: "owner",
+    })
   })
 
   it("delegates to deleteAgencyLogo service", async () => {
@@ -133,6 +142,9 @@ describe("removeAgencyLogoAction", () => {
       storagePath: "",
     })
 
-    expect(result.ok).toBe(false)
+    expect("error" in result).toBe(true)
+    if ("error" in result) {
+      expect(result.error).toBe("Caminho do logo ausente.")
+    }
   })
 })

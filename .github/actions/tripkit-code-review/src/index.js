@@ -1,193 +1,87 @@
+const fs = require('fs');
 const core = require('@actions/core');
 const github = require('@actions/github');
+const { filterFiles, splitIntoChunks, buildChunkPrompt, buildMetaPrompt, stripThinkBlock, parsePositiveInt } = require('./lib');
+const { callMiniMax, getChangedFiles } = require('./api');
 
-const MINIMAX_API_URL = 'https://api.minimaxi.chat/v1/chat/completions';
 const COMMENT_MARKER = '<!-- minimax-code-review -->';
-const MAX_RESPONSE_SIZE = 1024 * 1024;
-const REQUEST_TIMEOUT_MS = parseInt(core.getInput('REQUEST_TIMEOUT_MS'), 10) || 900_000;
 
-const META_USER_PROMPT = `You produced {N} partial reviews of the same PR. Merge them into ONE concise review.
+const DEFAULT_API_URL = 'https://api.minimaxi.chat/v1/chat/completions';
 
-Strict output rules:
-- Verdict: 1 emoji + label, on a single line. No preamble.
-- Findings: one line each, format "**file:line — issue**". No sub-bullets (no Risk/Why it matters/Suggested fix/Test required sections). Group by severity using these exact section headings: ### BLOCKER, ### MAJOR, ### MINOR, ### QUESTIONS. Omit a section if it has no entries.
-- Positive notes: at most 5, one line each. Omit the section entirely if there are none.
-- Final recommendation: 1-2 sentences max.
-- Output ONLY the final review. No chain-of-thought, no <think> blocks, no meta-commentary.
+const DEFAULT_SYSTEM_PROMPT = 'You are an expert code reviewer. Review the provided code changes and give clear, actionable feedback.';
 
-Merge logic:
-- Deduplicate findings (same issue across chunks → one entry, list all affected files).
-- Worst verdict wins: any BLOCKER→"❌ Request changes", else any MAJOR→"🟠 Needs attention", else only MINOR/QUESTION→"⚠️ Approve with comments", else no findings→"✅ Approve".
+const DEFAULT_CHUNK_PROMPT = [
+  'Review {context}. Be concise: one line per finding (file:line — issue),',
+  'at most 5 positive notes (omit if none), 1-2 sentence final recommendation.',
+  'No chain-of-thought, no preamble.',
+  '',
+  '{diff}',
+].join('\n');
 
-Partial reviews:
-`;
+const DEFAULT_META_PROMPT = [
+  'You produced {N} partial reviews of the same PR. Merge them into ONE concise review.',
+  '',
+  'Strict output rules:',
+  '- Verdict: 1 emoji + label, on a single line. No preamble.',
+  '- Findings: one line each, format "**file:line — issue**". No sub-bullets (no Risk/Why it matters/Suggested fix/Test required sections). Group by severity using these exact section headings: ### BLOCKER, ### MAJOR, ### MINOR, ### QUESTIONS. Omit a section if it has no entries.',
+  '- Positive notes: at most 5, one line each. Omit the section entirely if there are none.',
+  '- Final recommendation: 1-2 sentences max.',
+  '- Output ONLY the final review. No chain-of-thought, no <think> blocks, no meta-commentary.',
+  '',
+  'Merge logic:',
+  '- Deduplicate findings (same issue across chunks → one entry, list all affected files).',
+  '- Worst verdict wins: any BLOCKER→"❌ Request changes", else any MAJOR→"🟠 Needs attention", else only MINOR/QUESTION→"⚠️ Approve with comments", else no findings→"✅ Approve".',
+  '',
+  'Partial reviews:',
+  '',
+  '{reviews}',
+].join('\n');
 
-function matchesPattern(filename, pattern) {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\x00')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\x00/g, '.*');
-  const regex = new RegExp(`^${escaped}$`);
-  const basename = filename.split('/').pop();
-  return regex.test(filename) || regex.test(basename);
-}
-
-function filterFiles(files, excludePatterns) {
-  if (!excludePatterns || excludePatterns.length === 0) {
-    return files;
+function readPromptFile(path) {
+  if (!fs.existsSync(path)) {
+    throw new Error(`Prompt file not found: ${path}`);
   }
-  return files.filter(f => !excludePatterns.some(p => matchesPattern(f.filename, p)));
+  return fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim();
 }
 
-async function getChangedFiles(octokit, owner, repo, pullNumber) {
-  const files = [];
-  let page = 1;
-  while (true) {
-    const { data } = await octokit.rest.pulls.listFiles({
-      owner,
-      repo,
-      pull_number: pullNumber,
-      per_page: 100,
-      page,
-    });
-    files.push(...data);
-    if (data.length < 100) {
-      break;
+function resolveSystemPrompt() {
+  const fromFile = core.getInput('MINIMAX_SYSTEM_PROMPT_FILE');
+  const fromInline = core.getInput('MINIMAX_SYSTEM_PROMPT');
+  if (fromFile) {
+    if (fromInline && fromInline !== DEFAULT_SYSTEM_PROMPT) {
+      core.warning('Both MINIMAX_SYSTEM_PROMPT_FILE and MINIMAX_SYSTEM_PROMPT were provided. MINIMAX_SYSTEM_PROMPT_FILE wins.');
     }
-    page++;
+    return readPromptFile(fromFile);
   }
-  return files;
+  if (!fromInline || fromInline === DEFAULT_SYSTEM_PROMPT) {
+    core.warning('Using the generic default system prompt. Provide MINIMAX_SYSTEM_PROMPT or MINIMAX_SYSTEM_PROMPT_FILE for meaningful reviews.');
+  }
+  return fromInline || DEFAULT_SYSTEM_PROMPT;
 }
 
-function renderFileEntry(f) {
-  return `### ${f.filename} (${f.status})\n\`\`\`diff\n${f.patch}\n\`\`\``;
+function buildUserPrompts(chunks, template) {
+  return chunks.map((c, i) => buildChunkPrompt(template, c, 0, chunks.length, i));
 }
 
-function buildDiff(files, maxDiffChars) {
-  const patchableFiles = files.filter(f => f.patch);
-  const includedDiffs = [];
-  const skippedFiles = [];
-  let totalChars = 0;
-
-  for (const f of patchableFiles) {
-    const entry = renderFileEntry(f);
-    if (maxDiffChars > 0 && totalChars + entry.length > maxDiffChars) {
-      skippedFiles.push(f.filename);
-    } else {
-      includedDiffs.push(entry);
-      totalChars += entry.length;
-    }
-  }
-
-  let diffs = includedDiffs.join('\n\n');
-
-  if (skippedFiles.length > 0) {
-    diffs += `\n\n> **Note:** The following files were excluded because the diff exceeded the \`MAX_DIFF_CHARS\` limit:\n${skippedFiles.map(f => `> - ${f}`).join('\n')}`;
-  }
-
-  return diffs;
-}
-
-function splitIntoChunks(files, chunkSizeChars) {
-  const patchableFiles = files.filter(f => f.patch);
-  if (patchableFiles.length === 0) return [];
-
-  const chunks = [];
-  let current = [];
-  let currentChars = 0;
-
-  for (const f of patchableFiles) {
-    const entry = renderFileEntry(f);
-    const wouldExceed = current.length > 0 && currentChars + entry.length > chunkSizeChars;
-    if (wouldExceed) {
-      chunks.push(current);
-      current = [];
-      currentChars = 0;
-    }
-    current.push(f);
-    currentChars += entry.length;
-  }
-  if (current.length > 0) chunks.push(current);
-  return chunks;
-}
-
-function buildChunkPrompt(files, chunkSizeChars, totalChunks, chunkIndex) {
-  const diff = buildDiff(files, chunkSizeChars);
-  const header = totalChunks > 1
-    ? `Review chunk ${chunkIndex + 1} of ${totalChunks} of this PR. Focus on the files below; do not invent issues from files you cannot see. Be concise: one line per finding (file:line — issue), at most 5 positive notes (omit if none), 1-2 sentence final recommendation. No chain-of-thought, no preamble.\n\n`
-    : `Review this PR. Be concise: one line per finding (file:line — issue), at most 5 positive notes (omit if none), 1-2 sentence final recommendation. No chain-of-thought, no preamble.\n\n`;
-  return header + diff;
-}
-
-async function callMiniMax(apiKey, model, systemPrompt, userPrompt) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  let response;
-  try {
-    response = await fetch(MINIMAX_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-      signal: controller.signal,
-    });
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      throw new Error('MiniMax API request timed out.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`MiniMax API error ${response.status}: ${error.slice(0, 200)}`);
-  }
-
-  const text = await response.text();
-  if (text.length > MAX_RESPONSE_SIZE) {
-    throw new Error('MiniMax API response exceeded size limit.');
-  }
-
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('MiniMax API returned invalid JSON.');
-  }
-
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('MiniMax API returned an empty response.');
-  }
-  return content;
-}
-
-async function reviewChunksInParallel(apiKey, model, systemPrompt, chunks, parallel) {
-  const userPrompts = chunks.map((c, i) => buildChunkPrompt(c, 0, chunks.length, i));
+async function reviewChunksInParallel(params, parallel) {
+  const { apiKey, apiUrl, model, systemPrompt, timeoutMs, retryAttempts, retryBackoffMs, chunks, template } = params;
+  const userPrompts = buildUserPrompts(chunks, template);
 
   if (!parallel || chunks.length === 1) {
     const results = [];
     for (let i = 0; i < chunks.length; i++) {
-      const content = await callMiniMax(apiKey, model, systemPrompt, userPrompts[i]);
-      results.push({ status: 'fulfilled', content, chunkIndex: i });
+      try {
+        const content = await callMiniMax({ apiKey, apiUrl, model, systemPrompt, userPrompt: userPrompts[i], timeoutMs, retryAttempts, retryBackoffMs });
+        results.push({ status: 'fulfilled', content, chunkIndex: i });
+      } catch (err) {
+        results.push({ status: 'rejected', reason: err?.message ?? String(err), chunkIndex: i });
+      }
     }
     return results;
   }
 
   const settled = await Promise.allSettled(
-    userPrompts.map((p, i) => callMiniMax(apiKey, model, systemPrompt, p).then(c => ({ content: c, chunkIndex: i })))
+    userPrompts.map((p, i) => callMiniMax({ apiKey, apiUrl, model, systemPrompt, userPrompt: p, timeoutMs, retryAttempts, retryBackoffMs }).then(content => ({ content, chunkIndex: i })))
   );
   return settled.map((s, i) => {
     if (s.status === 'fulfilled') {
@@ -197,30 +91,43 @@ async function reviewChunksInParallel(apiKey, model, systemPrompt, chunks, paral
   });
 }
 
-function buildMetaPrompt(partialReviews) {
-  return META_USER_PROMPT.replace('{N}', String(partialReviews.length))
-    + partialReviews.map((r, i) => `### Review of chunk ${i + 1} of ${partialReviews.length}\n\n${r}`).join('\n\n');
-}
-
-function stripThinkBlock(text) {
-  return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+function chunkResultsEqual(partialReviews) {
+  if (partialReviews.length < 2) return false;
+  const first = partialReviews[0];
+  return partialReviews.every(r => r === first);
 }
 
 async function run() {
   const apiKey = core.getInput('MINIMAX_API_KEY', { required: true });
   core.setSecret(apiKey);
-  const model = core.getInput('MINIMAX_MODEL');
-  const systemPrompt = core.getInput('MINIMAX_SYSTEM_PROMPT');
-  const reviewerName = core.getInput('MINIMAX_REVIEWER_NAME');
+  const model = core.getInput('MINIMAX_MODEL') || 'MiniMax-M2.5';
+  const reviewerName = core.getInput('MINIMAX_REVIEWER_NAME') || 'MiniMax Code Review';
+  const apiUrl = core.getInput('MINIMAX_API_URL') || DEFAULT_API_URL;
+  const systemPrompt = resolveSystemPrompt();
+  const chunkPromptTemplate = core.getInput('MINIMAX_CHUNK_PROMPT') || DEFAULT_CHUNK_PROMPT;
+  const metaPromptTemplate = core.getInput('MINIMAX_META_PROMPT') || DEFAULT_META_PROMPT;
   const excludePatterns = core.getInput('EXCLUDE_PATTERNS')
     .split(',')
     .map(p => p.trim())
     .filter(p => p.length > 0);
-  const maxDiffChars = parseInt(core.getInput('MAX_DIFF_CHARS'), 10) || 0;
-  const chunkSizeChars = parseInt(core.getInput('CHUNK_SIZE_CHARS'), 10) || 8000;
+  const maxDiffChars = parsePositiveInt(core.getInput('MAX_DIFF_CHARS'), 0);
+  const chunkSizeChars = parsePositiveInt(core.getInput('CHUNK_SIZE_CHARS'), 8000);
+  const requestTimeoutMs = parsePositiveInt(core.getInput('REQUEST_TIMEOUT_MS'), 900_000);
+  const retryAttempts = parsePositiveInt(core.getInput('RETRY_ATTEMPTS'), 2);
+  const retryBackoffMs = parsePositiveInt(core.getInput('RETRY_BACKOFF_MS'), 2000);
   const chunkParallel = (core.getInput('CHUNK_PARALLEL') || 'true').toLowerCase() !== 'false';
   const token = core.getInput('GITHUB_TOKEN');
   core.setSecret(token);
+
+  if (maxDiffChars === 0) {
+    core.warning('MAX_DIFF_CHARS=0 means unlimited diff. This may exceed the API input cap and time out.');
+  }
+  if (requestTimeoutMs < 30_000) {
+    core.warning(`REQUEST_TIMEOUT_MS=${requestTimeoutMs} is very low; the API may not have time to respond.`);
+  }
+  if (chunkSizeChars < 1000) {
+    core.warning(`CHUNK_SIZE_CHARS=${chunkSizeChars} is very small; expect many chunks and a higher META merge cost.`);
+  }
 
   const octokit = github.getOctokit(token);
   const { context } = github;
@@ -233,7 +140,7 @@ async function run() {
   const { owner, repo } = context.repo;
   const pull_number = context.payload.pull_request.number;
 
-  core.info(`Reviewing PR #${pull_number} with model ${model}...`);
+  core.info(`Reviewing PR #${pull_number} with model ${model} on ${apiUrl}...`);
 
   const files = await getChangedFiles(octokit, owner, repo, pull_number);
   const filteredFiles = filterFiles(files, excludePatterns);
@@ -256,7 +163,20 @@ async function run() {
     core.info(`Note: MAX_DIFF_CHARS=${maxDiffChars} still applies within each chunk.`);
   }
 
-  const chunkResults = await reviewChunksInParallel(apiKey, model, systemPrompt, chunks, chunkParallel);
+  const chunkResults = await reviewChunksInParallel(
+    {
+      apiKey,
+      apiUrl,
+      model,
+      systemPrompt,
+      timeoutMs: requestTimeoutMs,
+      retryAttempts,
+      retryBackoffMs,
+      chunks,
+      template: chunkPromptTemplate,
+    },
+    chunkParallel
+  );
   const fulfilled = chunkResults.filter(r => r.status === 'fulfilled');
   const rejected = chunkResults.filter(r => r.status === 'rejected');
 
@@ -279,10 +199,22 @@ async function run() {
   if (fulfilled.length === 1) {
     review = partialReviews[0];
     core.info('Single-chunk review (no META merge needed).');
+  } else if (chunkResultsEqual(partialReviews)) {
+    review = partialReviews[0];
+    core.info('All chunk reviews are identical; skipping META merge.');
   } else {
     core.info(`Running META merge of ${fulfilled.length} partial review(s)...`);
     try {
-      review = await callMiniMax(apiKey, model, systemPrompt, buildMetaPrompt(partialReviews));
+      review = await callMiniMax({
+        apiKey,
+        apiUrl,
+        model,
+        systemPrompt,
+        userPrompt: buildMetaPrompt(metaPromptTemplate, partialReviews),
+        timeoutMs: requestTimeoutMs,
+        retryAttempts,
+        retryBackoffMs,
+      });
     } catch (err) {
       core.warning(`META merge failed (${err.message}). Falling back to concatenation.`);
       const header = `> **Note:** The META merge call failed (${err.message}). Falling back to raw concatenation of ${partialReviews.length} partial review(s).\n\n`;

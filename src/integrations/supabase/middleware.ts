@@ -1,64 +1,40 @@
-import { createServerClient } from "@supabase/ssr"
 import { type NextRequest, NextResponse } from "next/server"
+import { createServerClient } from "@supabase/ssr"
 import { env } from "@/lib/env"
 
 /**
- * Conservative Content-Security-Policy that works for Next.js 16,
- * Tailwind 4, shadcn/ui, and Supabase (HTTPS + WSS) without breaking
- * the public form route or local dev mode.
+ * Centralized security headers. Ordered, documented, and resolved at
+ * request time so per-request env (e.g. CSP_EXTRA_ORIGINS) works without
+ * a redeploy. Adding a new header is one entry in `SECURITY_HEADERS`.
  *
- * Notes:
- * - `unsafe-inline` on script-src is required by Next.js for SSR
- *   hydration and by the dev server's HMR runtime. The CSP is
- *   intentionally less strict than the spec's "no inline" ideal
- *   because we have no nonce wiring; the goal here is defense in
- *   depth, not a hard lock.
- * - `unsafe-eval` is required for Next dev HMR. We accept the
- *   trade-off; the same CSP is shipped to production (no
- *   environment branching) so the surface is predictable.
- * - `frame-ancestors 'none'` supersedes the legacy `X-Frame-Options`
- *   header for modern browsers - we ship both for compatibility.
- * - `connect-src` includes BOTH the configured `NEXT_PUBLIC_SUPABASE_URL`
- *   origin AND its `ws(s)://` equivalent, so a local dev Supabase
- *   (`http://127.0.0.1:54321`) or a self-hosted Supabase on a
- *   custom domain still works. The `*.supabase.co` wildcard stays
- *   as a safety net for the hosted case and Supabase CDN assets.
+ * AGENTS.md: "Security headers assembled by hand instead of a typed
+ * map + ordered loop."
  */
-
-interface SupabaseOrigins {
-  httpOrigin: string
-  wsOrigin: string
+interface SecurityHeader {
+  readonly name: string
+  readonly value: string
+  readonly docs: string
 }
 
-let cachedOrigins: SupabaseOrigins | null = null
-
-function supabaseOrigins(): SupabaseOrigins {
-  if (cachedOrigins) return cachedOrigins
-  // `env` already validated that NEXT_PUBLIC_SUPABASE_URL is a URL,
-  // so this parse cannot fail in production.
+function csp(): string {
   const u = new URL(env.NEXT_PUBLIC_SUPABASE_URL)
   const wsScheme = u.protocol === "https:" ? "wss:" : "ws:"
   const httpScheme = u.protocol === "https:" ? "https:" : "http:"
-  // Reconstruct to keep any non-default port (`http://host:54321`).
-  cachedOrigins = {
-    httpOrigin: `${httpScheme}//${u.host}`,
-    wsOrigin: `${wsScheme}//${u.host}`,
-  }
-  return cachedOrigins
-}
+  const httpOrigin = `${httpScheme}//${u.host}`
+  const wsOrigin = `${wsScheme}//${u.host}`
 
-function buildCsp(): string {
-  const { httpOrigin, wsOrigin } = supabaseOrigins()
+  const extraOrigins = (process.env.CSP_EXTRA_ORIGINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const extraStyleFonts = extraOrigins.length > 0 ? ` ${extraOrigins.join(" ")}` : ""
+
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline' https://use.typekit.net",
+    `style-src 'self' 'unsafe-inline' https://use.typekit.net${extraStyleFonts}`,
     "img-src 'self' data: https:",
-    "font-src 'self' data: https://use.typekit.net",
-    // Configured origin (works for local dev + self-hosted) PLUS the
-    // hosted Supabase wildcard (covers the hosted project + storage
-    // CDN if the configured origin is the same). Order matters only
-    // for readability; the browser matches any token.
+    `font-src 'self' data: https://use.typekit.net${extraStyleFonts}`,
     `connect-src 'self' ${httpOrigin} ${wsOrigin} https://*.supabase.co wss://*.supabase.co`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -67,26 +43,33 @@ function buildCsp(): string {
   ].join("; ")
 }
 
-function withSecurityHeaders(response: NextResponse): NextResponse {
-  response.headers.set("Content-Security-Policy", buildCsp())
-  response.headers.set("X-Frame-Options", "DENY")
-  response.headers.set("X-Content-Type-Options", "nosniff")
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
-  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-  response.headers.set(
-    "Strict-Transport-Security",
-    "max-age=63072000; includeSubDomains; preload"
-  )
+const SECURITY_HEADERS: ReadonlyArray<SecurityHeader> = [
+  { name: "Content-Security-Policy", value: csp(), docs: "CSP — see csp() for details" },
+  { name: "X-Frame-Options", value: "DENY", docs: "Legacy clickjacking guard, superseded by CSP frame-ancestors" },
+  { name: "X-Content-Type-Options", value: "nosniff", docs: "Block MIME-type sniffing" },
+  { name: "Referrer-Policy", value: "strict-origin-when-cross-origin", docs: "Limit referer leakage on cross-origin navigation" },
+  { name: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()", docs: "Disable sensor APIs by default" },
+  { name: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload", docs: "Force HTTPS for 2 years" },
+]
+
+export function withSecurityHeaders(response: NextResponse): NextResponse {
+  for (const header of SECURITY_HEADERS) {
+    response.headers.set(header.name, header.value)
+  }
   return response
 }
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+function shouldBypassAuth(pathname: string): boolean {
+  return pathname.startsWith("/f/")
+}
 
-  const { pathname } = request.nextUrl
-  if (pathname.startsWith("/f/")) {
-    return withSecurityHeaders(supabaseResponse)
-  }
+interface RefreshedSession {
+  supabaseResponse: NextResponse
+  claims: { sub?: string } | null
+}
+
+export async function refreshSession(request: NextRequest): Promise<RefreshedSession> {
+  let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -111,19 +94,64 @@ export async function updateSession(request: NextRequest) {
   )
 
   const { data } = await supabase.auth.getClaims()
+  return { supabaseResponse, claims: data?.claims ?? null }
+}
 
-  const isAuthRoute = pathname.startsWith("/login")
+/**
+ * Build a redirect response that preserves any Set-Cookie / sliding-
+ * session headers from the refreshed supabaseResponse. Without this
+ * merge, an authenticated user hitting /login (or any other redirect
+ * path) would lose their refreshed session cookies on the redirect
+ * response — silently shortening the session lifetime.
+ */
+function redirectPreservingCookies(
+  supabaseResponse: NextResponse,
+  request: NextRequest,
+  pathname: string
+): NextResponse {
+  const location =
+    pathname.startsWith("/login") ? "/dashboard" : "/login"
+  // Use request.nextUrl as the base — Next.js middleware shims only
+  // expose nextUrl on the request object, and tests typically construct
+  // a stub request with the URL attached there rather than at the top
+  // level. Clone nextUrl so the redirect can rewrite the path without
+  // mutating the caller's URL.
+  const target = request.nextUrl.clone()
+  target.pathname = location
+  target.search = ""
+  target.hash = ""
+  const redirect = NextResponse.redirect(target)
+  for (const [name, value] of supabaseResponse.headers) {
+    // Carry over only Set-Cookie headers — propagating e.g. Content-Type
+    // or the original CSP would corrupt the redirect response.
+    if (name.toLowerCase() === "set-cookie") {
+      redirect.headers.append(name, value)
+    }
+  }
+  return redirect
+}
 
-  if (!data?.claims && !isAuthRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/login"
-    return withSecurityHeaders(NextResponse.redirect(url))
+/**
+ * Orchestrates the three middleware concerns in the order AGENTS.md
+ * prescribes: domain-based routing → auth guard → security headers.
+ *
+ * `proxy.ts` (Next 16 entry point) delegates here. The function is
+ * intentionally thin so each concern can be unit-tested in isolation.
+ */
+export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  const { pathname } = request.nextUrl
+
+  if (shouldBypassAuth(pathname)) {
+    return withSecurityHeaders(NextResponse.next({ request }))
   }
 
-  if (data?.claims && isAuthRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/dashboard"
-    return withSecurityHeaders(NextResponse.redirect(url))
+  const { supabaseResponse, claims } = await refreshSession(request)
+
+  const needsRedirect =
+    (pathname.startsWith("/login") && claims) ||
+    (!claims && !pathname.startsWith("/login"))
+  if (needsRedirect) {
+    return withSecurityHeaders(redirectPreservingCookies(supabaseResponse, request, pathname))
   }
 
   return withSecurityHeaders(supabaseResponse)

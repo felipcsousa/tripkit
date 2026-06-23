@@ -2,25 +2,27 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const {
   mockSelectFormFieldsByTrip,
-  mockGetSubmission,
-  mockGetOtherSubmissionsForTraveler,
-  mockGetStatusHistory,
+  mockSelectSubmissionById,
+  mockSelectSubmissionsByTraveler,
+  mockSelectStatusHistory,
   mockGetClaims,
 } = vi.hoisted(() => ({
   mockSelectFormFieldsByTrip: vi.fn(),
-  mockGetSubmission: vi.fn(),
-  mockGetOtherSubmissionsForTraveler: vi.fn(),
-  mockGetStatusHistory: vi.fn(),
+  mockSelectSubmissionById: vi.fn(),
+  mockSelectSubmissionsByTraveler: vi.fn(),
+  mockSelectStatusHistory: vi.fn(),
   mockGetClaims: vi.fn(),
 }))
 
 vi.mock("@/domains/trips/repositories/form-fields", () => ({
   selectFormFieldsByTrip: mockSelectFormFieldsByTrip,
 }))
-vi.mock("@/domains/leads/services/submissions", () => ({
-  getSubmission: mockGetSubmission,
-  getOtherSubmissionsForTraveler: mockGetOtherSubmissionsForTraveler,
-  getStatusHistory: mockGetStatusHistory,
+vi.mock("@/domains/leads/repositories/submissions", () => ({
+  selectSubmissionById: mockSelectSubmissionById,
+  selectSubmissionsByTraveler: mockSelectSubmissionsByTraveler,
+}))
+vi.mock("@/domains/leads/repositories/status-history", () => ({
+  selectStatusHistory: mockSelectStatusHistory,
 }))
 vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => Promise.resolve({ auth: { getClaims: mockGetClaims } }),
@@ -32,7 +34,7 @@ describe("GET /api/submissions/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "u-1" } } })
-    mockGetSubmission.mockResolvedValue({
+    mockSelectSubmissionById.mockResolvedValue({
       id: "s-1",
       trip_group_id: "t-1",
       traveler_id: "tr-1",
@@ -50,8 +52,8 @@ describe("GET /api/submissions/[id]", () => {
         phone: "+5511999999999",
       },
     })
-    mockGetOtherSubmissionsForTraveler.mockResolvedValue([])
-    mockGetStatusHistory.mockResolvedValue([])
+    mockSelectSubmissionsByTraveler.mockResolvedValue([])
+    mockSelectStatusHistory.mockResolvedValue([])
     mockSelectFormFieldsByTrip.mockResolvedValue([
       {
         id: "f-uuid-1",
@@ -87,11 +89,29 @@ describe("GET /api/submissions/[id]", () => {
     expect(res.status).toBe(401)
   })
 
-  it("returns 404 when the submission lookup throws", async () => {
-    mockGetSubmission.mockRejectedValue(new Error("not found"))
+  it("returns 404 when the submission lookup throws with PGRST116", async () => {
+    mockSelectSubmissionById.mockRejectedValueOnce({ code: "PGRST116", message: "not found" })
     const res = await GET(new Request("http://x"), {
       params: Promise.resolve({ submissionId: "missing" }),
     })
     expect(res.status).toBe(404)
+  })
+
+  it("returns 403 on RLS denial (42501) so the client knows to log out, not retry", async () => {
+    mockSelectSubmissionById.mockRejectedValueOnce({ code: "42501", message: "permission denied" })
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "forbidden" }),
+    })
+    expect(res.status).toBe(403)
+    const json = await res.json()
+    expect(json.error).toBe("forbidden")
+  })
+
+  it("returns 500 for unknown failures (network, etc)", async () => {
+    mockSelectSubmissionById.mockRejectedValueOnce(new Error("connection timeout"))
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "missing" }),
+    })
+    expect(res.status).toBe(500)
   })
 })

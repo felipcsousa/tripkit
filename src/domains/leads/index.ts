@@ -1,4 +1,6 @@
 export * from "./schemas/submission"
+export * from "./schemas/manual-lead"
+export * from "./schemas/traveler"
 export {
   STATUS_EXTRAS,
   LOSS_REASON_VALUES,
@@ -20,3 +22,12 @@ export {
 } from "./services/lead-pipeline"
 export { validateRequiredCustomFields, type PublicCustomField } from "./services/public-submission"
 export type { SubmissionWithTraveler } from "./repositories/submissions"
+export type { SubmissionCurrentStateRow } from "./repositories/submission-state"
+export type {
+  TravelerMatchCandidate,
+  TravelerDraft,
+} from "./schemas/traveler"
+export type {
+  ManualLeadFirstStepInput,
+  ManualLeadConfirmInput,
+} from "./schemas/manual-lead"

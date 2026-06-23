@@ -1,6 +1,13 @@
 import "@testing-library/jest-dom/vitest"
-import { expect } from "vitest"
+import { expect, vi } from "vitest"
 import { toHaveNoViolations } from "vitest-axe/dist/matchers.js"
+
+// Globally stub `server-only` so any test that transitively imports a
+// server-only module (every `import "server-only"` repository/service)
+// can resolve it. The actual production boundary is enforced by Next
+// at build time; tests run in Node where the package would otherwise
+// throw an unresolvable-import error.
+vi.mock("server-only", () => ({}))
 
 expect.extend({ toHaveNoViolations })
 
