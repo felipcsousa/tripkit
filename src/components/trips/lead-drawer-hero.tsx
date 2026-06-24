@@ -1,4 +1,5 @@
 import { MessageCircle } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatRelativeTime } from "@/lib/format"
 import { whatsappLink } from "@/lib/contact"
@@ -12,6 +13,7 @@ interface Props {
   submittedAt: string
   currentStatus: SubmissionStatus
   statusSince: string
+  source: "public_form" | "manual"
 }
 
 const STALE_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000
@@ -20,7 +22,7 @@ function isStatusStale(statusSince: string): boolean {
   return Date.now() - new Date(statusSince).getTime() > STALE_THRESHOLD_MS
 }
 
-export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentStatus, statusSince }: Props) {
+export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentStatus, statusSince, source }: Props) {
   const isStale = isStatusStale(statusSince)
 
   return (
@@ -44,6 +46,14 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
             <span className="text-muted-foreground">
               manifestou há {formatRelativeTime(submittedAt)}
             </span>
+            {source === "manual" && (
+              <>
+                <span className="text-border-subtle">·</span>
+                <Badge variant="secondary" size="sm">
+                  Manual
+                </Badge>
+              </>
+            )}
           </div>
         </div>
       </div>

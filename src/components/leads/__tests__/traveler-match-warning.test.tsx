@@ -32,10 +32,10 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/encontramos um traveler com este email/i)).toBeInTheDocument()
+    expect(screen.getByText(/já existe um traveler com este email/i)).toBeInTheDocument()
   })
 
-  it("shows 'Sem diferenças' when all fields match", () => {
+  it("shows 'dados conferem' when all fields match", () => {
     render(
       <TravelerMatchWarning
         candidate={candidate}
@@ -45,10 +45,10 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/sem diferenças/i)).toBeInTheDocument()
+    expect(screen.getByText(/dados conferem/i)).toBeInTheDocument()
   })
 
-  it("highlights diff row when name differs", () => {
+  it("shows hint text when name differs", () => {
     render(
       <TravelerMatchWarning
         candidate={candidate}
@@ -58,7 +58,7 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/há diferenças acima/i)).toBeInTheDocument()
+    expect(screen.getByText(/cadastro existente/i)).toBeInTheDocument()
   })
 
   it("renders reuse + edit buttons (and sync only when diff exists)", () => {
@@ -71,9 +71,9 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByRole("button", { name: /reutilizar \(manter/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /reutilizar sem alterar/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /reutilizar e atualizar/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /editar dados/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /editar dados digitados/i })).toBeInTheDocument()
   })
 
   it("calls onReuse when reuse button clicked", async () => {
@@ -87,7 +87,7 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    await userEvent.click(screen.getByRole("button", { name: /reutilizar \(manter/i }))
+    await userEvent.click(screen.getByRole("button", { name: /reutilizar sem alterar/i }))
     expect(onReuse).toHaveBeenCalled()
   })
 
@@ -117,7 +117,7 @@ describe("TravelerMatchWarning", () => {
         onEdit={onEdit}
       />
     )
-    await userEvent.click(screen.getByRole("button", { name: /editar dados/i }))
+    await userEvent.click(screen.getByRole("button", { name: /editar dados digitados/i }))
     expect(onEdit).toHaveBeenCalled()
   })
 
@@ -157,8 +157,7 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/outro@x\.com/i)).toBeInTheDocument()
-    expect(screen.getByText(/há diferenças acima/i)).toBeInTheDocument()
+    expect(screen.getByText(/cadastro existente/i)).toBeInTheDocument()
   })
 
   it("highlights phone diff row when phone differs", () => {
@@ -171,11 +170,10 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/11999990000/)).toBeInTheDocument()
-    expect(screen.getByText(/há diferenças acima/i)).toBeInTheDocument()
+    expect(screen.getByText(/cadastro existente/i)).toBeInTheDocument()
   })
 
-  it("hides 'Reutilizar e atualizar' button when no diff (only 'Reutilizar' shown)", () => {
+  it("hides 'Reutilizar e atualizar' button when no diff (only 'Reutilizar sem alterar' shown)", () => {
     render(
       <TravelerMatchWarning
         candidate={candidate}
@@ -186,7 +184,7 @@ describe("TravelerMatchWarning", () => {
       />
     )
     expect(screen.queryByRole("button", { name: /reutilizar e atualizar/i })).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /reutilizar \(manter/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /reutilizar sem alterar/i })).toBeInTheDocument()
   })
 
   it("shows 'Reutilizar e atualizar' button when there is a diff", () => {
@@ -212,6 +210,6 @@ describe("TravelerMatchWarning", () => {
         onEdit={vi.fn()}
       />
     )
-    expect(screen.getByText(/encontramos um traveler com este telefone/i)).toBeInTheDocument()
+    expect(screen.getByText(/já existe um traveler com este telefone/i)).toBeInTheDocument()
   })
 })

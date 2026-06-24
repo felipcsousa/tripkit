@@ -56,3 +56,11 @@ if (typeof globalThis.IntersectionObserver === "undefined") {
     }
   } as unknown as typeof IntersectionObserver
 }
+
+// jsdom does not implement scrollIntoView. The form-field focus-on-error
+// helper (`scrollAndFocusField`) calls it on a real DOM element, which
+// would throw TypeError during validation-submit tests. Polyfill the
+// missing method on every Element so the helper becomes a no-op in jsdom.
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = function scrollIntoViewPolyfill() {}
+}

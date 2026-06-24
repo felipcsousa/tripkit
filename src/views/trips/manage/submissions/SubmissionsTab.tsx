@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Inbox, Share2 } from "lucide-react"
+import { Inbox, Share2, UserPlus } from "lucide-react"
 import { SubmissionRow } from "@/components/trips/submission-row"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
 import { ManualLeadDrawer } from "@/components/leads/manual-lead-drawer"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import type { SubmissionWithTraveler } from "@/domains/leads"
-import type { TripGroupStatus } from "@/domains/trips"
+import type { TripGroupStatus, FormFieldRow } from "@/domains/trips"
 import { LEAD_STAGES, statusLabel } from "@/domains/leads"
 
 interface Props {
@@ -17,6 +17,7 @@ interface Props {
   initialSubmissions: SubmissionWithTraveler[]
   tripStatus: TripGroupStatus
   canCreateManual: boolean
+  formFields: FormFieldRow[]
 }
 
 type SourceFilter = "all" | "public_form" | "manual"
@@ -59,7 +60,7 @@ function countBySource(submissions: SubmissionWithTraveler[]): Record<SourceFilt
   )
 }
 
-export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual }: Props) {
+export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual, formFields }: Props) {
   const router = useRouter()
   const [openId, setOpenId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(null)
@@ -82,6 +83,23 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold tracking-tight">Leads</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {initialSubmissions.length === 0
+              ? "Nenhum lead cadastrado."
+              : `${initialSubmissions.length} ${initialSubmissions.length === 1 ? "lead" : "leads"} · ${sourceCounts.manual} ${sourceCounts.manual === 1 ? "manual" : "manuais"} · ${sourceCounts.public_form} do formulário público`}
+          </p>
+        </div>
+        {showCreateButton && (
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <UserPlus className="size-4" aria-hidden strokeWidth={2} />
+            Adicionar lead
+          </Button>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={query}
@@ -110,13 +128,6 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             Manual ({sourceCounts.manual})
           </FilterChip>
         </div>
-        {showCreateButton && (
-          <div className="ml-auto">
-            <Button type="button" variant="default" size="sm" onClick={() => setCreateOpen(true)}>
-              + Adicionar lead
-            </Button>
-          </div>
-        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -147,7 +158,12 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
       />
 
       {showCreateButton && (
-        <ManualLeadDrawer open={createOpen} onOpenChange={closeCreate} tripGroupId={tripId} />
+        <ManualLeadDrawer
+          open={createOpen}
+          onOpenChange={closeCreate}
+          tripGroupId={tripId}
+          formFields={formFields}
+        />
       )}
     </div>
   )

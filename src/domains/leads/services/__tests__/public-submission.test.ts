@@ -1,16 +1,16 @@
-import { describe, it, expect } from "vitest"
-import { validateRequiredCustomFields } from "../public-submission"
+import { describe, it, expect, expectTypeOf } from "vitest"
+import { validateRequiredCustomFields, type PublicCustomField } from "../public-submission"
+import type { FormFieldType } from "@/domains/trips/schemas/form-field"
 
 const baseField = {
   id: "field-1",
-  type: "text",
-  label: "Campo",
+  type: "short_text",
   is_required: false,
-}
+} as const
 
 describe("validateRequiredCustomFields", () => {
   it("rejects required multi-choice fields with no selected options", () => {
-    const fields = [
+    const fields: PublicCustomField[] = [
       {
         ...baseField,
         id: "interests",
@@ -26,7 +26,7 @@ describe("validateRequiredCustomFields", () => {
   })
 
   it("accepts required multi-choice fields with at least one selected option", () => {
-    const fields = [
+    const fields: PublicCustomField[] = [
       {
         ...baseField,
         id: "interests",
@@ -39,5 +39,24 @@ describe("validateRequiredCustomFields", () => {
       success: true,
       missingFieldIds: [],
     })
+  })
+
+  it("accepts a required short_text field (a valid FormFieldType) without throwing", () => {
+    const field: PublicCustomField = {
+      id: "name",
+      type: "short_text",
+      is_required: true,
+    }
+
+    expect(validateRequiredCustomFields({ name: "Alice" }, [field])).toEqual({
+      success: true,
+      missingFieldIds: [],
+    })
+  })
+})
+
+describe("PublicCustomField", () => {
+  it("narrows `type` to FormFieldType (not the wider `string`)", () => {
+    expectTypeOf<PublicCustomField["type"]>().toEqualTypeOf<FormFieldType>()
   })
 })

@@ -1,16 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { AlertTriangle } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import type { TravelerMatchCandidate as TravelerCandidate, TravelerDraft } from "@/domains/leads/schemas/traveler"
 
 export type { TravelerCandidate, TravelerDraft }
@@ -41,70 +33,85 @@ export function TravelerMatchWarning({
   const matchedByEmail = fieldMatches(candidate.email, draft.email)
 
   return (
-    <section
-      role="alert"
-      className="rounded-md border border-warning bg-warning-container text-warning-foreground p-4 space-y-3"
-    >
-      <header className="flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
-        <p className="text-sm font-medium">
-          Encontramos um traveler com este {matchedByEmail ? "email" : "telefone"}
+    <section className="space-y-3" role="alert" aria-labelledby="dedup-title">
+      <div className="rounded-lg border border-warning/20 bg-warning/5 p-3">
+        <div className="flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <div className="min-w-0 space-y-0.5">
+            <p id="dedup-title" className="text-sm font-medium text-foreground">
+              Já existe um traveler com este {matchedByEmail ? "email" : "telefone"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {candidate.submission_count} {candidate.submission_count === 1 ? "lead anterior" : "leads anteriores"} ·{" "}
+              <Link href={`/leads?traveler=${candidate.id}`} className="underline underline-offset-2 hover:text-foreground">
+                ver histórico
+              </Link>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border overflow-hidden">
+        <DiffRow label="Nome" old={candidate.full_name} diff={nameDiff} />
+        <DiffRow label="Email" old={candidate.email} diff={emailDiff} />
+        <DiffRow label="Telefone" old={candidate.phone} diff={phoneDiff} last />
+      </div>
+
+      {hasDiff ? (
+        <p className="text-xs text-muted-foreground">
+          Os dados acima são do cadastro existente. Confirme como prosseguir.
         </p>
-      </header>
+      ) : (
+        <p className="flex items-center gap-1 text-xs text-success">
+          <Check className="size-3" aria-hidden />
+          Os dados conferem.
+        </p>
+      )}
 
-      <Table>
-        <caption className="sr-only">Comparação entre traveler existente e dados digitados</caption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Campo</TableHead>
-            <TableHead>Cadastrado</TableHead>
-            <TableHead>Novo</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <Row label="Nome" oldValue={candidate.full_name} newValue={draft.full_name} diff={nameDiff} />
-          <Row label="Email" oldValue={candidate.email} newValue={draft.email} diff={emailDiff} />
-          <Row label="Telefone" oldValue={candidate.phone} newValue={draft.phone} diff={phoneDiff} />
-        </TableBody>
-      </Table>
-
-      <p className="text-sm">
-        {hasDiff ? "Há diferenças acima — escolha como prosseguir." : (
-          <>
-            <span aria-hidden>✓ </span>
-            <span>Sem diferenças.</span>
-          </>
-        )}
-      </p>
-
-      <p className="text-sm text-muted-foreground">
-        {candidate.submission_count} {candidate.submission_count === 1 ? "lead anterior" : "leads anteriores"}{" "}
-        <Link href={`/leads?traveler=${candidate.id}`} className="underline">ver leads →</Link>
-      </p>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button type="button" variant="default" onClick={onReuse}>
-          Reutilizar (manter dados cadastrais)
-        </Button>
+      <div className="space-y-2">
         {hasDiff && (
-          <Button type="button" variant="secondary" onClick={onReuseAndSync}>
-            Reutilizar e atualizar dados cadastrais
+          <Button type="button" variant="default" className="w-full justify-center" onClick={onReuseAndSync}>
+            Reutilizar e atualizar
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={onEdit}>
-          Editar dados
+        <Button
+          type="button"
+          variant={hasDiff ? "outline" : "default"}
+          className="w-full justify-center"
+          onClick={onReuse}
+        >
+          Reutilizar sem alterar
         </Button>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex w-full items-center justify-center gap-1 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Editar dados digitados
+          <ArrowRight className="size-3" aria-hidden />
+        </button>
       </div>
     </section>
   )
 }
 
-function Row({ label, oldValue, newValue, diff }: { label: string; oldValue: string; newValue: string; diff: boolean }) {
+function DiffRow({
+  label,
+  old,
+  diff,
+  last,
+}: {
+  label: string
+  old: string
+  diff: boolean
+  last?: boolean
+}) {
   return (
-    <TableRow className={diff ? "bg-warning-container text-warning" : undefined}>
-      <TableCell className="font-medium">{label}</TableCell>
-      <TableCell>{oldValue}</TableCell>
-      <TableCell>{newValue}</TableCell>
-    </TableRow>
+    <div className={`flex items-baseline gap-2 px-3 py-2 ${last ? "" : "border-b border-border"}`}>
+      <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+      <span className={`min-w-0 flex-1 truncate text-sm ${diff ? "font-medium text-warning" : "text-foreground"}`}>
+        {old}
+      </span>
+    </div>
   )
 }

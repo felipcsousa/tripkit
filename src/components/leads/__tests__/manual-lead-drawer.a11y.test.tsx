@@ -45,8 +45,87 @@ describe("ManualLeadDrawer a11y", () => {
     await userEvent.type(screen.getByLabelText(/email/i), "maria@x.com")
     await userEvent.type(screen.getByLabelText(/telefone/i), "11988881234")
     await userEvent.click(screen.getByRole("button", { name: /criar lead/i }))
-    await screen.findByText(/encontramos um traveler/i)
+    await screen.findByText(/já existe um traveler/i)
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+
+  it("has no axe violations when custom fields are populated", async () => {
+    const { container } = render(
+      <ManualLeadDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        tripGroupId="tg-1"
+        formFields={[
+          {
+            id: "f1",
+            trip_group_id: "tg-1",
+            type: "text",
+            label: "Restrição alimentar",
+            placeholder: null,
+            help_text: null,
+            is_required: true,
+            sort_order: 0,
+            options: null,
+            deleted_at: null,
+            created_at: "",
+            updated_at: "",
+          },
+          {
+            id: "f2",
+            trip_group_id: "tg-1",
+            type: "single_choice",
+            label: "Contato preferido",
+            placeholder: null,
+            help_text: null,
+            is_required: false,
+            sort_order: 1,
+            options: [
+              { value: "whatsapp", label: "WhatsApp" },
+              { value: "phone", label: "Telefone" },
+            ],
+            deleted_at: null,
+            created_at: "",
+            updated_at: "",
+          },
+        ]}
+      />
+    )
+    const results = await axe(container)
+    expect(results).toHaveNoViolations()
+  })
+
+  it("error alerts have role=alert and are queryable when action fails", async () => {
+    createManualLeadActionMock.mockResolvedValue({ error: "Viagem não encontrada." })
+    render(
+      <ManualLeadDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        tripGroupId="tg-1"
+        formFields={[
+          {
+            id: "f1",
+            trip_group_id: "tg-1",
+            type: "text",
+            label: "Restrição",
+            placeholder: null,
+            help_text: null,
+            is_required: true,
+            sort_order: 0,
+            options: null,
+            deleted_at: null,
+            created_at: "",
+            updated_at: "",
+          },
+        ]}
+      />
+    )
+    await userEvent.type(screen.getByLabelText(/nome completo/i), "Maria")
+    await userEvent.type(screen.getByLabelText(/email/i), "m@x.com")
+    await userEvent.type(screen.getByLabelText(/telefone/i), "11988881234")
+    await userEvent.type(screen.getByLabelText(/restrição/i), "Veg")
+    await userEvent.click(screen.getByRole("button", { name: /criar lead/i }))
+    const alerts = await screen.findAllByRole("alert")
+    expect(alerts.length).toBeGreaterThanOrEqual(1)
   })
 })

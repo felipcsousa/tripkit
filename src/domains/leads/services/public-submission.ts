@@ -1,6 +1,8 @@
+import type { FormFieldType } from "@/domains/trips/schemas/form-field"
+
 export interface PublicCustomField {
   id: string
-  type: string
+  type: FormFieldType
   is_required: boolean
 }
 

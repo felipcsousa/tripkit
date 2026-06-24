@@ -1,6 +1,12 @@
 export * from "./schemas/trip-group"
 export * from "./schemas/form-field"
 export type { TripGroupRow, FormFieldRow } from "./types"
+export type { FormFieldValue } from "./form-field-value"
+export {
+  formFieldInputId,
+  formFieldHelpId,
+  formFieldErrorId,
+} from "./form-field-value"
 export type { PublicTripGroup } from "./services/public-form"
 // Pure policy helpers (no server-only side effects) — safe to
 // re-export from the client-safe barrel. Server-side services

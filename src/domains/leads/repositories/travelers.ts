@@ -54,9 +54,11 @@ export async function findTravelerByEmailOrPhone(
 export async function upsertTraveler(input: UpsertTravelerInput): Promise<TravelerRow> {
   const supabase = await createClient()
   if (input.id) {
+    // Sync path: caller has the existing traveler id and explicitly wants
+    // to update it.
     const { data: existing, error: lookupErr } = await supabase
       .from("travelers")
-      .select("id, agency_id, email")
+      .select("id, agency_id")
       .eq("id", input.id)
       .maybeSingle()
     if (lookupErr) throw lookupErr
@@ -64,22 +66,31 @@ export async function upsertTraveler(input: UpsertTravelerInput): Promise<Travel
     if (existing.agency_id !== input.agency_id) {
       throw new Error("Traveler não pertence à agência.")
     }
-    if (existing.email.toLowerCase() !== input.email.toLowerCase()) {
-      throw new Error("Email não confere com o traveler existente.")
-    }
-  }
-  const { data, error } = await supabase
-    .from("travelers")
-    .upsert(
-      {
-        ...(input.id ? { id: input.id } : {}),
-        agency_id: input.agency_id,
+    const { data, error } = await supabase
+      .from("travelers")
+      .update({
         full_name: input.full_name,
         email: input.email,
         phone: input.phone,
-      },
-      { onConflict: "agency_id,email" }
-    )
+      })
+      .eq("id", input.id)
+      .eq("agency_id", input.agency_id)
+      .select()
+      .single()
+    if (error) throw error
+    return data as TravelerRow
+  }
+
+  // Insert path: brand-new traveler. Concurrent inserts with the same
+  // (agency_id, email) hit the unique constraint and surface to the caller.
+  const { data, error } = await supabase
+    .from("travelers")
+    .insert({
+      agency_id: input.agency_id,
+      full_name: input.full_name,
+      email: input.email,
+      phone: input.phone,
+    })
     .select()
     .single()
   if (error) throw error

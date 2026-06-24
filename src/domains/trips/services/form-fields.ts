@@ -15,6 +15,15 @@ import {
   updateFormFieldSchema,
 } from "../schemas/form-field"
 
+/**
+ * Active (non-archived) custom fields for a trip group, without response
+ * counts. Cheaper than `getFormFields` because it skips the per-field
+ * count aggregation. Use this when the UI only needs the field shape.
+ */
+export async function getActiveFormFields(tripGroupId: string): Promise<FormFieldRow[]> {
+  return selectFormFieldsByTrip(tripGroupId, false)
+}
+
 export async function getFormFields(
   tripGroupId: string,
   includeDeleted = false

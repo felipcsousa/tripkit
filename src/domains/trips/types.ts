@@ -11,6 +11,8 @@
  * not pull the Supabase client into a client bundle.
  */
 
+import type { FormFieldType } from "./schemas/form-field"
+
 export interface TripGroupRow {
   id: string
   agency_id: string
@@ -40,7 +42,7 @@ export interface TripGroupRow {
 export interface FormFieldRow {
   id: string
   trip_group_id: string
-  type: string
+  type: FormFieldType
   label: string
   placeholder: string | null
   help_text: string | null

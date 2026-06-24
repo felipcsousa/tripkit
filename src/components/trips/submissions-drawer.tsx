@@ -6,7 +6,6 @@ import { ExternalLink } from "lucide-react"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/ui/panel"
-import { Badge } from "@/components/ui/badge"
 import { statusLabel, type SubmissionStatus, type SubmissionWithTraveler } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
 import { LeadDrawerHero } from "./lead-drawer-hero"
@@ -167,19 +166,15 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
 
         {submission && submission.id === submissionId && currentStatus && (
           <div className="flex-1 flex flex-col gap-3 px-3 md:px-6 pb-6">
-            <div className="flex items-center gap-2">
-              <LeadDrawerHero
-                fullName={submission.travelers.full_name}
-                email={submission.travelers.email}
-                phone={submission.travelers.phone}
-                submittedAt={submission.submitted_at}
-                currentStatus={currentStatus}
-                statusSince={statusSince ?? submission.submitted_at}
-              />
-              {submission.source === "manual" && (
-                <Badge variant="secondary" className="shrink-0">Manual</Badge>
-              )}
-            </div>
+            <LeadDrawerHero
+              fullName={submission.travelers.full_name}
+              email={submission.travelers.email}
+              phone={submission.travelers.phone}
+              submittedAt={submission.submitted_at}
+              currentStatus={currentStatus}
+              statusSince={statusSince ?? submission.submitted_at}
+              source={submission.source}
+            />
 
             <LeadDrawerStatusStepper
               currentStatus={currentStatus}
