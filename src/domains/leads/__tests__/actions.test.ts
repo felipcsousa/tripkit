@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const mockRpc = vi.fn()
 const mockFrom = vi.fn()
+const invalidateSubmissionAffectedPathsMock = vi.fn()
 
 const supabase = {
   rpc: mockRpc,
@@ -16,10 +17,9 @@ vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => Promise.resolve("u-1"),
 }))
 vi.mock("server-only", () => ({}))
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  unstable_cache: (fn: unknown) => fn,
+vi.mock("@/domains/_shared/cache-tags", () => ({
+  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
+    invalidateSubmissionAffectedPathsMock(...args),
 }))
 
 import { updateSubmissionStatusAction } from "../actions"
@@ -84,5 +84,15 @@ describe("updateSubmissionStatusAction", () => {
       "transition_submission_status",
       expect.objectContaining({ p_metadata: {} })
     )
+  })
+
+  it("invalidates caches on status update", async () => {
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000, booking_confirmed: true }))
+    await updateSubmissionStatusAction("00000000-0000-4000-8000-000000000001", fd)
+    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({
+      tripId: "t-1",
+    })
   })
 })

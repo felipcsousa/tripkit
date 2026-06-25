@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { invalidateSubmissionAffectedPaths } from "@/domains/_shared/cache-tags"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { markInstallmentPaidSchema, type MarkInstallmentPaidInput } from "@/domains/payments/schemas/installment"
 import { updateInstallmentAsPaid } from "@/domains/payments/repositories/payment-installments"
@@ -65,6 +66,7 @@ export async function payInstallment(
     })
     revalidatePath("/receivables")
     revalidatePath("/dashboard")
+    invalidateSubmissionAffectedPaths({})
     return { ok: true, data: { installmentId: parsed.data.installmentId } }
   } catch (e) {
     console.error("[payInstallment] update failed", e)

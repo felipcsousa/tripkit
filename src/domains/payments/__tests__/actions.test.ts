@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 const createClientMock = vi.fn()
 const getCurrentAgencyIdMock = vi.fn()
 const revalidatePathMock = vi.fn()
+const invalidateSubmissionAffectedPathsMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
@@ -13,6 +14,10 @@ vi.mock("@/domains/_shared/current-agency", () => ({
 }))
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
+}))
+vi.mock("@/domains/_shared/cache-tags", () => ({
+  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
+    invalidateSubmissionAffectedPathsMock(...args),
 }))
 
 import { payInstallment } from "@/domains/payments/actions"
@@ -72,6 +77,7 @@ describe("payInstallment action", () => {
     }
     expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
     expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard")
+    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({})
   })
 
   it("forwards agencyId to the repository for defense-in-depth", async () => {

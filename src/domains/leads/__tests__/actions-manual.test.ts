@@ -1,14 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, findTravelerByEmailOrPhoneMock, upsertTravelerMock, insertManualSubmissionMock, revalidatePathMock, revalidateTagMock, AgencyRoleErrorMock } = vi.hoisted(() => ({
+const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, findTravelerByEmailOrPhoneMock, upsertTravelerMock, insertManualSubmissionMock, invalidateSubmissionAffectedPathsMock, AgencyRoleErrorMock } = vi.hoisted(() => ({
   requireContextMock: vi.fn(),
   getCurrentUserIdMock: vi.fn(),
   getTripGroupForAgencyMock: vi.fn(),
   findTravelerByEmailOrPhoneMock: vi.fn(),
   upsertTravelerMock: vi.fn(),
   insertManualSubmissionMock: vi.fn(),
-  revalidatePathMock: vi.fn(),
-  revalidateTagMock: vi.fn(),
+  invalidateSubmissionAffectedPathsMock: vi.fn(),
   AgencyRoleErrorMock: class extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
       super(message)
@@ -24,9 +23,9 @@ vi.mock("@/domains/_shared/current-agency", () => ({
   requireAgencyAdminRole: (msg?: string) => requireContextMock(msg),
   AgencyRoleError: AgencyRoleErrorMock,
 }))
-vi.mock("next/cache", () => ({
-  revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
-  revalidateTag: (...args: unknown[]) => revalidateTagMock(...args),
+vi.mock("@/domains/_shared/cache-tags", () => ({
+  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
+    invalidateSubmissionAffectedPathsMock(...args),
 }))
 vi.mock("@/domains/leads/repositories/travelers", () => ({
   findTravelerByEmailOrPhone: (...args: unknown[]) => findTravelerByEmailOrPhoneMock(...args),
@@ -83,8 +82,9 @@ describe("createManualLeadAction", () => {
       agency_id: "agency-1", full_name: "Maria Silva", email: "maria@x.com", phone: "11988881234",
     })
     expect(insertManualSubmissionMock).toHaveBeenCalled()
-    expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${validInput.trip_group_id}`, "layout")
-    expect(revalidateTagMock).toHaveBeenCalledWith(`metrics:trip:${validInput.trip_group_id}`, "max")
+    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({
+      tripId: validInput.trip_group_id,
+    })
   })
 
   it("returns needs_confirmation when a match is found and no confirm payload", async () => {

@@ -1,8 +1,40 @@
-export default function ClientesPage() {
+import type { Metadata } from "next"
+import { PageHeader } from "@/components/layouts/page-header"
+import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
+import { loadCustomersDirectory } from "@/domains/travelers/server"
+import { ClientesList } from "@/views/clientes/list/ClientesList"
+
+export const metadata: Metadata = {
+  title: "Clientes · TripKit",
+}
+
+export default async function ClientesPage() {
+  const agencyId = await getCurrentAgencyId()
+  if (!agencyId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Clientes"
+          description="Nenhuma agência ativa para esta conta."
+        />
+      </div>
+    )
+  }
+
+  const initialPage = await loadCustomersDirectory({ agencyId })
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
-      <p className="text-muted-foreground">Em breve.</p>
+    <div className="space-y-6 md:space-y-7">
+      <PageHeader
+        title="Clientes"
+        description={
+          initialPage.totalCount > 0
+            ? `${initialPage.totalCount} cliente${initialPage.totalCount === 1 ? "" : "s"} registrado${initialPage.totalCount === 1 ? "" : "s"}.`
+            : "Seus clientes e leads aparecem aqui."
+        }
+        hidePrimaryAction
+      />
+      <ClientesList initialPage={initialPage} />
     </div>
   )
 }

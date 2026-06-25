@@ -2,13 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, Users, Wallet, UserCircle } from "lucide-react"
+import { LayoutDashboard, Users, Wallet, UserCircle, Contact } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/trips", label: "Viagens", icon: Users },
+  { href: "/clientes", label: "Clientes", icon: Contact },
   { href: "/receivables", label: "Recebíveis", icon: Wallet },
   { href: "/settings/agency", label: "Conta", icon: UserCircle },
 ]

@@ -2,14 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const createClientMock = vi.fn()
 const getCurrentUserIdMock = vi.fn()
-const revalidatePathMock = vi.fn()
-const revalidateTagMock = vi.fn()
+const invalidateSubmissionAffectedPathsMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 
-vi.mock("next/cache", () => ({
-  revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
-  revalidateTag: (...args: unknown[]) => revalidateTagMock(...args),
+vi.mock("@/domains/_shared/cache-tags", () => ({
+  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
+    invalidateSubmissionAffectedPathsMock(...args),
 }))
 
 vi.mock("@/integrations/supabase/server", () => ({
@@ -25,9 +24,10 @@ import { bulkUpdateSubmissionStatusAction } from "../actions"
 const TRIP_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 const SUB_1 = "11111111-1111-4111-8111-111111111111"
 const SUB_2 = "22222222-2222-4222-8222-222222222222"
+const AGENCY_ID = "agency-uuid-1"
 
 function setupSupabaseMock() {
-  const inResult = { data: [{ id: SUB_1, status: "new" }], error: null }
+  const inResult = { data: [{ id: SUB_1, status: "new", trip_groups: { agency_id: AGENCY_ID } }], error: null }
   const updateResult = { error: null }
   const insertResult = { error: null }
 
@@ -53,8 +53,7 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
   beforeEach(() => {
     createClientMock.mockReset()
     getCurrentUserIdMock.mockReset()
-    revalidatePathMock.mockReset()
-    revalidateTagMock.mockReset()
+    invalidateSubmissionAffectedPathsMock.mockReset()
     getCurrentUserIdMock.mockResolvedValue("user-1")
   })
 
@@ -103,8 +102,9 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
   it("accepts a valid bulk payload and revalidates the trip path and metric tags", async () => {
     setupSupabaseMock()
     await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
-    expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${TRIP_ID}`, "layout")
-    expect(revalidateTagMock).toHaveBeenCalledWith(`metrics:trip:${TRIP_ID}`, "max")
+    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({
+      tripId: TRIP_ID,
+    })
   })
 
   it("never throws the raw Supabase error to the caller (logs server-side instead)", async () => {

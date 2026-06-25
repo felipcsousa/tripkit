@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
+import { invalidateSubmissionAffectedPaths } from "@/domains/_shared/cache-tags"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import {
@@ -69,13 +69,10 @@ export async function submitPublicInterestAction(
   }
 
   // The RPC writes to trip_submissions + submission_status_history.
-  // Resolve the trip_group_id + agency_id from the new submission so we
-  // can invalidate the exact cache tags. Next.js `revalidateTag` does
-  // exact-string matching (no glob), so a literal "metrics:agency:*"
-  // would never match the `metrics:agency:${agencyId}` tag the dashboard
-  // registers. Cache invalidation is best-effort: the submission itself
-  // already succeeded, so a lookup failure must not turn a success into
-  // an error.
+  // Re-fetch trip_group_id + agency_id from the new submission so we
+  // can revalidate the trip and agency paths. Invalidating is
+  // best-effort: the submission itself already succeeded, so a lookup
+  // failure must not turn a success into an error.
   try {
     const { data: ctx } = await supabase
       .from("trip_submissions")
@@ -88,10 +85,12 @@ export async function submitPublicInterestAction(
     const agencyId = row?.trip_groups?.agency_id
     const tripId = row?.trip_group_id
 
-    if (agencyId) revalidateTag(`metrics:agency:${agencyId}`, "max")
-    if (tripId) {
-      revalidateTag(`metrics:trip:${tripId}`, "max")
-      revalidatePath(`/trips/${tripId}`, "layout")
+    if (agencyId) {
+      try {
+        invalidateSubmissionAffectedPaths({ tripId })
+      } catch (innerErr) {
+        console.error("[submitPublicInterestAction] cache invalidation failed", innerErr)
+      }
     }
   } catch (err) {
     console.error("[submitPublicInterestAction] cache invalidation lookup failed", err)
@@ -174,9 +173,7 @@ export async function createManualLeadAction(
       created_by_user_id: userId,
     })
 
-    revalidatePath(`/trips/${input.trip_group_id}`, "layout")
-    revalidateTag(`metrics:trip:${input.trip_group_id}`, "max")
-    revalidateTag(`metrics:agency:${agencyId}`, "max")
+    invalidateSubmissionAffectedPaths({ tripId: input.trip_group_id })
 
     return { ok: true as const }
   })
@@ -266,9 +263,9 @@ export async function updateSubmissionStatusAction(submissionId: string, formDat
   const agencyId = row?.trip_groups?.agency_id
   const tripId = row?.trip_group_id
 
-  if (agencyId) revalidateTag(`metrics:agency:${agencyId}`, "max")
-  if (tripId) revalidateTag(`metrics:trip:${tripId}`, "max")
-  if (tripId) revalidatePath(`/trips/${tripId}`, "layout")
+  if (agencyId) {
+    invalidateSubmissionAffectedPaths({ tripId })
+  }
 }
 
 export async function bulkUpdateSubmissionStatusAction(
@@ -328,7 +325,7 @@ export async function bulkUpdateSubmissionStatusAction(
       throw new Error("Nao foi possivel registrar todas as alteracoes.")
     }
   }
-  if (agencyId) revalidateTag(`metrics:agency:${agencyId}`, "max")
-  revalidateTag(`metrics:trip:${parsed.tripId}`, "max")
-  revalidatePath(`/trips/${parsed.tripId}`, "layout")
+  if (agencyId) {
+    invalidateSubmissionAffectedPaths({ tripId: parsed.tripId })
+  }
 }
