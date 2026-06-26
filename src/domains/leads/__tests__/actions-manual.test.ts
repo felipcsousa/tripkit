@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, findTravelerByEmailOrPhoneMock, upsertTravelerMock, insertManualSubmissionMock, invalidateSubmissionAffectedPathsMock, AgencyRoleErrorMock } = vi.hoisted(() => ({
+const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, findTravelerByEmailOrPhoneMock, upsertTravelerMock, insertManualSubmissionMock, invalidateCustomerAffectedPathsMock, AgencyRoleErrorMock } = vi.hoisted(() => ({
   requireContextMock: vi.fn(),
   getCurrentUserIdMock: vi.fn(),
   getTripGroupForAgencyMock: vi.fn(),
   findTravelerByEmailOrPhoneMock: vi.fn(),
   upsertTravelerMock: vi.fn(),
   insertManualSubmissionMock: vi.fn(),
-  invalidateSubmissionAffectedPathsMock: vi.fn(),
+  invalidateCustomerAffectedPathsMock: vi.fn(),
   AgencyRoleErrorMock: class extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
       super(message)
@@ -17,6 +17,9 @@ const { requireContextMock, getCurrentUserIdMock, getTripGroupForAgencyMock, fin
 }))
 
 vi.mock("server-only", () => ({}))
+vi.mock("@/domains/_shared/errors", () => ({
+  AgencyRoleError: AgencyRoleErrorMock,
+}))
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => getCurrentUserIdMock(),
   requireAgencyContext: (msg?: string) => requireContextMock(msg),
@@ -24,8 +27,8 @@ vi.mock("@/domains/_shared/current-agency", () => ({
   AgencyRoleError: AgencyRoleErrorMock,
 }))
 vi.mock("@/domains/_shared/cache-tags", () => ({
-  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
-    invalidateSubmissionAffectedPathsMock(...args),
+  invalidateCustomerAffectedPaths: (...args: unknown[]) =>
+    invalidateCustomerAffectedPathsMock(...args),
 }))
 vi.mock("@/domains/leads/repositories/travelers", () => ({
   findTravelerByEmailOrPhone: (...args: unknown[]) => findTravelerByEmailOrPhoneMock(...args),
@@ -47,6 +50,7 @@ vi.mock("@/domains/trips/services/trip-groups", async () => {
 import { createManualLeadAction } from "../actions"
 
 const validInput = {
+  kind: "first" as const,
   trip_group_id: "11111111-1111-4111-8111-111111111111",
   fixed: {
     full_name: "Maria Silva",
@@ -69,6 +73,20 @@ describe("createManualLeadAction", () => {
     insertManualSubmissionMock.mockResolvedValue({ id: "sub-1" })
   })
 
+  it("rejects a payload missing the kind discriminator", async () => {
+    findTravelerByEmailOrPhoneMock.mockResolvedValue([])
+    upsertTravelerMock.mockResolvedValue({
+      id: "new-trav", agency_id: "agency-1", full_name: "Maria Silva", email: "maria@x.com", phone: "11988881234", created_at: "", updated_at: "",
+    })
+
+    const result = await createManualLeadAction({
+      trip_group_id: validInput.trip_group_id,
+      fixed: validInput.fixed,
+      custom: {},
+    })
+    expect(result).not.toEqual({ ok: true })
+  })
+
   it("creates new traveler + new submission when no match exists", async () => {
     findTravelerByEmailOrPhoneMock.mockResolvedValue([])
     upsertTravelerMock.mockResolvedValue({
@@ -82,7 +100,7 @@ describe("createManualLeadAction", () => {
       agency_id: "agency-1", full_name: "Maria Silva", email: "maria@x.com", phone: "11988881234",
     })
     expect(insertManualSubmissionMock).toHaveBeenCalled()
-    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({
       tripId: validInput.trip_group_id,
     })
   })
@@ -109,6 +127,7 @@ describe("createManualLeadAction", () => {
 
     const result = await createManualLeadAction({
       ...validInput,
+      kind: "confirm" as const,
       confirm_reuse_traveler_id: "44444444-4444-4444-8444-444444444444",
       sync_traveler_fields: false,
     })
@@ -125,6 +144,7 @@ describe("createManualLeadAction", () => {
 
     await createManualLeadAction({
       ...validInput,
+      kind: "confirm" as const,
       confirm_reuse_traveler_id: "44444444-4444-4444-8444-444444444444",
       sync_traveler_fields: true,
     })
@@ -143,6 +163,7 @@ describe("createManualLeadAction", () => {
 
     const result = await createManualLeadAction({
       ...validInput,
+      kind: "confirm" as const,
       confirm_reuse_traveler_id: "33333333-3333-4333-8333-333333333333",
       sync_traveler_fields: false,
     })

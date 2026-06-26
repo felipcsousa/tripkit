@@ -19,6 +19,7 @@ export {
   lossReasonLabel,
   contactMethodLabel,
   type LeadStage,
+  type LeadStageKey,
 } from "./services/lead-pipeline"
 export { validateRequiredCustomFields, type PublicCustomField } from "./services/public-submission"
 export type { SubmissionWithTraveler } from "./repositories/submissions"

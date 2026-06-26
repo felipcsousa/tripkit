@@ -56,3 +56,22 @@ export const markInstallmentPaidSchema = z.object({
 })
 
 export type MarkInstallmentPaidInput = z.infer<typeof markInstallmentPaidSchema>
+
+export const InstallmentListItemSchema = z.object({
+  id: z.string().uuid().max(64),
+  tripGroupId: z.string().uuid().max(64),
+  tripName: z.string().max(200),
+  paymentPlanId: z.string().uuid().max(64),
+  position: z.number().int().min(1).max(360),
+  dueDate: z.string().max(40),
+  // Same ceiling as the upstream positiveCents (1e11 cents = R$ 1B) so a
+  // roundtrip between InstallmentListItemSchema and installmentSchema
+  // can't reject a value the other accepted.
+  amountCents: z.number().int().min(0).max(1_000_000_000_00),
+  effectiveStatus: z.enum(["pending", "paid", "overdue", "canceled"]),
+  currency: z.string().length(3),
+  paidAmountCents: z.number().int().min(0).max(1_000_000_000_00).nullable(),
+  paidAt: z.string().max(40).nullable(),
+})
+
+export type InstallmentListItem = z.infer<typeof InstallmentListItemSchema>

@@ -1,7 +1,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { invalidateSubmissionAffectedPaths } from "@/domains/_shared/cache-tags"
+import {
+  invalidateCustomerAffectedPaths,
+} from "@/domains/_shared/cache-tags"
+import {
+  type ActionResult,
+  isActionError,
+} from "@/domains/_shared/action-result"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { markInstallmentPaidSchema, type MarkInstallmentPaidInput } from "@/domains/payments/schemas/installment"
 import { updateInstallmentAsPaid } from "@/domains/payments/repositories/payment-installments"
@@ -13,9 +19,8 @@ import {
   PaymentValidationError,
 } from "@/domains/payments/errors"
 
-export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | { ok: false; error: string }
+export type { ActionResult }
+export { isActionError }
 
 const STATIC_ERRORS = {
   unauthenticated: "Você precisa estar logado.",
@@ -65,8 +70,7 @@ export async function payInstallment(
       notes: parsed.data.notes ?? null,
     })
     revalidatePath("/receivables")
-    revalidatePath("/dashboard")
-    invalidateSubmissionAffectedPaths({})
+    invalidateCustomerAffectedPaths({})
     return { ok: true, data: { installmentId: parsed.data.installmentId } }
   } catch (e) {
     console.error("[payInstallment] update failed", e)

@@ -1,5 +1,6 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
+import type { SubmissionStatus } from "../schemas/submission"
 
 interface SubmissionRow {
   id: string
@@ -7,7 +8,7 @@ interface SubmissionRow {
   traveler_id: string
   party_size: number
   notes: string | null
-  status: string
+  status: SubmissionStatus
   custom_field_values: Record<string, unknown>
   submitted_at: string
   created_at: string
@@ -18,6 +19,33 @@ interface SubmissionRow {
 
 export interface SubmissionWithTraveler extends SubmissionRow {
   travelers: { id: string; full_name: string; email: string; phone: string }
+}
+
+/**
+ * Projection used by Customer 360 detail. Wider than
+ * `SubmissionWithTraveler` because it carries the joined `trip_group`
+ * columns the detail adapter needs to render real trip name / dates /
+ * status / destination / price instead of inventing hardcoded values.
+ *
+ * Note: `trip_group.status` is typed `string` (matches the Supabase Row)
+ * rather than the stricter `TripGroupStatus` literal union. The adapter
+ * does the narrowing: unrecognized strings surface as `null` and the
+ * panel renders "—" rather than the wrong literal.
+ */
+export interface SubmissionForDetailRow extends SubmissionRow {
+  travelers: { id: string; full_name: string; email: string; phone: string }
+  trip_group: {
+    id: string
+    name: string
+    slug: string
+    agency_id: string
+    departure_date: string
+    return_date: string
+    status: string
+    destination: string
+    total_spots: number
+    price_per_person_cents: number
+  }
 }
 
 export async function selectSubmissionsByTrip(tripGroupId: string): Promise<SubmissionWithTraveler[]> {
@@ -70,6 +98,88 @@ export async function selectSubmissionById(id: string): Promise<SubmissionWithTr
     .single()
   if (error) throw error
   return data as SubmissionWithTraveler
+}
+
+export async function selectSubmissionsForTraveler(
+  agencyId: string,
+  travelerId: string,
+  options: { limit?: number } = {}
+): Promise<SubmissionForDetailRow[]> {
+  const limit = options.limit ?? 50
+  const supabase = await createClient()
+  // Projects the trip_group columns the Customer 360 detail adapter
+  // needs: name/slug/departure_date/return_date for dates and href,
+  // status/destination/total_spots/price_per_person_cents so the
+  // Viagens panel shows real values instead of inventing "draft" / "" / 0.
+  // trip_groups!inner keeps the agency_id filter honest (rows from a
+  // different agency would silently drop, which is the desired scoping).
+  const { data, error } = await supabase
+    .from("trip_submissions")
+    .select(
+      "*, travelers(*), trip_group:trip_groups!inner(id, name, slug, agency_id, departure_date, return_date, status, destination, total_spots, price_per_person_cents)"
+    )
+    .eq("traveler_id", travelerId)
+    .eq("trip_group.agency_id", agencyId)
+    .order("submitted_at", { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []) as SubmissionForDetailRow[]
+}
+
+/**
+ * Minimal projection used by action callers that only need the
+ * traveler + trip + agency context to fan out cache invalidation
+ * (trip-scoped path revalidation + traveler-scoped tag revalidation).
+ */
+export interface SubmissionContext {
+  traveler_id: string
+  trip_group_id: string
+  trip_groups: { agency_id: string }
+}
+
+export async function selectSubmissionContext(
+  submissionId: string
+): Promise<SubmissionContext | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trip_submissions")
+    .select("traveler_id, trip_group_id, trip_groups(agency_id)")
+    .eq("id", submissionId)
+    .single()
+  if (error) throw error
+  return (data ?? null) as unknown as SubmissionContext | null
+}
+
+/**
+ * Bulk projection: every submission that needs invalidation after a
+ * status change. Used by `bulkUpdateSubmissionStatusAction` so it can
+ * invalidate exactly the travelers it touched.
+ */
+export interface BulkSubmissionRow {
+  id: string
+  status: string
+  traveler_id: string
+  trip_groups: { agency_id: string }
+}
+
+export async function selectBulkSubmissionRows(
+  submissionIds: string[]
+): Promise<BulkSubmissionRow[]> {
+  // Defense-in-depth size cap. The Zod schema
+  // (bulkUpdateSubmissionStatusSchema) caps at 200 ids for the action
+  // path; we mirror the SQL function's 1000-id ceiling here so any
+  // future internal caller (e.g. a reconciliation job) can't blast an
+  // unbounded array at PostgREST.
+  if (submissionIds.length > 1000) {
+    throw new Error("Too many submission ids (max 1000).")
+  }
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trip_submissions")
+    .select("id, status, traveler_id, trip_groups(agency_id)")
+    .in("id", submissionIds)
+  if (error) throw error
+  return (data ?? []) as unknown as BulkSubmissionRow[]
 }
 
 export async function getSubmissionStats(

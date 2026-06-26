@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
-import { loadCustomerDetail } from "@/domains/travelers/server"
-import { ClienteDetail } from "@/views/clientes/detail/ClienteDetail"
+import { loadCustomerFullDetail } from "@/domains/travelers/server"
+import { CustomerDetailView } from "@/components/customers/customer-detail-view"
+import { toCustomerDetailViewModel } from "@/components/customers/customer-detail-adapters"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -17,8 +18,10 @@ export default async function ClienteDetailPage({ params }: PageProps) {
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) notFound()
 
-  const detail = await loadCustomerDetail(id, agencyId)
+  const detail = await loadCustomerFullDetail(agencyId, id)
   if (!detail) notFound()
 
-  return <ClienteDetail detail={detail} />
+  const viewModel = toCustomerDetailViewModel({ detail })
+
+  return <CustomerDetailView model={viewModel} />
 }

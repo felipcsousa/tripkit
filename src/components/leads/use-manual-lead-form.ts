@@ -33,6 +33,7 @@ const EMPTY_STATE: ManualLeadFormState = {
 
 function buildFirstPayload(tripGroupId: string, state: ManualLeadFormState): ManualLeadFirstStepInput {
   return {
+    kind: "first",
     trip_group_id: tripGroupId,
     fixed: {
       full_name: state.fullName,
@@ -53,6 +54,7 @@ function buildConfirmPayload(
 ): ManualLeadConfirmInput {
   return {
     ...buildFirstPayload(tripGroupId, state),
+    kind: "confirm",
     confirm_reuse_traveler_id: candidate.id,
     sync_traveler_fields: sync,
   }

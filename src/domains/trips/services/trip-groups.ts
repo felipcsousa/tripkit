@@ -63,7 +63,7 @@ export async function createTripGroupDraft(input: {
       return row
     } catch (err) {
       const code = (err as { code?: string }).code
-      if (code !== "23505" || attempt === 4) throw new Error("slug_collision")
+      if (code !== "23505") throw err
     }
   }
   throw new Error("slug_collision")

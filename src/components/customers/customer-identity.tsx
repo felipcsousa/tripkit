@@ -1,6 +1,6 @@
-import Link from "next/link"
-import { Mail, MessageCircle, Phone } from "lucide-react"
 import type { CustomerView } from "@/domains/travelers"
+import { formatPhone, formatBRLFromCents, formatRelativeTime } from "@/lib/format"
+import { buildMailHref, buildTelHref } from "./customer-contact-links"
 
 interface CustomerIdentityProps {
   customer: CustomerView
@@ -9,62 +9,56 @@ interface CustomerIdentityProps {
 export function CustomerIdentity({ customer }: CustomerIdentityProps) {
   const firstName = customer.fullName.split(" ")[0] ?? customer.fullName
   const avatarInitial = firstName.charAt(0).toUpperCase()
-  const waText = encodeURIComponent(
-    `Olá ${firstName}, aqui é da agência.`,
-  )
+  const mailHref = buildMailHref(customer)
+  const telHref = buildTelHref(customer)
+  const hasRevenue = customer.lifetimeRevenueCents > 0
 
   return (
     <section
-      aria-labelledby="customer-identity-title"
-      className="rounded-2xl bg-card p-5"
+      aria-label="Dados do cliente"
+      className="rounded-2xl bg-card px-5 py-4 md:px-6"
     >
       <div className="flex items-center gap-4">
         <div
           aria-hidden="true"
-          className="flex size-12 items-center justify-center rounded-xl bg-muted text-base font-semibold text-foreground"
+          className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-base font-semibold text-foreground"
         >
           {avatarInitial}
         </div>
-        <div className="min-w-0">
-          <h2
-            id="customer-identity-title"
-            className="text-base font-semibold text-foreground"
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-foreground">{customer.fullName}</p>
+          <a
+            href={mailHref}
+            className="mt-0.5 block truncate text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
           >
-            {customer.fullName}
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{customer.email}</p>
-          {customer.phone && (
-            <p className="mt-0.5 text-sm text-muted-foreground">{customer.phone}</p>
+            {customer.email}
+          </a>
+          {telHref && (
+            <a
+              href={telHref}
+              className="mt-0.5 block truncate text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              {formatPhone(customer.phone)}
+            </a>
           )}
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`mailto:${customer.email}`}
-          aria-label="Enviar e-mail"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted md:min-h-9"
-        >
-          <Mail className="size-3.5" /> E-mail
-        </Link>
-        {customer.phone && (
-          <Link
-            href={`tel:${customer.phone.replace(/\s/g, "")}`}
-            aria-label="Ligar"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted md:min-h-9"
-          >
-            <Phone className="size-3.5" /> Ligar
-          </Link>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle pt-3 text-xs text-muted-foreground">
+        {hasRevenue && (
+          <span>
+            <span className="font-semibold text-foreground">{formatBRLFromCents(customer.lifetimeRevenueCents)}</span> recebido
+          </span>
         )}
-        {customer.phone && (
-          <Link
-            href={`https://wa.me/${customer.phone.replace(/\D/g, "")}?text=${waText}`}
-            aria-label="Abrir conversa no WhatsApp"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted md:min-h-9"
-          >
-            <MessageCircle className="size-3.5" /> WhatsApp
-          </Link>
+        {customer.submissionsCount > 0 && (
+          <span>
+            <span className="font-semibold text-foreground">{customer.submissionsCount}</span> {customer.submissionsCount === 1 ? "inscrição" : "inscrições"}
+          </span>
+        )}
+        {customer.lastActivityAt && (
+          <span>
+            Ativo <span className="font-medium text-foreground">{formatRelativeTime(customer.lastActivityAt)}</span>
+          </span>
         )}
       </div>
     </section>

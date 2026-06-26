@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 
 interface PanelProps {
   title?: ReactNode
+  description?: ReactNode
   counter?: ReactNode
   action?: ReactNode
   children: ReactNode
@@ -11,8 +12,8 @@ interface PanelProps {
   flush?: boolean
 }
 
-export function Panel({ title, counter, action, children, className, bodyClassName, flush = false }: PanelProps) {
-  const hasHeader = title || counter || action
+export function Panel({ title, description, counter, action, children, className, bodyClassName, flush = false }: PanelProps) {
+  const hasHeader = title || counter || action || description
   return (
     <section
       className={cn(
@@ -35,10 +36,13 @@ export function Panel({ title, counter, action, children, className, bodyClassNa
               </h2>
             )}
             {counter && (
-              <span className="text-xs tabular-nums text-muted-foreground">{counter}</span>
+              <span data-testid="panel-counter" className="text-xs tabular-nums text-muted-foreground">{counter}</span>
             )}
           </div>
           {action && <div className="flex items-center gap-3">{action}</div>}
+          {description && (
+            <p className="basis-full text-xs text-muted-foreground">{description}</p>
+          )}
         </header>
       )}
       <div className={cn("px-5 py-4", !flush && "md:px-0", bodyClassName)}>{children}</div>

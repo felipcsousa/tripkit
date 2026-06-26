@@ -63,3 +63,25 @@ export function validateStatusMetadata(
   if (!schema) throw new Error(`Unknown status: ${toStatus}`)
   return schema.parse(metadata) as Record<string, unknown>
 }
+
+export const SubmissionListItemSchema = z.object({
+  id: z.string().uuid().max(64),
+  tripGroupId: z.string().uuid().max(64),
+  tripName: z.string().max(200),
+  tripSlug: z.string().max(120),
+  status: submissionStatusEnum,
+  partySize: z.number().int().min(1).max(50),
+  // Accept both `Z` (tests) and `+HH:MM` (Supabase production values
+  // like `2026-06-24T11:51:59.309347+00:00`). Without `{ offset: true }`
+  // the schema silently drops every real submission and the Submissões
+  // panel renders the empty state. `.max(40)` is chained BEFORE the
+  // format check per AGENTS.md (defensive cap to fail fast on
+  // oversized input and prevent ReDoS on the regex underneath
+  // `.datetime({ offset: true })`).
+  submittedAt: z.string().max(40).datetime({ offset: true }),
+  // Tightened from `z.string().max(40)` to match the SubmissionRow.source
+  // enum — anything else is a contract mismatch worth rejecting.
+  source: z.enum(["public_form", "manual"]),
+})
+
+export type SubmissionListItem = z.infer<typeof SubmissionListItemSchema>

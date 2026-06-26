@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-const tripGroupStatusSchema = z.enum([
+export const tripGroupStatusSchema = z.enum([
   "draft",
   "capturing",
   "negotiating",

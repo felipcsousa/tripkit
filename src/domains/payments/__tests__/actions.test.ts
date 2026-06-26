@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 const createClientMock = vi.fn()
 const getCurrentAgencyIdMock = vi.fn()
 const revalidatePathMock = vi.fn()
-const invalidateSubmissionAffectedPathsMock = vi.fn()
+const invalidateCustomerAffectedPathsMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
@@ -16,8 +16,8 @@ vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
 }))
 vi.mock("@/domains/_shared/cache-tags", () => ({
-  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
-    invalidateSubmissionAffectedPathsMock(...args),
+  invalidateCustomerAffectedPaths: (...args: unknown[]) =>
+    invalidateCustomerAffectedPathsMock(...args),
 }))
 
 import { payInstallment } from "@/domains/payments/actions"
@@ -32,23 +32,32 @@ interface MockClient {
 function makeClient(opts: {
   amountCents?: number | null
   throwOnUpdateEq?: unknown
+  travelerId?: string | null
 } = {}): MockClient {
-  const { amountCents = 100_00, throwOnUpdateEq } = opts
+  const { amountCents = 100_00, throwOnUpdateEq, travelerId = null } = opts
   const selectSingle = vi
     .fn()
     .mockResolvedValue({ data: { amount_cents: amountCents }, error: null })
-  // The select chain is `.eq().eq().single()` (id + agency filter). The mock
-  // returns `this`-like objects so additional `.eq` calls remain chainable
-  // until `.single()` is finally invoked.
-  const selectEq2 = vi.fn().mockReturnValue({ single: selectSingle })
-  const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2 })
+  const selectMaybeSingle = vi
+    .fn()
+    .mockResolvedValue({ data: { traveler_id: travelerId }, error: null })
+  // Two query shapes are used across `payInstallment`:
+  //   1. read paid installment: `.select().eq().eq().single()`
+  //   2. lookup traveler for cache invalidation: `.select().eq().maybeSingle()`
+  // Both chains share a terminal `{ single, maybeSingle }` so the mock
+  // works regardless of which `.eq()` depth the code stops at.
+  const terminal = { single: selectSingle, maybeSingle: selectMaybeSingle }
+  const selectEq2 = vi.fn().mockReturnValue(terminal)
+  const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2, ...terminal })
   const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
 
-  const updateEq2 = vi.fn().mockImplementation(() => {
+  // The update is constrained by a single `.eq("id", ...)` — the agency
+  // gate is the read, so the update does not repeat the embedded agency
+  // filter. `throwOnUpdateEq` fires on that sole update `.eq`.
+  const updateEq1 = vi.fn().mockImplementation(() => {
     if (throwOnUpdateEq) throw throwOnUpdateEq
     return Promise.resolve({ error: null })
   })
-  const updateEq1 = vi.fn().mockReturnValue({ eq: updateEq2 })
   const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
 
   const from = vi.fn().mockReturnValue({
@@ -65,7 +74,11 @@ describe("payInstallment action", () => {
     createClientMock.mockImplementation(() => makeClient())
   })
 
-  it("marks installment as paid and revalidates /receivables + /dashboard", async () => {
+  it("marks installment as paid and revalidates /receivables + delegates dashboard invalidation to the cache-tags helper", async () => {
+    // /dashboard is no longer revalidated explicitly here — the cache-tags
+    // helper covers it (revalidatePath("/dashboard", "layout")). payInstallment
+    // keeps the explicit /receivables path because that's the receipt
+    // detail screen the merchant just submitted from.
     const result = await payInstallment({
       installmentId: INSTALLMENT_ID,
       paidMethod: "pix",
@@ -76,8 +89,38 @@ describe("payInstallment action", () => {
       expect(result.data.installmentId).toBe(INSTALLMENT_ID)
     }
     expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
-    expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard")
-    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({})
+    expect(revalidatePathMock).not.toHaveBeenCalledWith("/dashboard")
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
+  })
+
+  it("does not call any per-traveler cache invalidator (YAGNI removal)", async () => {
+    // Regression for the YAGNI removal: invalidateTravelerAffectedTags
+    // was deleted because no repository wraps a query in unstable_cache
+    // with those tags (cookies() inside the cache scope is forbidden in
+    // Next 16). payInstallment must invalidate the path layer only.
+    const selectSingle = vi.fn().mockResolvedValue({
+      data: { amount_cents: 100_00, traveler_id: "trav-99" },
+      error: null,
+    })
+    const terminal = { single: selectSingle }
+    const selectEq2 = vi.fn().mockReturnValue(terminal)
+    const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2, ...terminal })
+    const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
+    const updateEq1 = vi.fn().mockResolvedValue({ error: null })
+    const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
+    const fromMock = vi.fn().mockReturnValue({
+      select: selectMock,
+      update: updateMock,
+    })
+    createClientMock.mockImplementation(() => ({ from: fromMock }))
+
+    const result = await payInstallment({ installmentId: INSTALLMENT_ID, paidMethod: "pix" })
+    expect(result.ok).toBe(true)
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
+    // Only ONE select call is issued (the read inside the repository);
+    // the previous lookup that re-read the installment just for
+    // traveler_id is gone.
+    expect(selectMock).toHaveBeenCalledTimes(1)
   })
 
   it("forwards agencyId to the repository for defense-in-depth", async () => {
@@ -87,8 +130,7 @@ describe("payInstallment action", () => {
     const selectEq2 = vi.fn().mockReturnValue({ single: selectSingle })
     const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2 })
     const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
-    const updateEq2 = vi.fn().mockResolvedValue({ error: null })
-    const updateEq1 = vi.fn().mockReturnValue({ eq: updateEq2 })
+    const updateEq1 = vi.fn().mockResolvedValue({ error: null })
     const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
     const fromMock = vi.fn().mockReturnValue({
       select: selectMock,

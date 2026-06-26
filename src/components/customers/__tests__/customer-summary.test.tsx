@@ -77,4 +77,30 @@ describe("<CustomerSummary />", () => {
     // createdAt is older than 30 days, so status is 'recorrente'.
     expect(screen.getAllByText("Recorrente").length).toBeGreaterThan(0)
   })
+
+  it("list-row formats the lastActivityAt date when present (formatDate branch)", () => {
+    render(
+      <CustomerSummary
+        customer={toCustomerListViewFromCustomerView(base)}
+        variant="list-row"
+      />,
+    )
+    // Base has lastActivityAt="2026-06-10T00:00:00.000Z" — the date format
+    // helper should produce a localized BR date, NOT the em-dash fallback.
+    expect(screen.queryByText("—")).not.toBeInTheDocument()
+    // formatDate("2026-06-10") renders "10 de jun." in pt-BR. Assert the
+    // day + month fragments are both present, so the assertion fails
+    // loudly if formatDate is ever swapped for an ISO-only renderer.
+    expect(screen.getByText(/10.*jun/i)).toBeInTheDocument()
+  })
+
+  it("mobile-card formats the lastActivityAt date when present", () => {
+    render(
+      <CustomerSummary
+        customer={toCustomerListViewFromCustomerView(base)}
+        variant="mobile-card"
+      />,
+    )
+    expect(screen.queryByText(/última em —/)).not.toBeInTheDocument()
+  })
 })

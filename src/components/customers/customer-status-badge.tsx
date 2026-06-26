@@ -8,13 +8,21 @@ const LABEL: Record<CustomerStatus, string> = {
   vip: "VIP",
 }
 
-const VARIANT: Record<CustomerStatus, "default" | "secondary" | "outline" | "destructive"> = {
-  novo: "secondary",
-  recorrente: "outline",
-  "em-viagem": "default",
-  vip: "default",
+const STATUS_BADGE: Record<
+  CustomerStatus,
+  { variant: "secondary" | "outline"; className?: string }
+> = {
+  novo: { variant: "secondary" },
+  recorrente: { variant: "outline" },
+  "em-viagem": { variant: "secondary", className: "bg-success-container text-success" },
+  vip: { variant: "secondary", className: "bg-info-container text-info" },
 }
 
 export function CustomerStatusBadge({ status }: { status: CustomerStatus }) {
-  return <Badge variant={VARIANT[status]}>{LABEL[status]}</Badge>
+  const config = STATUS_BADGE[status]
+  return (
+    <Badge variant={config.variant} className={config.className}>
+      {LABEL[status]}
+    </Badge>
+  )
 }

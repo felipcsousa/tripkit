@@ -6,6 +6,7 @@ import { CheckCircle2 } from "lucide-react"
 import { type FormFieldRow, type FormFieldValue, type PublicTripGroup } from "@/domains/trips"
 import { publicSubmissionPayloadSchema } from "@/domains/leads"
 import { submitPublicInterestAction } from "@/domains/leads/actions"
+import { isActionError } from "@/domains/_shared/action-result"
 import { type PublicBranding } from "@/domains/agencies"
 import { formatPhoneBR } from "@/lib/contact"
 import { CustomFieldValuesSection } from "./custom-field-values-section"
@@ -71,7 +72,7 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
     }
     startTransition(async () => {
       const response = await submitPublicInterestAction(agencySlug, trip.slug, { fixed, custom: customValues })
-      if (!response.ok) {
+      if (isActionError(response)) {
         setServerError(response.error)
         return
       }

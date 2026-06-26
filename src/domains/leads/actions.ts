@@ -1,13 +1,14 @@
 "use server"
 
-import { invalidateSubmissionAffectedPaths } from "@/domains/_shared/cache-tags"
+import { invalidateCustomerAffectedPaths } from "@/domains/_shared/cache-tags"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import {
   getCurrentUserId,
   requireAgencyContext,
 } from "@/domains/_shared/current-agency"
-import { runAction } from "@/domains/_shared/action-result"
+import { runAction } from "@/domains/_shared/run-action"
+import type { ActionResult } from "@/domains/_shared/action-result"
 import {
   bulkUpdateSubmissionStatusSchema,
   updateSubmissionStatusSchema,
@@ -17,6 +18,7 @@ import {
 import {
   manualLeadFirstStepSchema,
   manualLeadConfirmSchema,
+  manualLeadKindSchema,
   type ManualLeadFirstStepInput,
   type ManualLeadConfirmInput,
 } from "./schemas/manual-lead"
@@ -25,7 +27,11 @@ import {
   upsertTraveler,
   type TravelerMatchCandidate,
 } from "./repositories/travelers"
-import { insertManualSubmission } from "./repositories/submissions"
+import {
+  insertManualSubmission,
+  selectBulkSubmissionRows,
+  selectSubmissionContext,
+} from "./repositories/submissions"
 import { getTripGroupForAgency } from "@/domains/trips/services/trip-groups"
 
 const ERRORS = {
@@ -36,6 +42,11 @@ const ERRORS = {
   TRAVELER_MISMATCH: "Traveler não encontrado ou não pertence à sua agência.",
   INVALID_PAYLOAD: "Verifique os campos e tente novamente.",
   SUBMIT_FAILED: "Não foi possível enviar. Tente novamente em instantes.",
+  INVALID_TRANSITION: "Dados inválidos para a transição.",
+  UPDATE_STATUS_FAILED: "Não foi possível atualizar o status.",
+  INVALID_BULK_SELECTION: "Seleção inválida para atualização em massa.",
+  BULK_UPDATE_FAILED: "Não foi possível atualizar todas as submissões.",
+  BULK_HISTORY_FAILED: "Não foi possível registrar todas as alterações.",
 } as const
 
 export type CreateManualLeadResult =
@@ -43,82 +54,65 @@ export type CreateManualLeadResult =
   | { needs_confirmation: true; candidate: TravelerMatchCandidate; all_matches: number }
   | { error: string }
 
-export type SubmitPublicInterestResult =
-  | { ok: true }
-  | { ok: false; error: string }
+export type SubmitPublicInterestResult = void | { error: string }
 
 export async function submitPublicInterestAction(
   agencySlug: string,
   tripSlug: string,
   payload: unknown
 ): Promise<SubmitPublicInterestResult> {
-  const parsed = publicSubmissionPayloadSchema.safeParse(payload)
-  if (!parsed.success) {
-    return { ok: false, error: ERRORS.INVALID_PAYLOAD }
-  }
-
-  const supabase = await createClient()
-  const { data: submissionId, error } = await supabase.rpc("submit_public_interest", {
-    p_agency_slug: agencySlug,
-    p_trip_slug: tripSlug,
-    p_payload: parsed.data,
-  })
-  if (error) {
-    console.error("[submitPublicInterestAction] rpc failed", error)
-    return { ok: false, error: ERRORS.SUBMIT_FAILED }
-  }
-
-  // The RPC writes to trip_submissions + submission_status_history.
-  // Re-fetch trip_group_id + agency_id from the new submission so we
-  // can revalidate the trip and agency paths. Invalidating is
-  // best-effort: the submission itself already succeeded, so a lookup
-  // failure must not turn a success into an error.
-  try {
-    const { data: ctx } = await supabase
-      .from("trip_submissions")
-      .select("trip_group_id, trip_groups(agency_id)")
-      .eq("id", submissionId)
-      .single()
-    const row = ctx as unknown as
-      | { trip_group_id: string; trip_groups: { agency_id: string } }
-      | null
-    const agencyId = row?.trip_groups?.agency_id
-    const tripId = row?.trip_group_id
-
-    if (agencyId) {
-      try {
-        invalidateSubmissionAffectedPaths({ tripId })
-      } catch (innerErr) {
-        console.error("[submitPublicInterestAction] cache invalidation failed", innerErr)
-      }
+  const result = await runAction("submitPublicInterestAction", async () => {
+    const parsed = publicSubmissionPayloadSchema.safeParse(payload)
+    if (!parsed.success) {
+      return { error: ERRORS.INVALID_PAYLOAD }
     }
-  } catch (err) {
-    console.error("[submitPublicInterestAction] cache invalidation lookup failed", err)
-  }
 
-  return { ok: true }
+    const supabase = await createClient()
+    const { data: submissionId, error } = await supabase.rpc("submit_public_interest", {
+      p_agency_slug: agencySlug,
+      p_trip_slug: tripSlug,
+      p_payload: parsed.data,
+    })
+    if (error) {
+      console.error("[submitPublicInterestAction] rpc failed", error)
+      return { error: ERRORS.SUBMIT_FAILED }
+    }
+
+    // The RPC writes to trip_submissions + submission_status_history.
+    // Re-fetch trip_group_id from the new submission so we can revalidate
+    // the trip path. Invalidating is best-effort: the submission itself
+    // already succeeded, so a lookup failure must not turn a success into
+    // an error.
+    const row = await selectSubmissionContext(submissionId).catch((err) => {
+      console.error("[submitPublicInterestAction] cache invalidation lookup failed", err)
+      return null
+    })
+    if (row?.trip_group_id) {
+      invalidateCustomerAffectedPaths({ tripId: row.trip_group_id })
+    }
+  })
+  return result
 }
 
 export async function createManualLeadAction(
   rawInput: unknown
 ): Promise<CreateManualLeadResult> {
   const result = await runAction("createManualLeadAction", async () => {
-    // Discriminate "first step" vs "confirm" by the shape of the payload,
-    // not by key sniffing. The schemas are .strict() so any unknown key
-    // (including the discriminator itself) would fail parsing.
-    const isConfirmRequest =
-      typeof rawInput === "object" &&
-      rawInput !== null &&
-      "confirm_reuse_traveler_id" in (rawInput as Record<string, unknown>) &&
-      "sync_traveler_fields" in (rawInput as Record<string, unknown>)
+    // Explicit discriminator: the client must send kind: "first" or
+    // kind: "confirm". This replaces the old shape-sniffing approach
+    // ("confirm_reuse_traveler_id" in rawInput) with a named field.
+    const kindResult = manualLeadKindSchema.safeParse(rawInput)
+    if (!kindResult.success) {
+      return { error: ERRORS.INVALID_PAYLOAD }
+    }
 
-    const input: ManualLeadFirstStepInput | ManualLeadConfirmInput = isConfirmRequest
-      ? manualLeadConfirmSchema.parse(rawInput)
-      : manualLeadFirstStepSchema.parse(rawInput)
-
-    const confirmInput: ManualLeadConfirmInput | null = isConfirmRequest
-      ? (input as ManualLeadConfirmInput)
-      : null
+    // Parse with the schema matching the discriminator so `input` is a
+    // proper discriminated union; TypeScript narrows on input.kind
+    // ("first" | "confirm") throughout the rest of the action.
+    const input =
+      kindResult.data.kind === "confirm"
+        ? manualLeadConfirmSchema.parse(rawInput)
+        : manualLeadFirstStepSchema.parse(rawInput)
 
     const ctx = await requireAgencyContext(ERRORS.FORBIDDEN)
     const userId = ctx.userId
@@ -142,7 +136,7 @@ export async function createManualLeadAction(
       .sort((a, b) => b.submission_count - a.submission_count)
     const topMatch = candidates[0]
 
-    if (topMatch && !isConfirmRequest) {
+    if (topMatch && input.kind === "first") {
       return {
         needs_confirmation: true as const,
         candidate: topMatch,
@@ -150,8 +144,8 @@ export async function createManualLeadAction(
       }
     }
 
-    if (isConfirmRequest && confirmInput) {
-      if (!topMatch || topMatch.id !== confirmInput.confirm_reuse_traveler_id) {
+    if (input.kind === "confirm") {
+      if (!topMatch || topMatch.id !== input.confirm_reuse_traveler_id) {
         return { error: ERRORS.TRAVELER_MISMATCH }
       }
     }
@@ -159,7 +153,6 @@ export async function createManualLeadAction(
     const travelerId = await resolveTravelerId({
       input,
       agencyId,
-      confirm: confirmInput,
       topMatch,
     })
     if ("error" in travelerId) return { error: travelerId.error }
@@ -173,7 +166,7 @@ export async function createManualLeadAction(
       created_by_user_id: userId,
     })
 
-    invalidateSubmissionAffectedPaths({ tripId: input.trip_group_id })
+    invalidateCustomerAffectedPaths({ tripId: input.trip_group_id })
 
     return { ok: true as const }
   })
@@ -183,18 +176,15 @@ export async function createManualLeadAction(
   return result
 }
 
-type ConfirmInput = ReturnType<typeof manualLeadConfirmSchema.parse>
-
 async function resolveTravelerId(args: {
-  input: ReturnType<typeof manualLeadFirstStepSchema.parse>
+  input: ManualLeadFirstStepInput | ManualLeadConfirmInput
   agencyId: string
-  confirm: ConfirmInput | null
   topMatch: TravelerMatchCandidate | undefined
 }): Promise<{ id: string } | { error: string }> {
-  const { input, agencyId, confirm, topMatch } = args
+  const { input, agencyId, topMatch } = args
   try {
-    if (topMatch && confirm) {
-      if (confirm.sync_traveler_fields) {
+    if (topMatch && input.kind === "confirm") {
+      if (input.sync_traveler_fields) {
         const updated = await upsertTraveler({
           id: topMatch.id,
           agency_id: agencyId,
@@ -222,50 +212,63 @@ async function resolveTravelerId(args: {
   }
 }
 
-export async function updateSubmissionStatusAction(submissionId: string, formData: FormData): Promise<void> {
-  const toStatus = String(formData.get("toStatus") ?? "")
-  const rawMetadata = formData.get("metadata")
-  const metadataJson = typeof rawMetadata === "string" && rawMetadata.length > 0 ? rawMetadata : "{}"
-
-  const parsed = updateSubmissionStatusSchema.parse({ submissionId, toStatus })
-
-  let metadata: Record<string, unknown>
-  try {
-    metadata = validateStatusMetadata(parsed.toStatus, JSON.parse(metadataJson))
-  } catch (err) {
-    if (err instanceof ZodError) {
-      console.error("updateSubmissionStatusAction metadata validation failed:", err.issues)
+export async function updateSubmissionStatusAction(
+  submissionId: string,
+  formData: FormData
+): Promise<ActionResult> {
+  const result = await runAction("updateSubmissionStatusAction", async () => {
+    const toStatus = String(formData.get("toStatus") ?? "")
+    const rawMetadata = formData.get("metadata")
+    // Cap the raw metadata size before JSON.parse so a hostile caller
+    // cannot ship a 100MB FormData blob and pin the server's CPU on a
+    // giant JSON parse. The per-status schema parse below further
+    // validates the shape; this only enforces an upper bound on bytes.
+    const METADATA_MAX_CHARS = 10_000
+    if (typeof rawMetadata === "string" && rawMetadata.length > METADATA_MAX_CHARS) {
+      console.error(
+        "updateSubmissionStatusAction metadata exceeds size cap",
+        rawMetadata.length
+      )
+      return { ok: false as const, error: ERRORS.INVALID_TRANSITION }
     }
-    throw new Error("Dados invalidos para a transicao.")
-  }
+    const metadataJson = typeof rawMetadata === "string" && rawMetadata.length > 0 ? rawMetadata : "{}"
 
-  const supabase = await createClient()
-  await getCurrentUserId()
+    const parsed = updateSubmissionStatusSchema.parse({ submissionId, toStatus })
 
-  const { error: rpcErr } = await supabase.rpc("transition_submission_status", {
-    p_submission_id: parsed.submissionId,
-    p_to_status: parsed.toStatus,
-    p_metadata: metadata,
+    let metadata: Record<string, unknown>
+    try {
+      metadata = validateStatusMetadata(parsed.toStatus, JSON.parse(metadataJson))
+    } catch (err) {
+      if (err instanceof ZodError) {
+        console.error("updateSubmissionStatusAction metadata validation failed:", err.issues)
+      }
+      return { ok: false as const, error: ERRORS.INVALID_TRANSITION }
+    }
+
+    const supabase = await createClient()
+    await getCurrentUserId()
+
+    const { error: rpcErr } = await supabase.rpc("transition_submission_status", {
+      p_submission_id: parsed.submissionId,
+      p_to_status: parsed.toStatus,
+      p_metadata: metadata,
+    })
+    if (rpcErr) {
+      console.error("updateSubmissionStatusAction RPC failed:", rpcErr)
+      return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+    }
+
+    const row = await selectSubmissionContext(parsed.submissionId).catch((err) => {
+      console.error("[updateSubmissionStatusAction] cache invalidation lookup failed", err)
+      return null
+    })
+    if (row?.trip_group_id) {
+      invalidateCustomerAffectedPaths({ tripId: row.trip_group_id })
+    }
+
+    return { ok: true as const, data: undefined }
   })
-  if (rpcErr) {
-    console.error("updateSubmissionStatusAction RPC failed:", rpcErr)
-    throw new Error("Nao foi possivel atualizar o status.")
-  }
-
-  const { data: ctx } = await supabase
-    .from("trip_submissions")
-    .select("trip_group_id, trip_groups(agency_id)")
-    .eq("id", parsed.submissionId)
-    .single()
-  const row = ctx as unknown as
-    | { trip_group_id: string; trip_groups: { agency_id: string } }
-    | null
-  const agencyId = row?.trip_groups?.agency_id
-  const tripId = row?.trip_group_id
-
-  if (agencyId) {
-    invalidateSubmissionAffectedPaths({ tripId })
-  }
+  return "ok" in result ? result : { ok: false as const, error: result.error }
 }
 
 export async function bulkUpdateSubmissionStatusAction(
@@ -273,59 +276,84 @@ export async function bulkUpdateSubmissionStatusAction(
   toStatus: string,
   tripId: string,
   metadata: Record<string, unknown> = {}
-): Promise<void> {
-  let parsed
-  try {
-    parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds, metadata })
-  } catch (err) {
-    if (err instanceof ZodError) {
-      console.error("bulkUpdateSubmissionStatusAction validation failed:", err.issues)
-    }
-    throw new Error("Selecao invalida para atualizacao em massa.")
-  }
-
-  try {
-    validateStatusMetadata(parsed.toStatus, parsed.metadata)
-  } catch (err) {
-    if (err instanceof ZodError) {
-      console.error("bulkUpdateSubmissionStatusAction metadata validation failed:", err.issues)
-    }
-    throw new Error("Dados invalidos para a transicao.")
-  }
-
-  const supabase = await createClient()
-  const userId = await getCurrentUserId()
-  const { data: rows, error: readErr } = await supabase
-    .from("trip_submissions")
-    .select("id, status, trip_groups(agency_id)")
-    .in("id", parsed.submissionIds)
-  if (readErr) {
-    console.error("bulkUpdateSubmissionStatusAction read failed:", readErr)
-    throw new Error("Nao foi possivel carregar as submissoes.")
-  }
-  const agencyId = (
-    rows as unknown as Array<{ trip_groups?: { agency_id?: string } }>
-  )?.[0]?.trip_groups?.agency_id
-  for (const row of rows ?? []) {
-    if (row.status === parsed.toStatus) continue
-    const { error: updateErr } = await supabase.from("trip_submissions").update({ status: parsed.toStatus }).eq("id", row.id)
-    if (updateErr) {
-      console.error("bulkUpdateSubmissionStatusAction update failed:", updateErr)
-      throw new Error("Nao foi possivel atualizar todas as submissoes.")
+): Promise<ActionResult> {
+  const result = await runAction("bulkUpdateSubmissionStatusAction", async () => {
+    let parsed
+    try {
+      parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds, metadata })
+    } catch (err) {
+      if (err instanceof ZodError) {
+        console.error("bulkUpdateSubmissionStatusAction validation failed:", err.issues)
+      }
+      return { ok: false as const, error: ERRORS.INVALID_BULK_SELECTION }
     }
 
-    const { error: historyErr } = await supabase.from("submission_status_history").insert({
-      submission_id: row.id,
-      from_status: row.status,
-      to_status: parsed.toStatus,
-      changed_by_user_id: userId,
+    try {
+      validateStatusMetadata(parsed.toStatus, parsed.metadata)
+    } catch (err) {
+      if (err instanceof ZodError) {
+        console.error("bulkUpdateSubmissionStatusAction metadata validation failed:", err.issues)
+      }
+      return { ok: false as const, error: ERRORS.INVALID_TRANSITION }
+    }
+
+    const supabase = await createClient()
+    const userId = await getCurrentUserId()
+
+    // Up-front agency check via selectBulkSubmissionRows. RLS still gates
+    // the actual writes (we depend on the trip_submissions and
+    // submission_status_history RLS policies to keep cross-tenant writes
+    // out), but checking here gives us a clean failure message BEFORE we
+    // hit the RPC and lets us skip the RPC roundtrip when the selection
+    // is empty (the RPC raises if the array is empty, but we want a
+    // softer localized error path for the UI).
+    //
+    // This JS-side check is intentionally NOT deleted in favor of the
+    // RPC: the two paths surface DIFFERENT, user-facing strings. The
+    // pre-flight returns INVALID_BULK_SELECTION ("Seleção inválida para
+    // atualização em massa") for an empty / mixed-agency selection,
+    // whereas an RPC failure returns BULK_UPDATE_FAILED ("Não foi
+    // possível atualizar todas as submissões"). Dropping the JS check
+    // would collapse a user-correctable bad selection into the generic
+    // "update failed" toast.
+    const rows = await selectBulkSubmissionRows(parsed.submissionIds)
+    if (rows.length === 0) {
+      return { ok: false as const, error: ERRORS.INVALID_BULK_SELECTION }
+    }
+    const agencies = new Set(rows.map((r) => r.trip_groups?.agency_id).filter(Boolean))
+    if (agencies.size > 1) {
+      console.error(
+        "bulkUpdateSubmissionStatusAction rejected mixed-agency selection",
+        { tripId: parsed.tripId, agencies: Array.from(agencies) }
+      )
+      return { ok: false as const, error: ERRORS.INVALID_BULK_SELECTION }
+    }
+
+    // Atomic update + history insert in a single transaction. The SQL
+    // function `bulk_transition_submission_status` performs the
+    // per-row status update and the matching history insert under one
+    // PL/pgSQL transaction, so partial failures cannot leave a
+    // submission with the new status but no audit row.
+    //
+    // RLS dependency: this function is SECURITY DEFINER and explicitly
+    // checks agency_members membership. It still respects the RLS
+    // policies on trip_submissions / submission_status_history for any
+    // direct table writes, but those policies are the backstop; the
+    // function's own check is the front line.
+    const { error: rpcErr } = await supabase.rpc("bulk_transition_submission_status", {
+      p_submission_ids: parsed.submissionIds,
+      p_to_status: parsed.toStatus,
+      p_metadata: parsed.metadata,
+      p_user_id: userId,
     })
-    if (historyErr) {
-      console.error("bulkUpdateSubmissionStatusAction history insert failed:", historyErr)
-      throw new Error("Nao foi possivel registrar todas as alteracoes.")
+    if (rpcErr) {
+      console.error("bulkUpdateSubmissionStatusAction RPC failed:", rpcErr)
+      return { ok: false as const, error: ERRORS.BULK_UPDATE_FAILED }
     }
-  }
-  if (agencyId) {
-    invalidateSubmissionAffectedPaths({ tripId: parsed.tripId })
-  }
+
+    invalidateCustomerAffectedPaths({ tripId: parsed.tripId })
+
+    return { ok: true as const, data: undefined }
+  })
+  return "ok" in result ? result : { ok: false as const, error: result.error }
 }

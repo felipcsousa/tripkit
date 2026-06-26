@@ -3,22 +3,19 @@
 import { useRouter } from "next/navigation"
 import { MoreHorizontal, MessageCircle } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { LEAD_STAGES, statusLabel, type SubmissionWithTraveler } from "@/domains/leads"
+import { LEAD_STAGES, type SubmissionWithTraveler } from "@/domains/leads"
+import { SubmissionStatusBadge } from "@/components/leads/submission-status-badge"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { isActionError } from "@/domains/_shared/action-result"
+import { showError } from "@/lib/feedback"
+import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { cn } from "@/lib/utils"
 
 function fmt(d: string) {
   return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-}
-
-function whatsappLink(phone: string, name: string) {
-  const digits = phone.replace(/\D/g, "")
-  const text = encodeURIComponent(`Oi ${name.split(" ")[0]}, tudo bem?`)
-  return `https://wa.me/55${digits}?text=${text}`
 }
 
 interface Props {
@@ -31,15 +28,17 @@ export function SubmissionRow({ submission, tripId, onOpen }: Props) {
   const router = useRouter()
   const t = submission.travelers
   const customCount = Object.keys(submission.custom_field_values ?? {}).length
+  const waHref = buildWhatsAppUrl({
+    phone: t.phone,
+    message: `Oi ${t.full_name.split(" ")[0] ?? t.full_name}, tudo bem?`,
+  })
 
   return (
     <div className="flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30">
       <button onClick={() => onOpen(submission.id)} className="min-w-0 flex-1 text-left">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium">{t.full_name}</span>
-          <Badge variant={submission.status === "new" ? "default" : "secondary"} className="text-[10px]">
-            {statusLabel(submission.status)}
-          </Badge>
+          <SubmissionStatusBadge status={submission.status} />
           {customCount > 0 && (
             <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
               {customCount} custom
@@ -54,7 +53,7 @@ export function SubmissionRow({ submission, tripId, onOpen }: Props) {
         </div>
       </button>
       <Button
-        render={<a href={whatsappLink(t.phone, t.full_name)} target="_blank" rel="noreferrer" />}
+        render={<a href={waHref ?? undefined} target="_blank" rel="noreferrer" />}
         variant="ghost"
         size="icon-lg"
         className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
@@ -74,7 +73,11 @@ export function SubmissionRow({ submission, tripId, onOpen }: Props) {
               onClick={async () => {
                 const fd = new FormData()
                 fd.set("toStatus", stage.key)
-                await updateSubmissionStatusAction(submission.id, fd)
+                const result = await updateSubmissionStatusAction(submission.id, fd)
+                if (isActionError(result)) {
+                  showError(result.error)
+                  return
+                }
                 router.refresh()
               }}
             >

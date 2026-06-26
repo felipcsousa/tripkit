@@ -4,15 +4,29 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
 
-const updateAction = vi.fn()
+const { updateAction, showErrorMock, showSuccessMock, refreshMock } = vi.hoisted(() => ({
+  updateAction: vi.fn(),
+  showErrorMock: vi.fn(),
+  showSuccessMock: vi.fn(),
+  refreshMock: vi.fn(),
+}))
+
 vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: (...args: unknown[]) => updateAction(...args),
 }))
 
+vi.mock("@/lib/feedback", () => ({
+  showError: (...args: unknown[]) => showErrorMock(...args),
+  showSuccess: (...args: unknown[]) => showSuccessMock(...args),
+}))
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: refreshMock }),
 }))
 
 import { SubmissionRow } from "../submission-row"
@@ -82,5 +96,36 @@ describe("SubmissionRow", () => {
       />,
     )
     expect(screen.getByText(/2 custom/)).toBeInTheDocument()
+  })
+
+  it("refreshes the router when the action returns { ok: true }", async () => {
+    updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
+    const user = userEvent.setup()
+    render(
+      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+    )
+    await user.click(screen.getByRole("button", { name: /mais ações/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
+    await waitFor(() => {
+      expect(refreshMock).toHaveBeenCalledTimes(1)
+    })
+    expect(showErrorMock).not.toHaveBeenCalled()
+  })
+
+  it("surfaces a localized error via showError and does NOT refresh the router when the action returns { ok: false }", async () => {
+    updateAction.mockResolvedValueOnce({
+      ok: false,
+      error: "Não foi possível atualizar o status.",
+    })
+    const user = userEvent.setup()
+    render(
+      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+    )
+    await user.click(screen.getByRole("button", { name: /mais ações/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível atualizar o status.")
+    })
+    expect(refreshMock).not.toHaveBeenCalled()
   })
 })

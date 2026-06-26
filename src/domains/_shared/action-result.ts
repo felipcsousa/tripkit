@@ -1,63 +1,35 @@
-import "server-only"
-
-import { AgencyRoleError } from "./current-agency"
+/**
+ * Public action result type used by domains that prefer an explicit
+ * `{ ok, data, error }` shape over the bare `{ error }` discriminated
+ * by `isActionError`. The payments action maps its four distinct error
+ * classes (unauthenticated / forbidden / not_found / validation) to
+ * four distinct localized strings, so it deliberately stays on its
+ * own try/catch path rather than collapsing them via `runAction`.
+ *
+ * This module is intentionally client-safe: no `server-only` import,
+ * no `next/cache` or `@/integrations/supabase/server` references.
+ * Client components import `isActionError` from here to narrow the
+ * return type of server actions without dragging the server runtime
+ * into the client bundle.
+ */
+export type ActionResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; error: string }
 
 /**
- * Canonical wrapper for server-action try/catch boilerplate.
+ * Narrow an `ActionResult<T>` (or `T | { error: string }` from
+ * `runAction`) to the error branch. We require the non-error branch
+ * to expose `ok: true` so a successful T that happens to contain an
+ * `error` key does not silently misclassify.
  *
- * Domain actions repeat the same three-step pattern: call a service,
- * catch `AgencyRoleError` and surface its message, log + return a
- * generic localized fallback for anything else. This helper centralizes
- * that contract so each action only declares its business logic.
- *
- * Usage:
- *   return runAction("updateBranding", async () => {
- *     await requireAgencyAdminRole()
- *     await updateAgencyPublicBranding(...)
- *     return { ok: true } as const
- *   })
- *
- * The error string returned to the client is always one of:
- *  - The thrown `AgencyRoleError.message` (localized, set by the caller)
- *  - `GENERIC_ERROR` for anything unexpected
- *
- * The full error is always logged server-side via `console.error` so the
- * correlation between the client-facing string and the server log is
- * preserved.
+ * Accepts `unknown` so callers can pass the raw result of a
+ * `Promise<void | { error: string }>` server action without first
+ * narrowing — `void` (`undefined`) trivially classifies as
+ * non-error, which matches the M6 contract.
  */
-const GENERIC_ERROR = "Não foi possível concluir a operação. Tente novamente."
-
-type ErrorShape = { error: string }
-
-type ActionResult<T> = T | ErrorShape
-
-export async function runAction<T>(
-  label: string,
-  fn: () => Promise<T>
-): Promise<ActionResult<T>> {
-  try {
-    return await fn()
-  } catch (err) {
-    if (err instanceof AgencyRoleError) {
-      return { error: err.message }
-    }
-    console.error(`[${label}]`, err)
-    return { error: GENERIC_ERROR }
-  }
-}
-
-/**
- * Narrow an ActionResult<T> to the error branch. We require the
- * non-error branch to expose `ok: true` so a successful T that happens
- * to contain an `error` key does not silently misclassify.
- */
-export function isActionError<T extends object>(
-  v: ActionResult<T>
-): v is ErrorShape {
+export function isActionError(v: unknown): v is { error: string } {
   if (typeof v !== "object" || v === null) return false
   if (!("error" in v)) return false
-  // Success discriminators used in the codebase: `ok: true`.
-  // If a T grows one of these, isActionError narrows correctly.
   if ("ok" in v && (v as { ok: unknown }).ok === true) return false
   return true
 }

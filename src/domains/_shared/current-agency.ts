@@ -1,5 +1,6 @@
 import "server-only"
 import { createClient } from "@/integrations/supabase/server"
+import { AgencyRoleError } from "./errors"
 
 function isStringClaim(v: unknown): v is string {
   return typeof v === "string" && v.length > 0
@@ -12,39 +13,12 @@ export class UnauthenticatedError extends Error {
   }
 }
 
-export class AgencyRoleError extends Error {
-  constructor(message = "Sem permissão para realizar esta ação.") {
-    super(message)
-    this.name = "AgencyRoleError"
-  }
-}
+export { AgencyRoleError }
 
 export interface AgencyContext {
   userId: string
   agencyId: string
   role: "owner" | "admin" | "member"
-}
-
-async function readClaimsAndMembership(): Promise<AgencyContext | null> {
-  const supabase = await createClient()
-  const { data: claimsData } = await supabase.auth.getClaims()
-  const sub = claimsData?.claims?.sub
-  if (!isStringClaim(sub)) return null
-  const userId = sub
-
-  const { data: member, error } = await supabase
-    .from("agency_members")
-    .select("agency_id, role")
-    .eq("user_id", userId)
-    .maybeSingle()
-  if (error || !member) return null
-
-  const role: AgencyContext["role"] =
-    member.role === "owner" || member.role === "admin" || member.role === "member"
-      ? member.role
-      : "member"
-
-  return { userId, agencyId: member.agency_id, role }
 }
 
 /**

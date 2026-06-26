@@ -6,7 +6,7 @@ import { axe } from "vitest-axe"
 import { SubmissionsDrawer } from "../submissions-drawer"
 
 vi.mock("@/domains/leads/actions", () => ({
-  updateSubmissionStatusAction: vi.fn(),
+  updateSubmissionStatusAction: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
 }))
 
 const baseSubmission = {

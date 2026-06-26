@@ -11,6 +11,14 @@ vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => createClientMock(),
 }))
+vi.mock("@/domains/_shared/errors", () => ({
+  AgencyRoleError: class extends Error {
+    constructor() {
+      super("Sem permissão para editar a identidade visual.")
+      this.name = "AgencyRoleError"
+    }
+  },
+}))
 vi.mock("@/domains/_shared/current-agency", () => ({
   requireAgencyAdminRole: () => requireAdminMock(),
   requireAgencyContext: () => requireContextMock(),
@@ -32,7 +40,7 @@ import {
   uploadAgencyLogoAction,
   removeAgencyLogoAction,
 } from "../actions"
-import { AgencyRoleError } from "@/domains/_shared/current-agency"
+import { AgencyRoleError } from "@/domains/_shared/errors"
 
 describe("updateAgencyBrandingAction", () => {
   beforeEach(() => {

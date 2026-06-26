@@ -10,6 +10,13 @@ const variants: Record<TripGroupStatus, "default" | "secondary" | "outline" | "d
   closed: "secondary",
 }
 
-export function TripStatusBadge({ status }: { status: TripGroupStatus }) {
+export function TripStatusBadge({ status }: { status: TripGroupStatus | null }) {
+  if (status === null) {
+    return (
+      <Badge variant="outline" aria-label="Status indisponível">
+        —
+      </Badge>
+    )
+  }
   return <Badge variant={variants[status]}>{tripGroupStatusLabel(status)}</Badge>
 }

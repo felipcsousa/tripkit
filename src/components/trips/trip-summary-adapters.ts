@@ -9,11 +9,17 @@ export type TripSummaryView = {
   destination: string
   departureDate: string
   returnDate: string
-  status: TripGroupStatus
+  // Nullable: callers without a joined trip_group row (e.g. CustomerDetail
+  // adapter, which only has a partial projection from trip_submissions)
+  // surface null and the badge renders "—" instead of a hardcoded value.
+  status: TripGroupStatus | null
   totalSpots: number
-  filledSpots: number
-  interestedCount: number
-  revenueCents: number
+  // Nullable: callers without the per-trip rollup pass null and the
+  // component hides the capacity/revenue indicator instead of showing
+  // fabricated "0/X vagas" or "R$ 0".
+  filledSpots: number | null
+  interestedCount: number | null
+  revenueCents: number | null
   pricePerPersonCents?: number
 }
 
@@ -27,9 +33,9 @@ export function toTripSummaryViewFromTripGroupRow(row: TripGroupRow): TripSummar
     returnDate: row.return_date,
     status: row.status,
     totalSpots: row.total_spots,
-    filledSpots: 0,
-    interestedCount: 0,
-    revenueCents: 0,
+    filledSpots: null,
+    interestedCount: null,
+    revenueCents: null,
     pricePerPersonCents: row.price_per_person_cents,
   }
 }

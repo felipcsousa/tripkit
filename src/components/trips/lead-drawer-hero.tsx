@@ -2,7 +2,7 @@ import { MessageCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatRelativeTime } from "@/lib/format"
-import { whatsappLink } from "@/lib/contact"
+import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { avatarColor } from "@/lib/initials"
 import { statusLabel, type SubmissionStatus } from "@/domains/leads"
 
@@ -24,6 +24,10 @@ function isStatusStale(statusSince: string): boolean {
 
 export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentStatus, statusSince, source }: Props) {
   const isStale = isStatusStale(statusSince)
+  const waHref = buildWhatsAppUrl({
+    phone,
+    message: `Oi ${fullName.split(" ")[0] ?? fullName}, tudo bem?`,
+  })
 
   return (
     <div className="py-5 md:py-6">
@@ -63,7 +67,7 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
         variant="default"
         render={
           <a
-            href={whatsappLink(phone, fullName)}
+            href={waHref ?? undefined}
             target="_blank"
             rel="noreferrer"
           />

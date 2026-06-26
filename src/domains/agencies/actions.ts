@@ -9,7 +9,7 @@ import {
   uploadAgencyLogo,
 } from "./services/storage"
 import { updateAgencyPublicBranding } from "./repositories/agencies"
-import { runAction } from "@/domains/_shared/action-result"
+import { runAction } from "@/domains/_shared/run-action"
 import {
   requireAgencyAdminRole,
   requireAgencyContext,

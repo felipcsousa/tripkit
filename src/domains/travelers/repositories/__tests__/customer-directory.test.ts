@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-
-interface Call {
-  method: string
-  args: unknown[]
-}
+import type { Call } from "@/test/supabase-mock"
 
 function terminal(result: { data: unknown; error: unknown; count?: number | null }) {
   return {

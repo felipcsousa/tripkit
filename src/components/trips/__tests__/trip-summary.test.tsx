@@ -154,7 +154,7 @@ describe("TripSummary — common anchors", () => {
 })
 
 describe("TripSummary adapters", () => {
-  it("toTripSummaryViewFromTripGroupRow maps snake_case fields and defaults derived values to 0", () => {
+  it("toTripSummaryViewFromTripGroupRow maps snake_case fields and leaves rollup fields null", () => {
     expect(toTripSummaryViewFromTripGroupRow(baseTripGroupRow)).toEqual({
       id: "trip-uuid-1",
       href: "/trips/trip-uuid-1",
@@ -164,9 +164,9 @@ describe("TripSummary adapters", () => {
       returnDate: "2026-10-21",
       status: "capturing",
       totalSpots: 20,
-      filledSpots: 0,
-      interestedCount: 0,
-      revenueCents: 0,
+      filledSpots: null,
+      interestedCount: null,
+      revenueCents: null,
       pricePerPersonCents: 250000,
     })
   })

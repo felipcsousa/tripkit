@@ -82,4 +82,35 @@ describe("PageHeader", () => {
     expect(slot?.className).toContain("mt-3")
     expect(slot?.className).toContain("w-full")
   })
+
+  it("accepts ReactNode title (inline elements + sibling badge)", () => {
+    render(
+      <PageHeader
+        title={
+          <span className="flex items-baseline gap-2">
+            <span>Maria Silva</span>
+            <span data-testid="inline-badge">Recorrente</span>
+          </span>
+        }
+      />
+    )
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
+    expect(screen.getByText("Maria Silva")).toBeInTheDocument()
+    expect(screen.getByTestId("inline-badge")).toBeInTheDocument()
+  })
+
+  it("accepts ReactNode description", () => {
+    render(
+      <PageHeader
+        title="Maria Silva"
+        description={
+          <span data-testid="desc-node">
+            Email: <a href="mailto:m@x.com">m@x.com</a>
+          </span>
+        }
+      />
+    )
+    expect(screen.getByTestId("desc-node")).toBeInTheDocument()
+    expect(screen.getByText("Email:")).toBeInTheDocument()
+  })
 })

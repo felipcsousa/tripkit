@@ -4,7 +4,7 @@ const PHONE_CHARS_REGEX = /^[\d+\-\s()]+$/
 
 const CUSTOM_FIELD_KEY_REGEX = /^[\p{L}\p{N}_.-]{1,64}$/u
 const CUSTOM_FIELD_MAX_KEYS = 50
-const CUSTOM_FIELD_MAX_BYTES = 102_400
+const CUSTOM_FIELD_MAX_CHARS = 102_400
 
 export const manualLeadFixedSchema = z.object({
   full_name: z.string().min(2).max(120),
@@ -38,17 +38,22 @@ function customFieldLimits(value: Record<string, unknown>, ctx: z.RefinementCtx)
       return
     }
   }
-  if (JSON.stringify(value).length > CUSTOM_FIELD_MAX_BYTES) {
+  if (JSON.stringify(value).length > CUSTOM_FIELD_MAX_CHARS) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `Respostas excedem o limite de ${CUSTOM_FIELD_MAX_BYTES} bytes.`,
+      message: `Respostas excedem o limite de ${CUSTOM_FIELD_MAX_CHARS} caracteres.`,
       path: [],
     })
   }
 }
 
+export const manualLeadKindSchema = z.object({
+  kind: z.enum(["first", "confirm"]),
+})
+
 export const manualLeadFirstStepSchema = z
   .object({
+    kind: z.literal("first"),
     trip_group_id: z.string().uuid(),
     fixed: manualLeadFixedSchema,
     custom: z
@@ -60,6 +65,7 @@ export const manualLeadFirstStepSchema = z
 
 export const manualLeadConfirmSchema = z
   .object({
+    kind: z.literal("confirm"),
     trip_group_id: z.string().uuid(),
     fixed: manualLeadFixedSchema,
     custom: z

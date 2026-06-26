@@ -13,3 +13,7 @@ export {
   type GenerateInstallmentsInput,
   type GeneratedInstallment,
 } from "./services/generate-installments"
+export {
+  summarizeReceivables,
+  type ReceivablesSummary,
+} from "./services/receivables"

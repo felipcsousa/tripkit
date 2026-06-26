@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import type { Call } from "@/test/supabase-mock"
 
 const createClientMock = vi.fn()
 
@@ -15,11 +16,6 @@ import {
   getSubmissionStats,
 } from "../submissions"
 
-interface Call {
-  method: string
-  args: unknown[]
-}
-
 function terminal(result: { data: unknown; error: unknown }) {
   return {
     then: (resolve: (v: unknown) => void) => Promise.resolve(result).then(resolve),
@@ -28,10 +24,11 @@ function terminal(result: { data: unknown; error: unknown }) {
 
 function setupSupabaseMock(result: { data: unknown; error: unknown } = { data: [], error: null }) {
   const calls: Call[] = []
-  const record = (method: string) => vi.fn((...args: unknown[]) => {
-    calls.push({ method, args })
-    return null
-  })
+  const record = (method: string) =>
+    vi.fn<(...args: unknown[]) => unknown>((...args: unknown[]) => {
+      calls.push({ method, args })
+      return null
+    })
 
   const eqMock = record("eq")
   const orderMock = record("order")

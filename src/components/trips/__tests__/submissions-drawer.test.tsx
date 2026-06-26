@@ -9,6 +9,13 @@ vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn(),
 }))
 
+const showErrorMock = vi.fn()
+const showSuccessMock = vi.fn()
+vi.mock("@/lib/feedback", () => ({
+  showError: (...args: unknown[]) => showErrorMock(...args),
+  showSuccess: (...args: unknown[]) => showSuccessMock(...args),
+}))
+
 vi.mock("@/domains/leads", async () => {
   const actual = await vi.importActual<typeof import("@/domains/leads")>("@/domains/leads")
   return actual
@@ -43,6 +50,8 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   mockUpdate.mockReset()
+  showErrorMock.mockReset()
+  showSuccessMock.mockReset()
 })
 
 describe("SubmissionsDrawer — no debug leak", () => {
@@ -316,7 +325,7 @@ describe("SubmissionsDrawer — status update robustness", () => {
       all.forEach((b) => expect(b).toBeDisabled())
     })
 
-    resolveAction!(undefined)
+    resolveAction!({ ok: true, data: undefined })
 
     await waitFor(() => {
       const all = screen.getAllByRole("button", {
@@ -327,14 +336,16 @@ describe("SubmissionsDrawer — status update robustness", () => {
     })
   })
 
-  it("does not crash and resets the saving guard when the action rejects", async () => {
+  it("surfaces a localized error via showError and does not collapse the form when the action returns { ok: false }", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       json: async () => fetchedResponse,
     } as Response)
 
-    mockUpdate.mockRejectedValueOnce(new Error("boom"))
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    mockUpdate.mockResolvedValueOnce({
+      ok: false,
+      error: "Não foi possível atualizar o status.",
+    })
 
     const user = userEvent.setup()
     render(
@@ -354,8 +365,11 @@ describe("SubmissionsDrawer — status update robustness", () => {
     await user.click(screen.getByRole("button", { name: /novo/i }))
 
     await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível atualizar o status.")
+    })
+    await waitFor(() => {
       expect(screen.getByRole("button", { name: /novo/i })).not.toBeDisabled()
     })
-    expect(errorSpy).toHaveBeenCalled()
+    expect(mockUpdate).toHaveBeenCalledTimes(1)
   })
 })

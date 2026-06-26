@@ -1,8 +1,8 @@
 import * as React from "react"
 
 type PageHeaderProps = {
-  title: string
-  description?: string
+  title?: React.ReactNode
+  description?: React.ReactNode
   primaryAction?: React.ReactNode
   secondaryAction?: React.ReactNode
   meta?: React.ReactNode

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import type { Call } from "@/test/supabase-mock"
 
 const createClientMock = vi.fn()
 
@@ -6,12 +7,6 @@ vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => createClientMock(),
 }))
-
-interface Call {
-  method: string
-  args: unknown[]
-  stage?: number
-}
 
 import { upsertTraveler } from "../travelers"
 

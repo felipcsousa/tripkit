@@ -1,14 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const createClientMock = vi.fn()
-const getCurrentUserIdMock = vi.fn()
-const invalidateSubmissionAffectedPathsMock = vi.fn()
+const {
+  createClientMock,
+  getCurrentUserIdMock,
+  invalidateCustomerAffectedPathsMock,
+  AgencyRoleErrorMock,
+} = vi.hoisted(() => {
+  class AgencyRoleErrorMockLocal extends Error {
+    constructor(message = "Sem permissão para realizar esta ação.") {
+      super(message)
+      this.name = "AgencyRoleError"
+    }
+  }
+  return {
+    createClientMock: vi.fn(),
+    getCurrentUserIdMock: vi.fn(),
+    invalidateCustomerAffectedPathsMock: vi.fn(),
+    AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
+  }
+})
 
 vi.mock("server-only", () => ({}))
 
 vi.mock("@/domains/_shared/cache-tags", () => ({
-  invalidateSubmissionAffectedPaths: (...args: unknown[]) =>
-    invalidateSubmissionAffectedPathsMock(...args),
+  invalidateCustomerAffectedPaths: (...args: unknown[]) =>
+    invalidateCustomerAffectedPathsMock(...args),
 }))
 
 vi.mock("@/integrations/supabase/server", () => ({
@@ -17,6 +33,7 @@ vi.mock("@/integrations/supabase/server", () => ({
 
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => getCurrentUserIdMock(),
+  AgencyRoleError: AgencyRoleErrorMock,
 }))
 
 import { bulkUpdateSubmissionStatusAction } from "../actions"
@@ -27,59 +44,59 @@ const SUB_2 = "22222222-2222-4222-8222-222222222222"
 const AGENCY_ID = "agency-uuid-1"
 
 function setupSupabaseMock() {
-  const inResult = { data: [{ id: SUB_1, status: "new", trip_groups: { agency_id: AGENCY_ID } }], error: null }
-  const updateResult = { error: null }
-  const insertResult = { error: null }
-
+  const inResult = {
+    data: [{ id: SUB_1, status: "new", traveler_id: "trav-1", trip_groups: { agency_id: AGENCY_ID } }],
+    error: null,
+  }
+  const rpcMock = vi.fn().mockResolvedValue({ error: null })
   const inFn = vi.fn().mockResolvedValue(inResult)
-  const eqUpdate = vi.fn().mockResolvedValue(updateResult)
-  const update = vi.fn().mockReturnValue({ eq: eqUpdate })
-  const insert = vi.fn().mockResolvedValue(insertResult)
   const select = vi.fn().mockReturnValue({ in: inFn })
-  const from = vi.fn().mockImplementation((table: string) => {
-    if (table === "trip_submissions") {
-      return { select, update }
-    }
-    if (table === "submission_status_history") {
-      return { insert }
-    }
-    return {}
-  })
-  createClientMock.mockResolvedValue({ from })
-  return { from, inFn, update, insert, eqUpdate }
+  const from = vi.fn().mockReturnValue({ select })
+  createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+  return { from, inFn, rpcMock }
 }
 
 describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw throws)", () => {
   beforeEach(() => {
     createClientMock.mockReset()
     getCurrentUserIdMock.mockReset()
-    invalidateSubmissionAffectedPathsMock.mockReset()
+    invalidateCustomerAffectedPathsMock.mockReset()
     getCurrentUserIdMock.mockResolvedValue("user-1")
   })
 
   it("rejects an empty submissionIds array with a localized error (and never touches the DB)", async () => {
-    await expect(
-      bulkUpdateSubmissionStatusAction([], "contacted", TRIP_ID)
-    ).rejects.toThrow(/selecao invalida/i)
+    const result = await bulkUpdateSubmissionStatusAction([], "contacted", TRIP_ID)
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
     expect(createClientMock).not.toHaveBeenCalled()
   })
 
   it("rejects a tripId that is not a UUID", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    await expect(
-      bulkUpdateSubmissionStatusAction([SUB_1], "contacted", "not-a-uuid")
-    ).rejects.toThrow(/selecao invalida/i)
+    const result = await bulkUpdateSubmissionStatusAction(
+      [SUB_1],
+      "contacted",
+      "not-a-uuid"
+    )
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
     expect(createClientMock).not.toHaveBeenCalled()
-    consoleSpy.mockRestore()
   })
 
   it("rejects a toStatus that is not in the allowed enum", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    await expect(
-      bulkUpdateSubmissionStatusAction([SUB_1], "definitely-not-a-status", TRIP_ID)
-    ).rejects.toThrow(/selecao invalida/i)
+    const result = await bulkUpdateSubmissionStatusAction(
+      [SUB_1],
+      "definitely-not-a-status",
+      TRIP_ID
+    )
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
     expect(createClientMock).not.toHaveBeenCalled()
-    consoleSpy.mockRestore()
   })
 
   it("rejects an oversized submissionIds array (DoS guard, max 200 per call)", async () => {
@@ -91,39 +108,147 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     const padded = oversized.map((id) =>
       id.replace(/0000-0000-0000-000000000000$/, "0000-000000000000")
     )
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    await expect(
-      bulkUpdateSubmissionStatusAction(padded, "contacted", TRIP_ID)
-    ).rejects.toThrow(/selecao invalida/i)
+    const result = await bulkUpdateSubmissionStatusAction(padded, "contacted", TRIP_ID)
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
     expect(createClientMock).not.toHaveBeenCalled()
-    consoleSpy.mockRestore()
   })
 
-  it("accepts a valid bulk payload and revalidates the trip path and metric tags", async () => {
-    setupSupabaseMock()
-    await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
-    expect(invalidateSubmissionAffectedPathsMock).toHaveBeenCalledWith({
+  it("returns { ok: true } for a valid bulk payload, calls the atomic RPC, and revalidates the trip path", async () => {
+    const { rpcMock } = setupSupabaseMock()
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
+    expect(result).toEqual({ ok: true, data: undefined })
+    // Atomic update + history insert happens in a single RPC call now
+    // (bulk_transition_submission_status). The previous implementation
+    // fired N update + N insert calls inside a loop, which left the
+    // audit trail broken on partial failure. Assert the new contract.
+    expect(rpcMock).toHaveBeenCalledWith(
+      "bulk_transition_submission_status",
+      expect.objectContaining({
+        p_submission_ids: [SUB_1, SUB_2],
+        p_to_status: "contacted",
+        p_user_id: "user-1",
+      })
+    )
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({
       tripId: TRIP_ID,
     })
   })
 
-  it("never throws the raw Supabase error to the caller (logs server-side instead)", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    // Make .from("trip_submissions").select().in() return an error
-    const inFn = vi.fn().mockResolvedValue({ data: null, error: { message: "permission denied for table trip_submissions" } })
+  it("does NOT call invalidateTravelerAffectedTags (YAGNI regression)", async () => {
+    setupSupabaseMock()
+    await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({ tripId: TRIP_ID })
+    // Regression for the YAGNI removal: invalidateTravelerAffectedTags
+    // was deleted because no repository wraps a query in unstable_cache
+    // with those tags (cookies() inside the cache scope is forbidden in
+    // Next 16). The bulk action must still invalidate the trip path
+    // and must NOT call any per-traveler invalidator.
+    expect(
+      invalidateCustomerAffectedPathsMock
+    ).not.toHaveBeenCalledWith(
+      expect.objectContaining({ travelerId: expect.anything() })
+    )
+  })
+
+  it("rejects a mixed-agency selection (cross-tenant defense) without firing the RPC", async () => {
+    // Two rows from different agencies — agency-check fails BEFORE the
+    // RPC, so the RPC is never called and the action returns the
+    // localized error to the caller.
+    const inResult = {
+      data: [
+        { id: SUB_1, status: "new", traveler_id: "trav-1", trip_groups: { agency_id: "agency-A" } },
+        { id: SUB_2, status: "new", traveler_id: "trav-2", trip_groups: { agency_id: "agency-B" } },
+      ],
+      error: null,
+    }
+    const rpcMock = vi.fn().mockResolvedValue({ error: null })
+    const inFn = vi.fn().mockResolvedValue(inResult)
     const select = vi.fn().mockReturnValue({ in: inFn })
     const from = vi.fn().mockReturnValue({ select })
-    createClientMock.mockResolvedValue({ from })
+    createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
-    await expect(
-      bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
-    ).rejects.toThrow(/carregar as submissoes/i)
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
 
-    // The original "permission denied" text must NOT appear in the thrown error
-    await expect(
-      bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
-    ).rejects.not.toThrow(/permission denied/i)
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
+    expect(rpcMock).not.toHaveBeenCalled()
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining("mixed-agency"),
+      expect.anything()
+    )
+    consoleSpy.mockRestore()
+  })
+
+  it("rejects an empty bulk selection (selectBulkSubmissionRows returns []) with a localized error", async () => {
+    const rpcMock = vi.fn().mockResolvedValue({ error: null })
+    const inFn = vi.fn().mockResolvedValue({ data: [], error: null })
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
+    expect(rpcMock).not.toHaveBeenCalled()
+  })
+
+  it("never leaks the raw Supabase error to the caller (logs server-side instead)", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    // selectBulkSubmissionRows forwards the .in() error; the action's
+    // runAction wrapper converts it to a generic localized fallback so
+    // the raw Supabase message never reaches the client.
+    const inFn = vi
+      .fn()
+      .mockResolvedValue({
+        data: null,
+        error: { message: "permission denied for table trip_submissions" },
+      })
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from, rpc: vi.fn() })
+
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
+
+    expect(result).toMatchObject({ error: expect.any(String) })
+    expect(result).not.toMatchObject({ error: expect.stringContaining("permission denied") })
     expect(consoleSpy).toHaveBeenCalled()
+    const allCalls = consoleSpy.mock.calls.flat().join(" ")
+    expect(allCalls).not.toContain("permission denied")
+    consoleSpy.mockRestore()
+  })
+
+  it("returns a localized error when the atomic RPC fails", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    const inResult = {
+      data: [{ id: SUB_1, status: "new", traveler_id: "trav-1", trip_groups: { agency_id: AGENCY_ID } }],
+      error: null,
+    }
+    const rpcMock = vi
+      .fn()
+      .mockResolvedValue({ error: { message: "permission denied for table trip_submissions" } })
+    const inFn = vi.fn().mockResolvedValue(inResult)
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Não foi possível atualizar/i),
+    })
+    expect(result).not.toMatchObject({ error: expect.stringContaining("permission denied") })
+    const allCalls = consoleSpy.mock.calls.flat().join(" ")
+    expect(allCalls).not.toContain("permission denied")
     consoleSpy.mockRestore()
   })
 })

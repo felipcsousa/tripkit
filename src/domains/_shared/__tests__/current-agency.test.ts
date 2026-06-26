@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => createClientMock(),
 }))
 
-import { getCurrentAgencyId, requireAgencyAdminRole, AgencyRoleError } from "../current-agency"
+import { getCurrentAgencyId, getCurrentUserId, requireAgencyAdminRole, requireAgencyContext, AgencyRoleError, UnauthenticatedError } from "../current-agency"
 
 function mockSupabase({
   claims,
@@ -171,5 +171,72 @@ describe("requireAgencyAdminRole", () => {
     })
 
     await expect(requireAgencyAdminRole()).rejects.toBeInstanceOf(AgencyRoleError)
+  })
+})
+
+describe("getCurrentUserId", () => {
+  beforeEach(() => {
+    createClientMock.mockReset()
+  })
+
+  it("returns the user id from claims", async () => {
+    createClientMock.mockResolvedValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-1" } } }) },
+    })
+    await expect(getCurrentUserId()).resolves.toBe("user-1")
+  })
+
+  it("throws UnauthenticatedError when there are no claims", async () => {
+    createClientMock.mockResolvedValue({
+      auth: { getClaims: () => Promise.resolve({ data: null }) },
+    })
+    await expect(getCurrentUserId()).rejects.toBeInstanceOf(UnauthenticatedError)
+  })
+})
+
+describe("requireAgencyContext", () => {
+  beforeEach(() => {
+    createClientMock.mockReset()
+  })
+
+  it("returns the agency context for owner", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-1" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({ data: { agency_id: "agency-1", role: "owner" } }),
+          }),
+        }),
+      }),
+    })
+
+    const ctx = await requireAgencyContext()
+    expect(ctx).toEqual({ userId: "user-1", agencyId: "agency-1", role: "owner" })
+  })
+
+  it("forwards the custom forbidden message to AgencyRoleError", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "user-1" } } }) },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({ data: null }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAgencyContext("custom 403 message")).rejects.toThrow(
+      "custom 403 message"
+    )
+  })
+
+  it("throws UnauthenticatedError when there are no claims", async () => {
+    createClientMock.mockReturnValue({
+      auth: { getClaims: () => Promise.resolve({ data: null }) },
+    })
+    await expect(requireAgencyContext()).rejects.toBeInstanceOf(UnauthenticatedError)
   })
 })

@@ -22,7 +22,9 @@ function Avatar({ name }: { name: string }) {
 
 function DashboardRow({ trip }: { trip: TripSummaryView }) {
   const spotsPercent =
-    trip.totalSpots > 0 ? Math.round((trip.filledSpots / trip.totalSpots) * 100) : 0
+    trip.filledSpots !== null && trip.totalSpots > 0
+      ? Math.round((trip.filledSpots / trip.totalSpots) * 100)
+      : null
 
   return (
     <Link
@@ -44,19 +46,21 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
       </div>
       <div className="hidden text-right md:block">
         <p className="text-sm font-semibold tabular-nums text-foreground">
-          {trip.interestedCount}
+          {trip.interestedCount ?? "—"}
         </p>
         <p className="text-[11px] text-muted-foreground">interessados</p>
       </div>
       <div className="hidden md:block">
         <p className="text-sm font-semibold tabular-nums text-foreground">
-          {trip.filledSpots}/{trip.totalSpots}
+          {trip.filledSpots === null ? "—" : `${trip.filledSpots}/${trip.totalSpots}`}
         </p>
-        <p className="text-[11px] text-muted-foreground">{spotsPercent}% ocupado</p>
+        <p className="text-[11px] text-muted-foreground">
+          {spotsPercent !== null ? `${spotsPercent}% ocupado` : "—"}
+        </p>
       </div>
       <div className="hidden text-right md:block">
         <p className="text-sm font-semibold tabular-nums text-foreground">
-          {formatBRLFromCents(trip.revenueCents)}
+          {trip.revenueCents === null ? "—" : formatBRLFromCents(trip.revenueCents)}
         </p>
         <p className="text-[11px] text-muted-foreground">receita</p>
       </div>
@@ -83,7 +87,7 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
       <div role="cell" className="truncate text-muted-foreground">
         {trip.destination}
       </div>
-      <div role="cell" className="text-muted-foreground">
+      <div role="cell" className="whitespace-nowrap text-muted-foreground">
         {formatDate(trip.departureDate)} → {formatDate(trip.returnDate)}
       </div>
       <div role="cell">

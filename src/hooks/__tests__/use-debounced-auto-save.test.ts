@@ -123,4 +123,20 @@ describe("useDebouncedAutoSave", () => {
     })
     expect(save).toHaveBeenLastCalledWith({ b: 2 })
   })
+
+  it("defaults the debounce delay to 400ms when options is omitted", async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true as const })
+    const { result } = renderHook(() => useDebouncedAutoSave(save))
+    act(() => result.current.patch({ a: 1 }))
+    // Advance only 399ms — under the default 400ms threshold, save must NOT fire.
+    await act(async () => {
+      vi.advanceTimersByTime(399)
+    })
+    expect(save).not.toHaveBeenCalled()
+    // Advance the rest of the default window.
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(save).toHaveBeenCalledTimes(1)
+  })
 })

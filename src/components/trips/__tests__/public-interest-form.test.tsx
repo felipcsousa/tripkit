@@ -5,7 +5,9 @@ import userEvent from "@testing-library/user-event"
 import { PublicInterestForm } from "../public-interest-form"
 import type { FormFieldRow, PublicTripGroup } from "@/domains/trips"
 
-const submitPublicInterestAction = vi.fn(async () => ({ ok: true as const }))
+const submitPublicInterestAction = vi.fn(
+  async (..._args: unknown[]) => undefined
+)
 
 // The form imports from @/domains/leads/actions (the canonical server
 // actions entrypoint). Mocking the barrel is unnecessary.
@@ -20,7 +22,7 @@ vi.mock("@/domains/leads/actions", async () => {
 afterEach(() => {
   cleanup()
   submitPublicInterestAction.mockReset()
-  submitPublicInterestAction.mockResolvedValue({ ok: true })
+  submitPublicInterestAction.mockResolvedValue(undefined)
 })
 
 const baseTrip: PublicTripGroup = {
@@ -155,8 +157,8 @@ describe("PublicInterestForm — custom success message", () => {
     ).toBeInTheDocument()
   })
 
-  it("surfaces a static error when the server action returns ok=false", async () => {
-    submitPublicInterestAction.mockResolvedValueOnce({ error: "Não foi possível enviar. Tente novamente em instantes." })
+  it("surfaces a static error when the server action returns an error", async () => {
+    submitPublicInterestAction.mockResolvedValueOnce({ error: "Não foi possível enviar. Tente novamente em instantes." } as unknown as undefined)
     const user = userEvent.setup()
     render(
       <PublicInterestForm

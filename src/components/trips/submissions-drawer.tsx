@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/ui/panel"
 import { statusLabel, type SubmissionStatus, type SubmissionWithTraveler } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { isActionError } from "@/domains/_shared/action-result"
+import { showError } from "@/lib/feedback"
 import { LeadDrawerHero } from "./lead-drawer-hero"
 import { ContactSection } from "./contact-section"
 import { FormAnswersList } from "./form-answers-list"
@@ -103,12 +105,17 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   async function applyStatusChange(target: SubmissionStatus, metadata?: Record<string, unknown>) {
     if (!submission) return
     setSaving(true)
+    const fd = new FormData()
+    fd.set("toStatus", target)
+    if (metadata) fd.set("metadata", JSON.stringify(metadata))
+    const result = await updateSubmissionStatusAction(submission.id, fd)
+    if (isActionError(result)) {
+      showError(result.error)
+      setSaving(false)
+      return
+    }
+    setExpandedStatus(null)
     try {
-      const fd = new FormData()
-      fd.set("toStatus", target)
-      if (metadata) fd.set("metadata", JSON.stringify(metadata))
-      await updateSubmissionStatusAction(submission.id, fd)
-      setExpandedStatus(null)
       const res = await fetch(`/api/submissions/${submission.id}`)
       if (res.ok) {
         const data = await res.json()
@@ -116,7 +123,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
         setHistory(data.history)
       }
     } catch (err) {
-      console.error("applyStatusChange failed:", err)
+      console.error("applyStatusChange refetch failed:", err)
     } finally {
       setSaving(false)
     }

@@ -13,7 +13,7 @@ const validTripId = "11111111-1111-4111-8111-111111111111"
 const validCandidateId = "22222222-2222-4222-8222-222222222222"
 
 describe("manualLeadFirstStepSchema", () => {
-  const validBase = { trip_group_id: validTripId, fixed: validFixed }
+  const validBase = { kind: "first" as const, trip_group_id: validTripId, fixed: validFixed }
 
   it("accepts a minimal valid payload (contact only)", () => {
     const result = manualLeadFirstStepSchema.parse(validBase)
@@ -142,6 +142,7 @@ describe("manualLeadFirstStepSchema", () => {
 
 describe("manualLeadConfirmSchema", () => {
   const validBase = {
+    kind: "confirm" as const,
     trip_group_id: validTripId,
     fixed: validFixed,
     confirm_reuse_traveler_id: validCandidateId,

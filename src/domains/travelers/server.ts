@@ -5,6 +5,11 @@ export {
   loadCustomerDetail,
 } from "./services/customers"
 export {
+  loadCustomerFullDetail,
+  type CustomerDetail360,
+  type CustomerDetail360Stats,
+} from "./services/customer-detail"
+export {
   customerPageOptionsSchema,
   customerViewSchema,
   customerListViewSchema,

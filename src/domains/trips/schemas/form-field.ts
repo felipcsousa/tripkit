@@ -17,13 +17,20 @@ const formFieldOptionSchema = z.object({
   label: z.string().min(1).max(200),
 })
 
+// The base schema has NO defaults on patchable fields. Defaults belong on
+// the create schema only — `updateFormFieldSchema.partial()` on a base
+// with `.default()` would silently fill omitted fields with the default
+// value, which would overwrite the existing column on a partial edit
+// (e.g. flipping `is_required` to `false` when the caller only sends a
+// new `label`). Keeping the defaults on the create schema lets the
+// update schema preserve "omitted vs explicit".
 const formFieldBaseSchema = z.object({
   tripGroupId: z.string().uuid(),
   type: formFieldTypeSchema,
   label: z.string().min(1).max(200),
   placeholder: z.string().max(200).nullable().optional(),
   helpText: z.string().max(500).nullable().optional(),
-  isRequired: z.boolean().default(false),
+  isRequired: z.boolean(),
   sortOrder: z.number().int().min(0),
   options: z.array(formFieldOptionSchema).max(50).nullable().optional(),
 })
@@ -35,13 +42,14 @@ const formFieldBaseSchema = z.object({
 // 50-option cap on create — there's no "at least 1 option" rule here, by
 // design (dogfood bug #13: requiring options on create blocked the entire
 // choice-type flow because the action always passed options: null).
-export const createFormFieldSchema = formFieldBaseSchema.refine(
-  (d) => {
-    if (d.options === null || d.options === undefined) return true
-    return d.options.length <= 50
-  },
-  { message: "Limite de 50 opções por campo.", path: ["options"] }
-)
+// `isRequired` defaults to `false` here, on the CREATE schema only, so a
+// caller that omits `isRequired` on a brand-new field gets the same
+// behavior as before this split — but the UPDATE schema never applies
+// this default.
+export const createFormFieldSchema = formFieldBaseSchema
+  .extend({
+    isRequired: z.boolean().default(false),
+  })
 
 export const updateFormFieldSchema = formFieldBaseSchema.partial().extend({
   id: z.string().uuid(),
