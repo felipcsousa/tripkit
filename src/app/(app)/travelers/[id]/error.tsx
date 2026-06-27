@@ -25,7 +25,7 @@ export default function ClientesDetailError({
         <Button type="button" onClick={reset}>
           Tentar novamente
         </Button>
-        <Button variant="outline" render={<Link href="/clientes" />}>
+        <Button variant="outline" render={<Link href="/travelers" />}>
           Voltar para clientes
         </Button>
       </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { PageHeader } from "@/components/layouts/page-header"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { loadCustomersDirectory } from "@/domains/travelers/server"
-import { ClientesList } from "@/views/clientes/list/ClientesList"
+import { TravelersList } from "@/views/travelers/list/TravelersList"
 
 export const metadata: Metadata = {
   title: "Clientes · TripKit",
@@ -34,7 +34,7 @@ export default async function ClientesPage() {
         }
         hidePrimaryAction
       />
-      <ClientesList initialPage={initialPage} />
+      <TravelersList initialPage={initialPage} />
     </div>
   )
 }

@@ -76,11 +76,11 @@ describe("customerListViewSchema", () => {
       wonCount: 0,
       lastActivityAt: null,
       status: "novo" as const,
-      href: "/clientes/abc",
+      href: "/travelers/abc",
       firstName: "Maria",
       avatarInitial: "M",
     })
-    expect(list.href).toBe("/clientes/abc")
+    expect(list.href).toBe("/travelers/abc")
   })
 
   it("inherits the phone regex from customerViewSchema (rejects letters)", () => {
@@ -94,7 +94,7 @@ describe("customerListViewSchema", () => {
         wonCount: 0,
         lastActivityAt: null,
         status: "novo" as const,
-        href: "/clientes/abc",
+        href: "/travelers/abc",
         firstName: "Maria",
         avatarInitial: "M",
       }),

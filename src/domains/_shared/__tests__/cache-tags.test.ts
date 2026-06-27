@@ -14,9 +14,9 @@ import { invalidateCustomerAffectedPaths } from "../cache-tags"
 beforeEach(() => vi.clearAllMocks())
 
 describe("invalidateCustomerAffectedPaths", () => {
-  it("revalidates the /clientes and /dashboard layouts", () => {
+  it("revalidates the /travelers and /dashboard layouts", () => {
     invalidateCustomerAffectedPaths({})
-    expect(revalidatePathMock).toHaveBeenCalledWith("/clientes", "layout")
+    expect(revalidatePathMock).toHaveBeenCalledWith("/travelers", "layout")
     expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard", "layout")
   })
 

@@ -13,7 +13,7 @@ export function toCustomerListViewFromCustomerView(view: CustomerView): Customer
     wonCount: view.wonCount,
     lastActivityAt: view.lastActivityAt,
     status: view.status,
-    href: `/clientes/${view.id}`,
+    href: `/travelers/${view.id}`,
     firstName,
     avatarInitial: firstName.charAt(0).toUpperCase(),
   }

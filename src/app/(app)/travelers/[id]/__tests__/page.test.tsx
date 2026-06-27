@@ -75,7 +75,7 @@ afterEach(() => {
   vi.mocked(getCurrentAgencyId).mockResolvedValue("a-1")
 })
 
-describe("/clientes/[id] page", () => {
+describe("/travelers/[id] page", () => {
   it("renders the CustomerDetailView with the loaded customer full detail", async () => {
     const jsx = await Page({ params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) })
     render(jsx as React.ReactElement)

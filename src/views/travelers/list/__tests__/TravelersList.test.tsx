@@ -2,8 +2,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react"
-import { ClientesList } from "../ClientesList"
-import { basePage, makeFetchMock } from "./__fixtures__/clientes-list"
+import { TravelersList } from "../TravelersList"
+import { basePage, makeFetchMock } from "./__fixtures__/travelers-list"
 import type { CustomersPageResult } from "@/domains/travelers"
 
 beforeEach(() => {
@@ -21,22 +21,22 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("<ClientesList />", () => {
+describe("<TravelersList />", () => {
   it("renders the empty state when totalCount is zero", async () => {
-    render(<ClientesList initialPage={{ ...basePage, rows: [], totalCount: 0 }} />)
+    render(<TravelersList initialPage={{ ...basePage, rows: [], totalCount: 0 }} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(screen.getByText(/Você ainda não tem clientes/i)).toBeInTheDocument()
   })
 
   it("renders a customer row when totalCount > 0", async () => {
-    render(<ClientesList initialPage={basePage} />)
+    render(<TravelersList initialPage={basePage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(screen.getByLabelText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByRole("searchbox", { name: /Buscar clientes/i })).toBeInTheDocument()
   })
 
   it("shows the no-search-results state with the typed term and a clear button", async () => {
-    render(<ClientesList initialPage={{ ...basePage, rows: [], totalCount: 5 }} />)
+    render(<TravelersList initialPage={{ ...basePage, rows: [], totalCount: 5 }} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
     const input = screen.getByRole("searchbox", { name: /Buscar clientes/i }) as HTMLInputElement
     fireEvent.change(input, { target: { value: "zzzz" } })
@@ -54,7 +54,7 @@ describe("<ClientesList />", () => {
       totalCount: 25,
       nextOffset: null,
     }
-    render(<ClientesList initialPage={fullPage} />)
+    render(<TravelersList initialPage={fullPage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(screen.queryByRole("button", { name: /Carregar mais/i })).toBeNull()
   })

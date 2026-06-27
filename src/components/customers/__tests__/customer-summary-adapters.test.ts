@@ -20,7 +20,7 @@ const base: CustomerView = {
 describe("toCustomerListViewFromCustomerView", () => {
   it("builds an href from id", () => {
     const view = toCustomerListViewFromCustomerView(base)
-    expect(view.href).toBe(`/clientes/${base.id}`)
+    expect(view.href).toBe(`/travelers/${base.id}`)
   })
 
   it("preserves fullName and splits first name", () => {

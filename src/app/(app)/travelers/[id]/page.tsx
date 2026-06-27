@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Cliente · TripKit",
 }
 
-export default async function ClienteDetailPage({ params }: PageProps) {
+export default async function TravelerDetailPage({ params }: PageProps) {
   const { id } = await params
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) notFound()

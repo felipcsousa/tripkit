@@ -7,17 +7,17 @@ import { CustomerSearchInput } from "@/components/customers/customer-search-inpu
 import { CustomerSummary } from "@/components/customers/customer-summary"
 import { toCustomerListViewFromCustomerView } from "@/components/customers/customer-summary-adapters"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
-import { useClientesList } from "./use-clientes-list"
+import { useTravelersList } from "./use-travelers-list"
 import type { CustomersPageResult } from "@/domains/travelers"
 
-interface ClientesListProps {
+interface TravelersListProps {
   initialPage: CustomersPageResult
 }
 
-export function ClientesList({ initialPage }: ClientesListProps) {
+export function TravelersList({ initialPage }: TravelersListProps) {
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search, 250)
-  const { pages, fetchNextPage, hasNextPage, isFetchingNextPage } = useClientesList({
+  const { pages, fetchNextPage, hasNextPage, isFetchingNextPage } = useTravelersList({
     initialPage,
     search: debouncedSearch,
     initialSearch: "",

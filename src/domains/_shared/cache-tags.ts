@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 /**
  * Invalidates every cached customer/dashboard surface affected by a
  * submission or payment write:
- *   - the /clientes layout (so the directory server-render rebuilds),
+ *   - the /travelers layout (so the directory server-render rebuilds),
  *   - the /dashboard layout,
  *   - and the specific trip's layout when known.
  *
@@ -18,7 +18,7 @@ import { revalidatePath } from "next/cache"
 export function invalidateCustomerAffectedPaths(input: {
   tripId?: string | null
 }): void {
-  revalidatePath("/clientes", "layout")
+  revalidatePath("/travelers", "layout")
   revalidatePath("/dashboard", "layout")
   if (input.tripId) {
     revalidatePath(`/trips/${input.tripId}`, "layout")

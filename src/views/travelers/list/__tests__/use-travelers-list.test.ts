@@ -2,8 +2,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { renderHook, act, waitFor } from "@testing-library/react"
-import { useClientesList } from "../use-clientes-list"
-import { basePage, makeFetchMock } from "./__fixtures__/clientes-list"
+import { useTravelersList } from "../use-travelers-list"
+import { basePage, makeFetchMock } from "./__fixtures__/travelers-list"
 import type { CustomersPageResult } from "@/domains/travelers"
 
 beforeEach(() => {
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("useClientesList", () => {
+describe("useTravelersList", () => {
   it("does not call fetch on mount when search equals initialSearch", async () => {
     const fetchMock = vi.fn(async () =>
       new Response(JSON.stringify(basePage), { status: 200 }),
@@ -22,7 +22,7 @@ describe("useClientesList", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderHook(() =>
-      useClientesList({ initialPage: basePage, search: "", initialSearch: "" }),
+      useTravelersList({ initialPage: basePage, search: "", initialSearch: "" }),
     )
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(fetchMock).not.toHaveBeenCalled()
@@ -35,7 +35,7 @@ describe("useClientesList", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderHook(() =>
-      useClientesList({ initialPage: basePage, search: "maria", initialSearch: "" }),
+      useTravelersList({ initialPage: basePage, search: "maria", initialSearch: "" }),
     )
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(fetchMock.mock.calls[0]?.[0]).toContain("search=maria")
@@ -49,7 +49,7 @@ describe("useClientesList", () => {
 
     const { rerender } = renderHook(
       ({ search }: { search: string }) =>
-        useClientesList({ initialPage: basePage, search, initialSearch: "" }),
+        useTravelersList({ initialPage: basePage, search, initialSearch: "" }),
       { initialProps: { search: "abc" } },
     )
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
@@ -72,7 +72,7 @@ describe("useClientesList", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     const { result } = renderHook(() =>
-      useClientesList({ initialPage: { ...basePage, nextOffset: 1 }, search: "", initialSearch: "" }),
+      useTravelersList({ initialPage: { ...basePage, nextOffset: 1 }, search: "", initialSearch: "" }),
     )
 
     await act(async () => {
@@ -91,7 +91,7 @@ describe("useClientesList", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     const { result } = renderHook(() =>
-      useClientesList({ initialPage: basePage, search: "", initialSearch: "" }),
+      useTravelersList({ initialPage: basePage, search: "", initialSearch: "" }),
     )
     await act(async () => {
       await result.current.fetchNextPage()

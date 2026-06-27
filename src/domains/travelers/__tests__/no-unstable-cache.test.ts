@@ -5,9 +5,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 // previously wrapped their Supabase query in `unstable_cache(...)`, but
 // the cached callback called `createClient()` which reads Next.js
 // `cookies()`. Reading dynamic data sources inside a cache scope is
-// forbidden in Next.js 16, so every navigation to /clientes/[id] threw:
+// forbidden in Next.js 16, so every navigation to /travelers/[id] threw:
 //
-//   Route /clientes/[id] used `cookies()` inside a function cached
+//   Route /travelers/[id] used `cookies()` inside a function cached
 //   with `unstable_cache()`.
 //
 // The fix removed the `unstable_cache` wrapping entirely (per-request

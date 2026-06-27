@@ -18,10 +18,10 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("GET /api/clientes", () => {
+describe("GET /api/travelers", () => {
   it("returns 401 when no agency is in scope", async () => {
     getCurrentAgencyIdMock.mockResolvedValueOnce(null)
-    const res = await GET(new Request("http://localhost/api/clientes"))
+    const res = await GET(new Request("http://localhost/api/travelers"))
     expect(res.status).toBe(401)
   })
 
@@ -32,7 +32,7 @@ describe("GET /api/clientes", () => {
       totalCount: 0,
       nextOffset: null,
     })
-    const res = await GET(new Request("http://localhost/api/clientes"))
+    const res = await GET(new Request("http://localhost/api/travelers"))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.totalCount).toBe(0)
@@ -46,7 +46,7 @@ describe("GET /api/clientes", () => {
       nextOffset: 25,
     })
     const res = await GET(
-      new Request("http://localhost/api/clientes?search=maria&offset=25&pageSize=10"),
+      new Request("http://localhost/api/travelers?search=maria&offset=25&pageSize=10"),
     )
     expect(res.status).toBe(200)
     expect(loadCustomersDirectoryMock).toHaveBeenCalledWith({
@@ -61,7 +61,7 @@ describe("GET /api/clientes", () => {
 
   it("returns 400 when page options are invalid", async () => {
     getCurrentAgencyIdMock.mockResolvedValueOnce("a-1")
-    const res = await GET(new Request("http://localhost/api/clientes?pageSize=9999"))
+    const res = await GET(new Request("http://localhost/api/travelers?pageSize=9999"))
     expect(res.status).toBe(400)
   })
 })

@@ -30,7 +30,7 @@ import { logout } from "@/domains/_shared/actions"
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/trips", label: "Viagens", icon: Users },
-  { href: "/clientes", label: "Clientes", icon: Contact },
+  { href: "/travelers", label: "Clientes", icon: Contact },
   { href: "/receivables", label: "Recebíveis", icon: Wallet },
 ]
 

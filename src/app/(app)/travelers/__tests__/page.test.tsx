@@ -33,9 +33,9 @@ vi.mock("@/domains/travelers/services/customers", () => ({
   loadCustomersDirectory: vi.fn(async () => list),
 }))
 
-vi.mock("@/views/clientes/list/ClientesList", () => ({
-  ClientesList: ({ initialPage }: { initialPage: { rows: unknown[]; totalCount: number } }) => (
-    <div data-testid="clientes-list-stub">
+vi.mock("@/views/travelers/list/TravelersList", () => ({
+  TravelersList: ({ initialPage }: { initialPage: { rows: unknown[]; totalCount: number } }) => (
+    <div data-testid="travelers-list-stub">
       Stub listing {initialPage.rows.length} of {initialPage.totalCount}
     </div>
   ),
@@ -43,7 +43,7 @@ vi.mock("@/views/clientes/list/ClientesList", () => ({
 
 afterEach(() => cleanup())
 
-describe("/clientes page", () => {
+describe("/travelers page", () => {
   it("renders PageHeader with title Clientes", async () => {
     const jsx = await Page()
     await act(async () => {
@@ -58,7 +58,7 @@ describe("/clientes page", () => {
     await act(async () => {
       render(jsx as React.ReactElement)
     })
-    expect(screen.getByTestId("clientes-list-stub")).toBeInTheDocument()
+    expect(screen.getByTestId("travelers-list-stub")).toBeInTheDocument()
   })
 
   it("renders the empty-state copy when there are no customers", async () => {

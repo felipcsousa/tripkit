@@ -12,7 +12,7 @@ export default function ClientesDetailNotFound() {
         title="Cliente não encontrado."
         description="Esse cliente pode ter sido removido ou nunca existiu."
         action={
-          <Button variant="outline" render={<Link href="/clientes" />}>
+          <Button variant="outline" render={<Link href="/travelers" />}>
             Voltar para clientes
           </Button>
         }
