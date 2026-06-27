@@ -1,6 +1,6 @@
 import type { TripGroupStatus } from "@/domains/trips"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
-import type { DashboardTrip } from "@/domains/trips/services/dashboard"
+import type { DashboardTrip } from "@/domains/dashboard"
 
 export type TripSummaryView = {
   id: string
@@ -45,7 +45,7 @@ export function toTripSummaryViewFromDashboardTrip(row: DashboardTrip): TripSumm
     id: row.id,
     href: `/trips/${row.id}`,
     name: row.name,
-    destination: "",
+    destination: row.destination,
     departureDate: row.departureDate,
     returnDate: row.returnDate,
     status: row.status,

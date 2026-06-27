@@ -1,7 +1,3 @@
-import Link from "next/link"
-import { Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
 import { TripSummary } from "@/components/trips/trip-summary"
 import type { TripSummaryView } from "@/components/trips/trip-summary-adapters"
 
@@ -10,28 +6,11 @@ interface GroupsTableProps {
 }
 
 /**
- * Renders the agency's active trip groups via `TripSummary`. When the
- * agency has no trips yet, renders an `EmptyState` with an outline
- * `Criar primeira viagem` CTA. The page header keeps the primary action;
- * the empty state uses an outline variant to differentiate.
+ * Renders the agency's active trip groups via `TripSummary`. The page-level
+ * `isFirstRunDashboard` check guarantees `trips` is non-empty when this
+ * component is mounted.
  */
 export function GroupsTable({ trips }: GroupsTableProps) {
-  if (trips.length === 0) {
-    return (
-      <EmptyState
-        icon={<Plus className="size-4" />}
-        title="Você ainda não tem viagens"
-        description="Comece criando uma viagem para captar viajantes."
-        action={
-          <Button variant="outline" render={<Link href="/trips/new" />}>
-            <Plus />
-            Criar primeira viagem
-          </Button>
-        }
-      />
-    )
-  }
-
   return (
     <ul>
       {trips.map((trip) => (

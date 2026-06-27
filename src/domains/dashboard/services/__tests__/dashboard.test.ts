@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import type { CurrentStateRow } from "@/domains/leads/repositories/current-state"
 
 const mocks = vi.hoisted(() => ({
   getCurrentAgencyId: vi.fn(),
   listTripGroups: vi.fn(),
-  selectSubmissionCurrentStateByTripIds: vi.fn(),
-  getAgencyMetrics: vi.fn(),
+  selectAgencyCurrentState: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
@@ -17,21 +17,18 @@ vi.mock("@/domains/trips/services/trip-groups", () => ({
   listTripGroups: (...args: unknown[]) => mocks.listTripGroups(...args),
 }))
 
-vi.mock("@/domains/leads/repositories/submission-state", () => ({
-  selectSubmissionCurrentStateByTripIds: (...args: unknown[]) =>
-    mocks.selectSubmissionCurrentStateByTripIds(...args),
-}))
-
-vi.mock("@/domains/leads/services/metrics", () => ({
-  getAgencyMetrics: (...args: unknown[]) => mocks.getAgencyMetrics(...args),
+vi.mock("@/domains/leads/repositories/current-state", () => ({
+  selectAgencyCurrentState: (...args: unknown[]) =>
+    mocks.selectAgencyCurrentState(...args),
 }))
 
 import { loadDashboardData } from "../dashboard"
 
-function makeTripRow(overrides: Partial<{ id: string; name: string; status: string; departure_date: string; return_date: string; total_spots: number; price_per_person_cents: number }> = {}) {
+function makeTripRow(overrides: Partial<{ id: string; name: string; destination: string; status: string; departure_date: string; return_date: string; total_spots: number; price_per_person_cents: number }> = {}) {
   return {
     id: "trip-1",
     name: "Jalapão Aventura",
+    destination: "Tocantins",
     status: "capturing",
     departure_date: "2027-06-15",
     return_date: "2027-06-22",
@@ -41,47 +38,41 @@ function makeTripRow(overrides: Partial<{ id: string; name: string; status: stri
   }
 }
 
-// IMPORTANT: trip_submissions schema uses `trip_group_id` (not `trip_id`)
-// and the submission_current_state view is the only place we read
-// authoritative metadata (closed_value_cents, quoted_value_cents).
-function makeSubmission(overrides: Partial<{ trip_group_id: string; status: string; submitted_at: string; party_size: number; metadata: Record<string, unknown> | null }> = {}) {
+let subIdCounter = 0
+function makeSubmission(overrides: Partial<CurrentStateRow> = {}): CurrentStateRow {
+  subIdCounter += 1
   return {
+    submission_id: `sub-${subIdCounter}`,
     trip_group_id: "trip-1",
+    agency_id: "agency-1",
     status: "new",
     submitted_at: new Date().toISOString(),
+    last_transition_at: new Date().toISOString(),
     party_size: 1,
+    metadata: null,
     ...overrides,
   }
 }
 
-function setupSubmissionsMock(rows: unknown[]) {
-  mocks.selectSubmissionCurrentStateByTripIds.mockResolvedValue(rows)
+function setupSubmissions(rows: CurrentStateRow[]) {
+  mocks.selectAgencyCurrentState.mockResolvedValue(rows)
 }
 
-describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show real data, not mocks)", () => {
+describe("loadDashboardData", () => {
   beforeEach(() => {
+    subIdCounter = 0
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
-    mocks.selectSubmissionCurrentStateByTripIds.mockReset()
-    mocks.getAgencyMetrics.mockReset()
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 0,
-      lossBreakdown: [],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
+    mocks.selectAgencyCurrentState.mockReset()
   })
 
-  it("returns zeros and hasData=false when the user has no agency", async () => {
+  it("returns zeros and isFirstRun=true when the user has no agency", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue(null)
     const result = await loadDashboardData()
-    expect(result.hasData).toBe(false)
+    expect(result.isFirstRun).toBe(true)
     expect(result.trips).toEqual([])
     expect(result.metrics.newLeads).toBe(0)
     expect(result.metrics.monthlyRevenueCents).toBe(0)
-    expect(result.metrics.pendingFollowUps).toBe(0)
-    expect(result.metrics.closedClients).toBe(0)
     expect(result.metrics.pipelineValueCents).toBe(0)
     expect(result.metrics.lossBreakdown).toEqual([])
   })
@@ -89,47 +80,25 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
   it("returns the user's actual trips, not hardcoded mock data", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([makeTripRow({ id: "real-trip" })])
-    setupSubmissionsMock([])
+    setupSubmissions([])
     const result = await loadDashboardData()
     expect(result.trips).toHaveLength(1)
     expect(result.trips[0].id).toBe("real-trip")
     expect(result.trips[0].name).toBe("Jalapão Aventura")
+    expect(mocks.selectAgencyCurrentState).toHaveBeenCalledWith("agency-1")
   })
 
-  it("does not return the previous hardcoded mock metrics for a fresh account", async () => {
+  it("does not return hardcoded mock metrics for a fresh account", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([])
-    setupSubmissionsMock([])
+    setupSubmissions([])
     const result = await loadDashboardData()
     expect(result.metrics.newLeads).toBe(0)
     expect(result.metrics.pendingFollowUps).toBe(0)
-    expect(result.metrics.closedClients).toBe(0)
+    expect(result.metrics.closedPax).toBe(0)
     expect(result.metrics.monthlyRevenueCents).toBe(0)
     expect(result.metrics.pipelineValueCents).toBe(0)
     expect(result.metrics.lossBreakdown).toEqual([])
-  })
-
-  it("queries submission_current_state with the trip ids (boundary correctness)", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
-    mocks.listTripGroups.mockResolvedValue([makeTripRow({ id: "trip-X" })])
-    setupSubmissionsMock([])
-
-    await loadDashboardData()
-
-    // The repository must be called with the trip ids (NOT with a sentinel UUID
-    // when trips exist, and NOT with an empty IN-clause shape).
-    expect(mocks.selectSubmissionCurrentStateByTripIds).toHaveBeenCalledWith(["trip-X"])
-  })
-
-  it("passes an empty trip id list to the repository when there are no trips", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
-    mocks.listTripGroups.mockResolvedValue([])
-    setupSubmissionsMock([])
-
-    await loadDashboardData()
-
-    // Empty trip list → empty filter → repository short-circuits and returns []
-    expect(mocks.selectSubmissionCurrentStateByTripIds).toHaveBeenCalledWith([])
   })
 
   it("aggregates closed submissions into revenue from trip price × party_size", async () => {
@@ -137,8 +106,7 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
-      // 2 won submissions of party_size=2 → 4 pax × R$ 1.000,00 = R$ 4.000,00
+    setupSubmissions([
       makeSubmission({ status: "won", party_size: 2 }),
       makeSubmission({ status: "won", party_size: 2 }),
     ])
@@ -149,16 +117,54 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
   it("counts new, pending_followup, and won submissions separately", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([makeTripRow()])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ status: "new" }),
       makeSubmission({ status: "new" }),
       makeSubmission({ status: "pending_followup" }),
-      makeSubmission({ status: "won" }),
+      makeSubmission({ status: "won", party_size: 1 }),
     ])
     const result = await loadDashboardData()
     expect(result.metrics.newLeads).toBe(2)
     expect(result.metrics.pendingFollowUps).toBe(1)
-    expect(result.metrics.closedClients).toBe(1)
+    expect(result.metrics.closedPax).toBe(1)
+  })
+
+  it("does NOT count lost submissions as newLeads (B2)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "new" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+    ])
+    const result = await loadDashboardData()
+    expect(result.metrics.newLeads).toBe(1)
+  })
+
+  it("does NOT count won or lost submissions as interestedCount (B3)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow({ id: "trip-A" })])
+    setupSubmissions([
+      makeSubmission({ trip_group_id: "trip-A", status: "new" }),
+      makeSubmission({ trip_group_id: "trip-A", status: "won" }),
+      makeSubmission({ trip_group_id: "trip-A", status: "lost" }),
+      makeSubmission({ trip_group_id: "trip-A", status: "contacted" }),
+    ])
+    const result = await loadDashboardData()
+    const trip = result.trips.find((t) => t.id === "trip-A")
+    expect(trip?.interestedCount).toBe(2)
+  })
+
+  it("counts closedPax as total party_size, not submission count (B4)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow({ id: "trip-1" })])
+    setupSubmissions([
+      makeSubmission({ status: "won", party_size: 3 }),
+      makeSubmission({ status: "won", party_size: 2 }),
+    ])
+    const result = await loadDashboardData()
+    expect(result.metrics.closedPax).toBe(5)
   })
 
   it("propagates interestedCount per trip so the groups table can render it", async () => {
@@ -167,7 +173,7 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
       makeTripRow({ id: "trip-A" }),
       makeTripRow({ id: "trip-B" }),
     ])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ trip_group_id: "trip-A", status: "new" }),
       makeSubmission({ trip_group_id: "trip-A", status: "new" }),
       makeSubmission({ trip_group_id: "trip-A", status: "contacted" }),
@@ -183,44 +189,35 @@ describe("loadDashboardData (regression: dogfood bug #3 — dashboard must show 
 
 describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", () => {
   beforeEach(() => {
+    subIdCounter = 0
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
-    mocks.selectSubmissionCurrentStateByTripIds.mockReset()
-    mocks.getAgencyMetrics.mockReset()
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 0,
-      lossBreakdown: [],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
+    mocks.selectAgencyCurrentState.mockReset()
   })
 
-  it("falls back to party_size=1 when the column is null (closed submissions still count for revenue)", async () => {
+  it("falls back to party_size=1 when the column is null", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 50000 }),
     ])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ status: "won", party_size: null as unknown as number }),
     ])
     const result = await loadDashboardData()
-    // 1 pax (null fallback) × R$ 500,00 = R$ 500,00 = 50000 cents
     expect(result.metrics.monthlyRevenueCents).toBe(50000)
-    const trip = result.trips[0]
-    expect(trip.filledSpots).toBe(1)
+    expect(result.trips[0].filledSpots).toBe(1)
   })
 
-  it("counts 'won' submissions as closed (revenue + closedClients + filledSpots)", async () => {
+  it("counts 'won' submissions as closed (revenue + closedPax + filledSpots)", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ status: "won", party_size: 3 }),
     ])
     const result = await loadDashboardData()
-    expect(result.metrics.closedClients).toBe(1)
+    expect(result.metrics.closedPax).toBe(3)
     expect(result.metrics.monthlyRevenueCents).toBe(300000)
     expect(result.trips[0].filledSpots).toBe(3)
   })
@@ -230,19 +227,17 @@ describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", ()
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
-      // 2026-01-15 is in January — when "now" is February, it should be excluded
+    setupSubmissions([
       makeSubmission({
         status: "won",
         party_size: 2,
         submitted_at: "2026-01-15T10:00:00.000Z",
+        last_transition_at: "2026-01-15T10:00:00.000Z",
       }),
     ])
-    // "Now" is fixed at Feb 15 2026 → January is previous month → revenue must be 0
     const result = await loadDashboardData(() => new Date("2026-02-15T10:00:00.000Z"))
     expect(result.metrics.monthlyRevenueCents).toBe(0)
-    // closedClients and filledSpots still count (the submission did happen, just not this month)
-    expect(result.metrics.closedClients).toBe(1)
+    expect(result.metrics.closedPax).toBe(2)
     expect(result.trips[0].filledSpots).toBe(2)
   })
 
@@ -251,30 +246,29 @@ describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", ()
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
-      // Feb 10 — same month as "now" (Feb 15) → revenue must be counted
+    setupSubmissions([
       makeSubmission({
         status: "won",
         party_size: 2,
         submitted_at: "2026-02-10T10:00:00.000Z",
+        last_transition_at: "2026-02-10T10:00:00.000Z",
       }),
     ])
     const result = await loadDashboardData(() => new Date("2026-02-15T10:00:00.000Z"))
     expect(result.metrics.monthlyRevenueCents).toBe(200000)
   })
 
-  it("monthly revenue across multiple trips is the sum of each trip's monthly revenue (single pass)", async () => {
+  it("monthly revenue across multiple trips is the sum of each trip's monthly revenue", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-A", price_per_person_cents: 100000 }),
       makeTripRow({ id: "trip-B", price_per_person_cents: 200000 }),
     ])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ trip_group_id: "trip-A", status: "won", party_size: 2 }),
       makeSubmission({ trip_group_id: "trip-B", status: "won", party_size: 1 }),
     ])
     const result = await loadDashboardData()
-    // 2 × R$ 1.000 + 1 × R$ 2.000 = R$ 4.000
     expect(result.metrics.monthlyRevenueCents).toBe(400000)
   })
 
@@ -287,32 +281,74 @@ describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", ()
       makeTripRow({ id: "t4", status: "confirmed" }),
       makeTripRow({ id: "t5", status: "closed" }),
     ])
-    setupSubmissionsMock([])
+    setupSubmissions([])
     const result = await loadDashboardData()
-    // capturing, negotiating, confirmed = 3 in pipeline
     expect(result.metrics.pipelineCount).toBe(3)
   })
 
   it("conversionRatePercent is 0 when there are no trips", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([])
-    setupSubmissionsMock([])
+    setupSubmissions([])
     const result = await loadDashboardData()
-    expect(result.metrics.conversionRatePercent).toBe(0)
+    expect(result.metrics.leadConversionRate).toBeNull()
   })
 
-  it("conversionRatePercent counts confirmed+closed trips against total trips", async () => {
+  it("per-trip revenue is lifetime, not just current month (B8)", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([
-      makeTripRow({ id: "t1", status: "confirmed" }),
-      makeTripRow({ id: "t2", status: "closed" }),
-      makeTripRow({ id: "t3", status: "capturing" }),
-      makeTripRow({ id: "t4", status: "draft" }),
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([])
+    setupSubmissions([
+      makeSubmission({ status: "won", party_size: 1, submitted_at: "2025-12-15T10:00:00.000Z" }),
+      makeSubmission({ status: "won", party_size: 1, submitted_at: "2026-02-10T10:00:00.000Z" }),
+    ])
+    const result = await loadDashboardData(() => new Date("2026-02-15T10:00:00.000Z"))
+    expect(result.trips[0].revenue).toBe(2000)
+  })
+
+  it("monthly revenue correctly handles BRT timezone boundary at month start (B7)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
+    ])
+    setupSubmissions([
+      makeSubmission({
+        status: "won",
+        party_size: 1,
+        submitted_at: "2026-02-01T01:00:00.000Z",
+        last_transition_at: "2026-02-01T01:00:00.000Z",
+      }),
+    ])
+    const result = await loadDashboardData(() => new Date("2026-02-01T02:00:00.000Z"))
+    expect(result.metrics.monthlyRevenueCents).toBe(100000)
+  })
+
+  it("monthly revenue correctly handles BRT timezone boundary at year start (B7)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
+    ])
+    setupSubmissions([
+      makeSubmission({
+        status: "won",
+        party_size: 1,
+        submitted_at: "2026-01-01T01:00:00.000Z",
+        last_transition_at: "2026-01-01T01:00:00.000Z",
+      }),
+    ])
+    const result = await loadDashboardData(() => new Date("2026-01-01T03:00:00.000Z"))
+    expect(result.metrics.monthlyRevenueCents).toBe(0)
+  })
+
+  it("exposes destination on DashboardTrip (B21)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "trip-1", name: "Jalapão", status: "capturing" }),
+    ])
+    setupSubmissions([])
     const result = await loadDashboardData()
-    // 2 closed-or-confirmed / 4 total = 50.0
-    expect(result.metrics.conversionRatePercent).toBe(50)
+    expect(result.trips[0].destination).toBeDefined()
   })
 
   it("filledSpots never exceeds totalSpots (visual cap)", async () => {
@@ -320,52 +356,44 @@ describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", ()
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", total_spots: 5, price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
+    setupSubmissions([
       makeSubmission({ status: "won", party_size: 4 }),
       makeSubmission({ status: "won", party_size: 4 }),
     ])
     const result = await loadDashboardData()
-    // 4+4=8 closed, but totalSpots=5, so filledSpots is capped at 5
     expect(result.trips[0].filledSpots).toBe(5)
   })
 })
 
-describe("loadDashboardData (metadata-derived revenue + new fields)", () => {
+describe("loadDashboardData (unified metrics: pipeline, conversion, loss breakdown)", () => {
   beforeEach(() => {
+    subIdCounter = 0
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
-    mocks.selectSubmissionCurrentStateByTripIds.mockReset()
-    mocks.getAgencyMetrics.mockReset()
+    mocks.selectAgencyCurrentState.mockReset()
   })
 
-  it("prefers metadata->>closed_value_cents over price×party_size when both are available", async () => {
+  it("prefers metadata->>closed_value_cents over price×party_size", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
-      // Won with explicit closed_value_cents in metadata → use it (overrides fallback)
+    setupSubmissions([
       makeSubmission({
         status: "won",
         party_size: 1,
         submitted_at: "2026-06-15T00:00:00Z",
+        last_transition_at: "2026-06-15T00:00:00Z",
         metadata: { closed_value_cents: 250000 },
       }),
-      // Won with no metadata → fall back to price × party_size = 100000 × 1
       makeSubmission({
         status: "won",
         party_size: 1,
         submitted_at: "2026-06-16T00:00:00Z",
+        last_transition_at: "2026-06-16T00:00:00Z",
         metadata: null,
       }),
     ])
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 0,
-      lossBreakdown: [],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
     const data = await loadDashboardData(() => new Date("2026-06-30T00:00:00Z"))
     expect(data.metrics.monthlyRevenueCents).toBe(350000)
   })
@@ -375,61 +403,103 @@ describe("loadDashboardData (metadata-derived revenue + new fields)", () => {
     mocks.listTripGroups.mockResolvedValue([
       makeTripRow({ id: "trip-1", price_per_person_cents: 100000 }),
     ])
-    setupSubmissionsMock([
-      // Won with empty metadata → fall back to price × party_size = 200000
+    setupSubmissions([
       makeSubmission({
         status: "won",
         party_size: 2,
         submitted_at: "2026-06-15T00:00:00Z",
+        last_transition_at: "2026-06-15T00:00:00Z",
         metadata: {},
       }),
     ])
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 0,
-      lossBreakdown: [],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
     const data = await loadDashboardData(() => new Date("2026-06-30T00:00:00Z"))
     expect(data.metrics.monthlyRevenueCents).toBe(200000)
   })
 
-  it("exposes pipelineValueCents and lossBreakdown from getAgencyMetrics", async () => {
+  it("computes pipelineValueCents from negotiating submissions", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([makeTripRow()])
-    setupSubmissionsMock([])
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 420000,
-      lossBreakdown: [
-        { reason: "price", count: 3 },
-        { reason: "date", count: 1 },
-      ],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
+    setupSubmissions([
+      makeSubmission({ status: "negotiating", metadata: { quoted_value_cents: 420000 } }),
+    ])
     const data = await loadDashboardData()
     expect(data.metrics.pipelineValueCents).toBe(420000)
+  })
+
+  it("computes lossBreakdown from lost submissions in the last 30 days", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "lost", metadata: { loss_reason: "price" } }),
+      makeSubmission({ status: "lost", metadata: { loss_reason: "price" } }),
+      makeSubmission({ status: "lost", metadata: { loss_reason: "price" } }),
+      makeSubmission({ status: "lost", metadata: { loss_reason: "date" } }),
+    ])
+    const data = await loadDashboardData()
     expect(data.metrics.lossBreakdown).toEqual([
       { reason: "price", count: 3 },
       { reason: "date", count: 1 },
     ])
   })
 
-  it("returns zero defaults for new fields when agency has no data", async () => {
+  it("computes leadConversionRate as won/total in last 30 days", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    const now = new Date()
+    setupSubmissions([
+      makeSubmission({ status: "won" }),
+      makeSubmission({ status: "won" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+      makeSubmission({ status: "lost" }),
+    ])
+    const data = await loadDashboardData()
+    expect(data.metrics.leadConversionRate).toBe(0.25)
+  })
+
+  it("leadConversionRate is null when no submissions in last 30 days", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({
+        status: "won",
+        last_transition_at: "2020-01-01T00:00:00.000Z",
+        submitted_at: "2020-01-01T00:00:00.000Z",
+      }),
+    ])
+    const data = await loadDashboardData()
+    expect(data.metrics.leadConversionRate).toBeNull()
+  })
+
+  it("isFirstRun is true when there are no trips and no submissions", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([])
-    setupSubmissionsMock([])
-    mocks.getAgencyMetrics.mockResolvedValue({
-      pipelineValueCents: 0,
-      lossBreakdown: [],
-      revenueLast30dCents: 0,
-      conversionRate: null,
-      totalLeadsLast7d: 0,
-    })
+    setupSubmissions([])
     const data = await loadDashboardData()
-    expect(data.metrics.pipelineValueCents).toBe(0)
-    expect(data.metrics.lossBreakdown).toEqual([])
+    expect(data.isFirstRun).toBe(true)
+  })
+
+  it("isFirstRun is true when all trips are drafts and no submissions", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "t1", status: "draft" }),
+      makeTripRow({ id: "t2", status: "draft" }),
+    ])
+    setupSubmissions([])
+    const data = await loadDashboardData()
+    expect(data.isFirstRun).toBe(true)
+  })
+
+  it("isFirstRun is false when there are published trips", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([
+      makeTripRow({ id: "t1", status: "capturing" }),
+    ])
+    setupSubmissions([])
+    const data = await loadDashboardData()
+    expect(data.isFirstRun).toBe(false)
   })
 })

@@ -37,7 +37,7 @@ export function AdvancedMetrics({
         <MetricCard
           label="Conversão"
           value={conversionRate === null ? "—" : `${Math.round(conversionRate * 100)}%`}
-          helper={conversionRate === null ? "Sem leads no período" : "won / total"}
+          helper={conversionRate === null ? "Sem leads no período" : "won / total (30d)"}
         />
       </div>
       <Panel title="Perdas">

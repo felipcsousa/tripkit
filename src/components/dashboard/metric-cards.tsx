@@ -1,6 +1,6 @@
 import { UserPlus, Clock, UserCheck, DollarSign, TrendingUp, TrendingDown } from "lucide-react"
 import { formatBRLFromCents } from "@/lib/format"
-import type { DashboardMetrics } from "@/domains/trips/services/dashboard"
+import type { DashboardMetrics } from "@/domains/dashboard"
 
 interface MetricCardsProps {
   metrics: DashboardMetrics
@@ -40,11 +40,11 @@ export function MetricCards({ metrics }: MetricCardsProps) {
       deltaType: metrics.pendingFollowUps === 0 ? "neutral" : "negative",
     },
     {
-      label: "Clientes fechados",
-      value: String(metrics.closedClients),
-      rawValue: metrics.closedClients,
+      label: "Viajantes fechados",
+      value: String(metrics.closedPax),
+      rawValue: metrics.closedPax,
       icon: UserCheck,
-      delta: metrics.closedClients === 0 ? "—" : "no mês",
+      delta: metrics.closedPax === 0 ? "—" : "total",
       deltaType: "positive",
     },
     {
@@ -80,7 +80,6 @@ export function MetricCards({ metrics }: MetricCardsProps) {
                 <TrendingDown className="size-3 stroke-[2] text-destructive" />
               ) : null}
               <span>{card.delta}</span>
-              {card.rawValue > 0 && <span>· vs período anterior</span>}
             </div>
           </div>
         )

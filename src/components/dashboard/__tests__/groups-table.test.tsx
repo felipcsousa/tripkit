@@ -28,11 +28,10 @@ const baseTrip = {
 }
 
 describe("GroupsTable", () => {
-  it("renders an empty state with a 'Criar primeira viagem' link when there are no trips", () => {
-    render(<GroupsTable trips={[]} />)
-    expect(screen.getByText(/você ainda não tem viagens/i)).toBeInTheDocument()
-    const cta = screen.getByRole("link", { name: /criar primeira viagem/i })
-    expect(cta).toHaveAttribute("href", "/trips/new")
+  it("renders an empty list without crashing when there are no trips", () => {
+    const { container } = render(<GroupsTable trips={[]} />)
+    expect(container.querySelector("ul")).toBeInTheDocument()
+    expect(container.querySelectorAll("li")).toHaveLength(0)
   })
 
   it("renders a TripSummary list when there are trips", () => {

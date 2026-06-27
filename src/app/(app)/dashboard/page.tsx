@@ -1,31 +1,30 @@
 import Link from "next/link"
 import { CalendarDays, ChevronDown, Plus, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
-import { PanelActionLink } from "@/components/ui/panel-action-link"
 import { PageHeader } from "@/components/layouts/page-header"
-import { MetricCards } from "@/components/dashboard/metric-cards"
-import { AdvancedMetrics } from "@/components/dashboard/advanced-metrics"
-import { GroupsTable } from "@/components/dashboard/groups-table"
-import { Pipeline } from "@/components/dashboard/pipeline"
-import { PaymentsTable } from "@/components/dashboard/payments-table"
-import { loadDashboardData } from "@/domains/trips/services/dashboard"
-import { toTripSummaryViewsFromDashboardTrips } from "@/components/trips/trip-summary-adapters"
+import { loadDashboardData } from "@/domains/dashboard/server"
+import { DashboardEmptyState } from "./_components/dashboard-empty-state"
+import { DashboardActiveContent } from "./_components/dashboard-active-content"
 
 export default async function DashboardPage() {
-  const { trips, metrics } = await loadDashboardData()
-  const totalPipelineCount = metrics.pipelineCount
-  const tripViews = toTripSummaryViewsFromDashboardTrips(trips)
-  // Pre-compute the percent -> fraction conversion so the JSX reads as
-  // a clean props table and the brl-units lock doesn't false-positive
-  // on the `*Cents {...}` / `... / 100` adjacency.
-  const conversionRateFraction =
-    metrics.conversionRatePercent != null ? metrics.conversionRatePercent / 100 : null
+  const data = await loadDashboardData()
 
-  const headerDescription =
-    trips.length === 0
-      ? "Comece criando sua primeira viagem para captar viajantes."
-      : `${trips.length} ${trips.length === 1 ? "viagem ativa" : "viagens ativas"} no momento.`
+  if (data.isFirstRun) {
+    return (
+      <div className="space-y-6 md:space-y-8">
+        <PageHeader
+          title="Visão geral"
+          description="Comece criando sua primeira viagem para captar viajantes."
+          hidePrimaryAction
+        />
+        <DashboardEmptyState />
+      </div>
+    )
+  }
+
+  const headerDescription = `${data.metrics.publishedCount} ${
+    data.metrics.publishedCount === 1 ? "viagem ativa" : "viagens ativas"
+  } no momento.`
 
   const primaryAction = (
     <Button render={<Link href="/trips/new" />}>
@@ -57,7 +56,7 @@ export default async function DashboardPage() {
   )
 
   return (
-    <div className="space-y-6 md:space-y-7">
+    <div className="space-y-6 md:space-y-8">
       <PageHeader
         title="Visão geral"
         description={headerDescription}
@@ -65,45 +64,7 @@ export default async function DashboardPage() {
         secondaryAction={secondaryAction}
         meta={meta}
       />
-
-      <MetricCards metrics={metrics} />
-
-      <AdvancedMetrics
-        pipelineValueCents={metrics.pipelineValueCents}
-        revenueLast30dCents={metrics.monthlyRevenueCents}
-        conversionRate={conversionRateFraction}
-        lossBreakdown={metrics.lossBreakdown}
-      />
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Panel
-          title="Grupos ativos"
-          counter={trips.length}
-          action={<PanelActionLink href="/trips">Ver todos</PanelActionLink>}
-          className="lg:col-span-3"
-        >
-          <GroupsTable trips={tripViews} />
-        </Panel>
-        <Panel
-          title="Pipeline consolidado"
-          counter={totalPipelineCount}
-          action={
-            <PanelActionLink href="/dashboard/pipeline" disabled>
-              Ver detalhes
-            </PanelActionLink>
-          }
-          className="lg:col-span-2"
-        >
-          <Pipeline conversionRate={metrics.conversionRatePercent} />
-        </Panel>
-      </div>
-
-      <Panel
-        title="Recebimentos"
-        action={<PanelActionLink href="/recebimentos">Ver todos</PanelActionLink>}
-      >
-        <PaymentsTable monthlyRevenueCents={metrics.monthlyRevenueCents} />
-      </Panel>
+      <DashboardActiveContent data={data} />
     </div>
   )
 }

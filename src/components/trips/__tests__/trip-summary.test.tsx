@@ -20,7 +20,7 @@ import {
   type TripSummaryView,
 } from "../trip-summary-adapters"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
-import type { DashboardTrip } from "@/domains/trips/services/dashboard"
+import type { DashboardTrip } from "@/domains/dashboard"
 
 const baseTripGroupRow: TripGroupRow = {
   id: "trip-uuid-1",
@@ -45,6 +45,7 @@ const baseTripGroupRow: TripGroupRow = {
 const baseDashboardTrip: DashboardTrip = {
   id: "trip-uuid-1",
   name: "Maragogi",
+  destination: "Alagoas",
   departureDate: "2026-10-18",
   returnDate: "2026-10-21",
   totalSpots: 20,
@@ -176,7 +177,7 @@ describe("TripSummary adapters", () => {
       id: "trip-uuid-1",
       href: "/trips/trip-uuid-1",
       name: "Maragogi",
-      destination: "",
+      destination: "Alagoas",
       departureDate: "2026-10-18",
       returnDate: "2026-10-21",
       status: "capturing",

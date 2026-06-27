@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}))
 
-vi.mock("@/domains/trips/services/dashboard", () => ({
+vi.mock("@/domains/dashboard/server", () => ({
   loadDashboardData: () => mocks.loadDashboardData(),
 }))
 
@@ -26,14 +26,16 @@ const emptyDashboard = {
   metrics: {
     newLeads: 0,
     pendingFollowUps: 0,
-    closedClients: 0,
+    closedPax: 0,
     monthlyRevenueCents: 0,
+    revenueLast30dCents: 0,
     pipelineCount: 0,
-    conversionRatePercent: 0,
+    publishedCount: 0,
+    leadConversionRate: null,
     pipelineValueCents: 0,
     lossBreakdown: [],
   },
-  hasData: false,
+  isFirstRun: true,
 }
 
 describe("DashboardPage — composition rules (no href=\"#\")", () => {

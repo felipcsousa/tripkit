@@ -77,9 +77,12 @@ export async function getAgencyMetrics(agencyId: string): Promise<AgencyMetrics>
     if (r.status === "negotiating") {
       pipelineValueCents += readNumber(r.metadata, "quoted_value_cents")
     }
+    // Fall back to submitted_at when last_transition_at is null (legacy
+    // data or orphan rows without status history).
+    const transitionDate = r.last_transition_at ?? r.submitted_at
     if (
-      r.last_transition_at &&
-      Date.now() - Date.parse(r.last_transition_at) <= THIRTY_DAYS_MS
+      transitionDate &&
+      Date.now() - Date.parse(transitionDate) <= THIRTY_DAYS_MS
     ) {
       totalLast30d += 1
       if (r.status === "won") {

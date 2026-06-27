@@ -14,7 +14,7 @@ describe("MetricCards", () => {
         metrics={{
           newLeads: 12,
           pendingFollowUps: 3,
-          closedClients: 5,
+          closedPax: 5,
           monthlyRevenueCents: 2840000,
         }}
       />,
@@ -23,7 +23,7 @@ describe("MetricCards", () => {
     expect(screen.getByText("12")).toBeInTheDocument()
     expect(screen.getByText("Follow-ups pendentes")).toBeInTheDocument()
     expect(screen.getByText("3")).toBeInTheDocument()
-    expect(screen.getByText("Clientes fechados")).toBeInTheDocument()
+    expect(screen.getByText("Viajantes fechados")).toBeInTheDocument()
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(screen.getByText("Recebimentos no mês")).toBeInTheDocument()
     expect(screen.getByText("R$ 28.400,00")).toBeInTheDocument()
@@ -35,7 +35,7 @@ describe("MetricCards", () => {
         metrics={{
           newLeads: 0,
           pendingFollowUps: 0,
-          closedClients: 0,
+          closedPax: 0,
           monthlyRevenueCents: 0,
         }}
       />,
@@ -50,7 +50,7 @@ describe("MetricCards", () => {
         metrics={{
           newLeads: 0,
           pendingFollowUps: 2,
-          closedClients: 0,
+          closedPax: 0,
           monthlyRevenueCents: 0,
         }}
       />,
