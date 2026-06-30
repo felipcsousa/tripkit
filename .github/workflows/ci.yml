@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+# New commits to a PR/branch supersede in-flight runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  quality:
+    name: Lint · Typecheck · Tests · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Placeholder PUBLIC Supabase env (no secrets) so the production build's
+      # boot-time validation passes in CI. Real values are injected at runtime
+      # on Guara Cloud, never in the workflow.
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-publishable-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+      # Informational only: surfaces production-dep vulnerabilities without
+      # gating (do not block merges on pre-existing advisories).
+      - name: Security audit (production deps, non-blocking)
+        continue-on-error: true
+        run: npm audit --audit-level=high --omit=dev
+
+  # AI code review runs ONLY after the quality gate is green, and only on PRs
+  # (not on pushes to main, where there is no diff to review). It inherits the
+  # pull_request event context, so the composite action works unchanged.
+  review:
+    name: TripKit CI Code Review
+    needs: quality
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: MiniMax Code Review
+        timeout-minutes: 20
+        uses: ./.github/actions/tripkit-code-review
+        with:
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_MODEL: MiniMax-M3
+          REQUEST_TIMEOUT_MS: 900000
+          MAX_DIFF_CHARS: 25000
+          MINIMAX_REVIEWER_NAME: TripKit CI Code Review
+          MINIMAX_SYSTEM_PROMPT_FILE: .github/prompts/code-review.md
+          EXCLUDE_PATTERNS: '*.lock,package-lock.json,yarn.lock,pnpm-lock.yaml,*.snap,coverage/**,**/*.generated.ts'
