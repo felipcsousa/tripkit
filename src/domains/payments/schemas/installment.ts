@@ -24,8 +24,8 @@ export type Installment = z.infer<typeof installmentSchema>
 
 const receiptUrlSchema = z
   .string()
-  .url()
   .max(2000)
+  .url()
   .refine(
     (url) => {
       try {

@@ -32,8 +32,8 @@ export const updateTripGroupSchema = z.object({
   pricePerPersonCents: z.number().int().min(1).optional(),
   coverImageUrl: z
     .string()
-    .url()
     .max(2000)
+    .url()
     .refine(
       (url) => {
         try {

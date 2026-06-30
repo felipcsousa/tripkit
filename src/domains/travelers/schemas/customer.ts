@@ -9,7 +9,7 @@ export const customerPageOptionsSchema = z.object({
 export const customerViewSchema = z.object({
   id: z.string().uuid().max(36),
   fullName: z.string().max(120),
-  email: z.string().email().max(255),
+  email: z.string().max(255).email(),
   phone: z.string().max(20).regex(/^[\d\s+\-()]+$/, "Telefone invalido."),
   agencyId: z.string().uuid().max(36),
   createdAt: z.string().datetime(),

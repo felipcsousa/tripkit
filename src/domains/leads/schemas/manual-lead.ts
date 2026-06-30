@@ -8,7 +8,7 @@ const CUSTOM_FIELD_MAX_CHARS = 102_400
 
 export const manualLeadFixedSchema = z.object({
   full_name: z.string().min(2).max(120),
-  email: z.string().email().max(255),
+  email: z.string().max(255).email(),
   phone: z
     .string()
     .min(8)

@@ -19,8 +19,8 @@ import { z } from "zod"
 const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z
     .string({ error: "NEXT_PUBLIC_SUPABASE_URL is required and must be a valid URL." })
-    .url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL.")
-    .max(2048, "NEXT_PUBLIC_SUPABASE_URL is too long."),
+    .max(2048, "NEXT_PUBLIC_SUPABASE_URL is too long.")
+    .url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL."),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
     .string({
       error: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required.",
