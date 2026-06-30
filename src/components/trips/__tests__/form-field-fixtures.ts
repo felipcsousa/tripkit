@@ -9,7 +9,7 @@ export function makeFormField(overrides: Partial<FormFieldRow> = {}): FormFieldR
   return {
     id: overrides.id ?? "f1",
     trip_group_id: overrides.trip_group_id ?? "tg-1",
-    type: overrides.type ?? "text",
+    type: overrides.type ?? "short_text",
     label: overrides.label ?? "Field label",
     placeholder: overrides.placeholder ?? null,
     help_text: overrides.help_text ?? null,

@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe("useTravelersList", () => {
   it("does not call fetch on mount when search equals initialSearch", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
       new Response(JSON.stringify(basePage), { status: 200 }),
     )
     vi.stubGlobal("fetch", fetchMock)
@@ -29,7 +29,7 @@ describe("useTravelersList", () => {
   })
 
   it("fetches on mount when search differs from initialSearch", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
       new Response(JSON.stringify(basePage), { status: 200 }),
     )
     vi.stubGlobal("fetch", fetchMock)

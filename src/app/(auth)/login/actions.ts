@@ -46,7 +46,7 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
   })
 
   if (!parsed.success) {
-    return { error: "Email ou senha invalidos.", values }
+    return { error: "Email ou senha inválidos.", values }
   }
 
   const supabase = await createClient()
@@ -78,7 +78,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
   })
 
   if (!parsed.success) {
-    return { error: "Dados invalidos. Verifique os campos e tente novamente.", values }
+    return { error: "Dados inválidos. Verifique os campos e tente novamente.", values }
   }
 
   const supabase = await createClient()
@@ -109,14 +109,14 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
         code: rpcError.code,
         message: rpcError.message,
       })
-      return { error: "Nao foi possivel criar a agencia. Tente novamente.", values }
+      return { error: "Não foi possível criar a agência. Tente novamente.", values }
     }
   } else {
     console.error("signUp returned no user (auto-confirm expected to be ON)", {
       emailFp: fingerprint,
     })
     return {
-      error: "Conta criada, mas houve um problema. Faca login e tente novamente.",
+      error: "Conta criada, mas houve um problema. Faça login e tente novamente.",
       values,
     }
   }

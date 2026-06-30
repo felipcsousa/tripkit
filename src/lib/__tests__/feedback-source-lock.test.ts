@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { readFileSync, readdirSync } from "node:fs"
+import { readFileSync, readdirSync, type Dirent } from "node:fs"
 import { join } from "node:path"
 
 const SRC_ROOT = join(process.cwd(), "src")
@@ -11,7 +11,7 @@ const ALLOWED_FILES = new Set<string>([
 ])
 
 function walk(dir: string, out: string[]): string[] {
-  let entries: ReturnType<typeof readdirSync>
+  let entries: Dirent<string>[]
   try {
     entries = readdirSync(dir, { withFileTypes: true })
   } catch {

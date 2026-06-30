@@ -1,8 +1,7 @@
 import Link from "next/link"
 import { Sidebar } from "@/components/layouts/sidebar"
 import { BottomNavigation } from "@/components/layouts/bottom-navigation"
-import { Bell, LogOut } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { LogOut } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -39,18 +38,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="text-[13px] font-semibold tracking-tight text-foreground">TripKit</span>
         </Link>
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground md:min-h-9 md:min-w-9"
-            aria-label="Notificações"
-          >
-            <Bell className="size-[18px] stroke-[1.75]" />
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 min-w-11 items-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:min-w-9"
               aria-label="Conta"
             >
               <Avatar size="sm">
@@ -61,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <DropdownMenuGroup>
                 <DropdownMenuLabel>
                   <div className="flex flex-col">
-                    <span className="text-sm">{userName ?? "Usuario"}</span>
+                    <span className="text-sm">{userName ?? "Usuário"}</span>
                     <span className="text-[11px] font-normal text-muted-foreground">
                       {agencyName ?? "TripKit"}
                     </span>

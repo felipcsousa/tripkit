@@ -11,7 +11,7 @@ const navItems = [
   { href: "/trips", label: "Viagens", icon: Users },
   { href: "/travelers", label: "Clientes", icon: Contact },
   { href: "/receivables", label: "Recebíveis", icon: Wallet },
-  { href: "/settings/agency", label: "Conta", icon: UserCircle },
+  { href: "/settings/agency", label: "Agência", icon: UserCircle },
 ]
 
 export function BottomNavigation() {

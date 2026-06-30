@@ -52,7 +52,7 @@ const baseView: CustomerDetail360ViewModel = {
 describe("<CustomerSubmissionsPanel />", () => {
   it("renders EmptyState when no submissions", () => {
     render(<CustomerSubmissionsPanel model={baseView} />)
-    expect(screen.getByText(/Esse cliente ainda não tem submissões/i)).toBeInTheDocument()
+    expect(screen.getByText(/Esse cliente ainda não tem interessados/i)).toBeInTheDocument()
   })
 
   it("renders the singular counter when 1 submission", () => {
@@ -75,7 +75,7 @@ describe("<CustomerSubmissionsPanel />", () => {
         }}
       />
     )
-    expect(screen.getByText(/1 submissão/)).toBeInTheDocument()
+    expect(screen.getByText(/1 interessado/)).toBeInTheDocument()
     expect(screen.getByText("Fernando de Noronha")).toBeInTheDocument()
   })
 

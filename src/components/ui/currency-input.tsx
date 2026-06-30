@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react"
 import { fmtBRL } from "@/lib/brl"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 
 interface Props {
   id?: string
@@ -16,9 +18,6 @@ interface Props {
   wrapperClassName?: string
   "aria-describedby"?: string
 }
-
-const defaultInputClass =
-  "h-10 w-full rounded-md border border-input bg-card pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 export function CurrencyInput({
   id,
@@ -56,13 +55,13 @@ export function CurrencyInput({
       : ""
 
   return (
-    <div className={wrapperClassName ?? "relative"}>
+    <div className={cn("relative", wrapperClassName)}>
       {prefix ? (
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
           {prefix}
         </span>
       ) : null}
-      <input
+      <Input
         id={inputId}
         name={name}
         type="text"
@@ -88,7 +87,9 @@ export function CurrencyInput({
           onChange(cents)
           setRawText(null)
         }}
-        className={inputClassName ?? defaultInputClass}
+        // Currency fields need left padding for the "R$" prefix overlay.
+        // All other styling comes from the shared Input primitive.
+        className={cn("pl-10", inputClassName)}
       />
     </div>
   )

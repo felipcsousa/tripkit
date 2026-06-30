@@ -23,7 +23,7 @@ function deriveInsight(model: CustomerDetail360ViewModel): Insight | null {
   if (customer.status === "novo" && customer.submissionsCount <= 1) {
     return {
       icon: <Sparkles className="size-3.5 shrink-0 text-info" aria-hidden="true" />,
-      message: "Lead novo — entre em contato",
+      message: "Interessado novo — entre em contato",
     }
   }
 
@@ -47,9 +47,9 @@ export function CustomerInsightBanner({ model }: CustomerInsightBannerProps) {
   if (!insight) return null
 
   return (
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       {insight.icon}
       {insight.message}
-    </p>
+    </span>
   )
 }

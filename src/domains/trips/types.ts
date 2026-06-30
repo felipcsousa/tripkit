@@ -53,3 +53,9 @@ export interface FormFieldRow {
   created_at: string
   updated_at: string
 }
+
+/**
+ * `TripGroupRow` joined with its agency slug. Used by client/server
+ * components that need to build the public trip URL.
+ */
+export type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }

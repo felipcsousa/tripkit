@@ -1,5 +1,6 @@
 "use client"
 
+import { Input, Textarea } from "@/components/ui/input"
 import { RequiredIndicator } from "@/components/ui/required-indicator"
 import { formatPhoneBR } from "@/lib/contact"
 import {
@@ -22,12 +23,8 @@ export type FormFieldInputProps = {
   error?: string
 }
 
-const TEXT_BASE =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
-const TEXTAREA_BASE =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
 const CHOICE_BASE =
-  "space-y-2 aria-[invalid=true]:rounded-md aria-[invalid=true]:border aria-[invalid=true]:border-destructive aria-[invalid=true]:p-2 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
+  "space-y-2 aria-[invalid=true]:rounded-lg aria-[invalid=true]:border aria-[invalid=true]:border-destructive aria-[invalid=true]:p-2 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
 
 /**
  * Compose the `field_<id>-help` and `field_<id>-error` ids into a single
@@ -85,7 +82,7 @@ function TextLikeInput({
   const ariaInvalid = error ? true : undefined
   if (kind === "phone") {
     return (
-      <input
+      <Input
         id={id}
         name={id}
         type="tel"
@@ -99,12 +96,11 @@ function TextLikeInput({
         maxLength={16}
         value={value == null ? "" : String(value)}
         onChange={(e) => onChange(formatPhoneBR(e.target.value))}
-        className={TEXT_BASE}
       />
     )
   }
   return (
-    <input
+    <Input
       id={id}
       name={id}
       type={kind}
@@ -115,7 +111,6 @@ function TextLikeInput({
       disabled={disabled}
       value={value == null ? "" : String(value)}
       onChange={(e) => onChange(e.target.value)}
-      className={TEXT_BASE}
     />
   )
 }
@@ -139,7 +134,7 @@ function LongTextInput({
   const ariaDescribedBy = buildDescribedBy(fieldId, field, Boolean(error))
   const ariaInvalid = error ? true : undefined
   return (
-    <textarea
+    <Textarea
       id={id}
       name={id}
       placeholder={field.placeholder ?? ""}
@@ -150,7 +145,6 @@ function LongTextInput({
       rows={4}
       value={value == null ? "" : String(value)}
       onChange={(e) => onChange(e.target.value)}
-      className={TEXTAREA_BASE}
     />
   )
 }

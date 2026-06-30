@@ -30,7 +30,7 @@ describe("Pipeline", () => {
     )
     expect(screen.getByText("Em negociação")).toBeInTheDocument()
     expect(screen.getByText("R$ 15.000,00")).toBeInTheDocument()
-    expect(screen.getByText("Leads ativos")).toBeInTheDocument()
+    expect(screen.getByText("Interessados ativos")).toBeInTheDocument()
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(screen.getByText("Viagens no pipeline")).toBeInTheDocument()
     expect(screen.getByText("3")).toBeInTheDocument()

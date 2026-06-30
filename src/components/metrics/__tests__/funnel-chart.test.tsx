@@ -19,7 +19,7 @@ describe("FunnelChart", () => {
     expect(screen.getByText("Novo")).toBeInTheDocument()
     expect(screen.getByText("Contactado")).toBeInTheDocument()
     expect(screen.getByText("Em negociação")).toBeInTheDocument()
-    expect(screen.getByText("Fechado")).toBeInTheDocument()
+    expect(screen.getByText("Ganho")).toBeInTheDocument()
     expect(screen.getByText("Perdido")).toBeInTheDocument()
     expect(screen.getByText("10")).toBeInTheDocument()
     expect(screen.getAllByRole("progressbar")).toHaveLength(5)

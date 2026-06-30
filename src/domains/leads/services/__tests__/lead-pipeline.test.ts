@@ -56,7 +56,7 @@ describe("statusLabel", () => {
     expect(statusLabel("new")).toBe("Novo")
     expect(statusLabel("contacted")).toBe("Contactado")
     expect(statusLabel("negotiating")).toBe("Em negociação")
-    expect(statusLabel("won")).toBe("Fechado")
+    expect(statusLabel("won")).toBe("Ganho")
     expect(statusLabel("lost")).toBe("Perdido")
   })
 

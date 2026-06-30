@@ -320,7 +320,7 @@ describe("SubmissionsDrawer — status update robustness", () => {
 
     await waitFor(() => {
       const all = screen.getAllByRole("button", {
-        name: /novo|contactado|negociação|fechado|perdido/i,
+          name: /novo|contactado|negociação|ganho|perdido/i,
       })
       all.forEach((b) => expect(b).toBeDisabled())
     })
@@ -329,7 +329,7 @@ describe("SubmissionsDrawer — status update robustness", () => {
 
     await waitFor(() => {
       const all = screen.getAllByRole("button", {
-        name: /novo|contactado|negociação|fechado|perdido/i,
+          name: /novo|contactado|negociação|ganho|perdido/i,
       })
       const disabledCount = all.filter((b) => b.hasAttribute("disabled")).length
       expect(disabledCount).toBe(1)

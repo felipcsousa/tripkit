@@ -120,7 +120,7 @@ describe("ManualLeadDrawer", () => {
   describe("with custom fields", () => {
     const sampleField = makeFormField({
       id: "f1",
-      type: "text",
+      type: "short_text",
       label: "Restrição alimentar",
       help_text: "Ex: vegetariano, sem glúten",
       is_required: true,

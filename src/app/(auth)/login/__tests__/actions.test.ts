@@ -44,7 +44,7 @@ describe("login (server action)", () => {
     const fd = makeFormData({ email: "not-an-email", password: "secret123" })
     const result = await login(null, fd)
     expect(result).toEqual({
-      error: "Email ou senha invalidos.",
+      error: "Email ou senha inválidos.",
       values: { email: "not-an-email" },
     })
     expect(signInWithPasswordMock).not.toHaveBeenCalled()
@@ -89,7 +89,7 @@ describe("signup (server action)", () => {
     })
     const result = await signup(null, fd)
     expect(result).toEqual({
-      error: "Dados invalidos. Verifique os campos e tente novamente.",
+      error: "Dados inválidos. Verifique os campos e tente novamente.",
       values: { email: "user@example.com", fullName: "User", agencyName: "Agency" },
     })
     expect(signUpMock).not.toHaveBeenCalled()
@@ -142,7 +142,7 @@ describe("signup (server action)", () => {
       agencyName: "Agency",
     })
     const result = await signup(null, fd)
-    expect(result?.error).toMatch(/Nao foi possivel criar a agencia/)
+    expect(result?.error).toMatch(/Não foi possível criar a agência/)
     expect(redirectMock).not.toHaveBeenCalled()
     consoleSpy.mockRestore()
   })

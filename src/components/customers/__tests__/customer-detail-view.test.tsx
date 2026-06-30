@@ -55,10 +55,10 @@ describe("<CustomerDetailView />", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Maria Silva/i })).toBeInTheDocument()
   })
 
-  it("renders the three panels (Viagens, Submissões, Pagamentos)", () => {
+  it("renders the three panels (Viagens, Interessados, Pagamentos)", () => {
     render(<CustomerDetailView model={baseView} />)
     expect(screen.getByRole("heading", { level: 2, name: /Viagens/ })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 2, name: /Submissões/ })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: /Interessados/ })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 2, name: /Pagamentos/ })).toBeInTheDocument()
   })
 

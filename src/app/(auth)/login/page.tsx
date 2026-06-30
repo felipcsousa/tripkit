@@ -73,7 +73,7 @@ function AuthForm({ mode }: { mode: Mode }) {
       {mode === "signup" && (
         <div className="space-y-2">
           <label htmlFor="agencyName" className="text-sm font-medium">
-            Nome da agencia
+            Nome da agência
           </label>
           <input
             id="agencyName"
@@ -87,7 +87,7 @@ function AuthForm({ mode }: { mode: Mode }) {
         </div>
       )}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Carregando..." : mode === "login" ? "Entrar" : "Criar conta"}
+        {isPending ? "Carregando…" : mode === "login" ? "Entrar" : "Criar conta"}
       </Button>
     </form>
   )

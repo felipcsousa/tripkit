@@ -48,7 +48,7 @@ export function MarkAsPaidTrigger({
         aria-label="Registrar pagamento"
       >
         <Check className="size-3.5 stroke-[2]" aria-hidden="true" />
-        <span className="hidden sm:inline">Registrar</span>
+        <span className="hidden sm:inline">Registrar pagamento</span>
       </Button>
       <MarkAsPaidDialog
         open={open}

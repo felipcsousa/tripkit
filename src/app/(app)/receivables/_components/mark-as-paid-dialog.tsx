@@ -89,7 +89,7 @@ export function MarkAsPaidDialog({
             Cancelar
           </Button>
           <Button onClick={onConfirm} disabled={isSubmitting} className="flex-1">
-            Confirmar
+            Registrar pagamento
           </Button>
         </SheetFooter>
       </SheetContent>

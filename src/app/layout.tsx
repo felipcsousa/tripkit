@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "TripKit",
-  description: "Organizacao de grupos de viagem para agencias",
+  description: "Organização de grupos de viagem para agências",
 };
 
 export default function RootLayout({

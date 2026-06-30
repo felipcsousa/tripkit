@@ -35,7 +35,7 @@ describe("StatusExpansionForm", () => {
     render(
       <StatusExpansionForm targetStatus="won" onCancel={() => {}} onSave={() => {}} />,
     )
-    expect(screen.getByText(/mudando para.*fechado/i)).toBeInTheDocument()
+    expect(screen.getByText(/mudando para.*ganho/i)).toBeInTheDocument()
   })
 
   it("renders required value field for 'won'", () => {

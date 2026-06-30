@@ -13,7 +13,7 @@ describe("LeadDrawerStatusStepper", () => {
     expect(screen.getByText("Novo")).toBeInTheDocument()
     expect(screen.getByText("Contactado")).toBeInTheDocument()
     expect(screen.getByText("Em negociação")).toBeInTheDocument()
-    expect(screen.getByText("Fechado")).toBeInTheDocument()
+    expect(screen.getByText("Ganho")).toBeInTheDocument()
     expect(screen.getByText("Perdido")).toBeInTheDocument()
   })
 
@@ -41,7 +41,7 @@ describe("LeadDrawerStatusStepper", () => {
     render(<LeadDrawerStatusStepper currentStatus="won" onSelect={() => {}} />)
     const lostStep = screen.getByRole("button", { name: "Mudar status para Perdido" })
     expect(lostStep).not.toBeDisabled()
-    const wonStep = screen.getByRole("button", { name: "Mudar status para Fechado" })
+    const wonStep = screen.getByRole("button", { name: "Mudar status para Ganho" })
     expect(wonStep).toBeDisabled()
   })
 

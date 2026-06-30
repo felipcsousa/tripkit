@@ -2,8 +2,11 @@ import { statusLabel, type LeadStage } from "@/domains/leads"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Inbox } from "lucide-react"
 
+/** Per-stage submission counts (key: lead stage, value: count). */
+export type FunnelDatum = Record<LeadStage["key"] | string, number>
+
 interface Props {
-  funnel: Record<string, number>
+  funnel: FunnelDatum
 }
 
 const STAGE_ORDER: LeadStage["key"][] = ["new", "contacted", "negotiating", "won", "lost"]

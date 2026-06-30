@@ -59,8 +59,24 @@ export function withSecurityHeaders(response: NextResponse): NextResponse {
   return response
 }
 
-function shouldBypassAuth(pathname: string): boolean {
-  return pathname.startsWith("/f/")
+/**
+ * Routes the middleware explicitly leaves unprotected. New public routes
+ * (e.g. marketing pages) must be added here so the auth-guard short-circuits
+ * before any Supabase round-trip.
+ *
+ *   `/`         — marketing landing; `app/page.tsx` redirects authenticated
+ *                 users to `/dashboard` so the gate still works for them.
+ *   `/f/[a]/[t]` — public trip interest form (consumed by travelers, no auth).
+ *
+ * Note: `/login` is NOT in this list. The auth guard owns `/login` so
+ * authenticated visitors are bounced to `/dashboard` rather than seeing
+ * the login form again.
+ */
+const PUBLIC_PREFIXES = ["/f/"] as const
+
+function isPublicPath(pathname: string): boolean {
+  if (pathname === "/") return true
+  return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 }
 
 interface RefreshedSession {
@@ -141,7 +157,7 @@ function redirectPreservingCookies(
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
-  if (shouldBypassAuth(pathname)) {
+  if (isPublicPath(pathname)) {
     return withSecurityHeaders(NextResponse.next({ request }))
   }
 

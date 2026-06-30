@@ -60,7 +60,7 @@ describe("ManualLeadDrawer a11y", () => {
           {
             id: "f1",
             trip_group_id: "tg-1",
-            type: "text",
+            type: "short_text",
             label: "Restrição alimentar",
             placeholder: null,
             help_text: null,
@@ -106,7 +106,7 @@ describe("ManualLeadDrawer a11y", () => {
           {
             id: "f1",
             trip_group_id: "tg-1",
-            type: "text",
+            type: "short_text",
             label: "Restrição",
             placeholder: null,
             help_text: null,

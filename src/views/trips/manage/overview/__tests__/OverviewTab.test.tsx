@@ -41,24 +41,20 @@ const trip = {
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
   deleted_at: null,
+  agencies: { slug: "batata-agency" },
 }
 
 describe("OverviewTab", () => {
-  it("renders the Distribuição por status section, 3 new metric cards, and health row", async () => {
+  it("renders the Distribuição por status section, the operational metric strip, and the health row", async () => {
     const jsx = await OverviewTab({ trip })
     render(jsx)
     expect(screen.getByText("Distribuição por status")).toBeInTheDocument()
-    expect(screen.getByText(/onde estão seus leads agora/i)).toBeInTheDocument()
-    expect(screen.getAllByText("R$ 2.000,00").length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText("R$ 1.000,00").length).toBeGreaterThanOrEqual(2)
-    expect(
-      screen.getAllByText((_, node) => node?.textContent?.replace(/\s+/g, " ").match(/booking:\s*1\/2/i) !== null).length
-    ).toBeGreaterThanOrEqual(1)
-    expect(
-      screen.getAllByText((_, node) => node?.textContent?.replace(/\s+/g, " ").match(/canal top:.*whatsapp/i) !== null).length
-    ).toBeGreaterThanOrEqual(1)
-    expect(
-      screen.getAllByText((_, node) => node?.textContent?.replace(/\s+/g, " ").match(/perda nº 1:.*preço/i) !== null).length
-    ).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/onde estão seus interessados agora/i)).toBeInTheDocument()
+    expect(screen.getByText("R$ 2.000,00")).toBeInTheDocument()
+    expect(screen.getByText("R$ 1.000,00")).toBeInTheDocument()
+    expect(screen.getAllByText("100%").length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText("Booking")).toBeInTheDocument()
+    expect(screen.getByText("Canal top")).toBeInTheDocument()
+    expect(screen.getByText("Perda nº 1")).toBeInTheDocument()
   })
 })

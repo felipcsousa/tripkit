@@ -42,6 +42,8 @@ const baseSubmission = {
   submitted_at: "2026-06-15T15:00:00Z",
   created_at: "2026-06-15T15:00:00Z",
   updated_at: "2026-06-15T15:00:00Z",
+  source: "public_form" as const,
+  created_by_user_id: null,
   travelers: { id: "tr-1", full_name: "Maria Silva", email: "maria@example.com", phone: "11999998888" },
 }
 

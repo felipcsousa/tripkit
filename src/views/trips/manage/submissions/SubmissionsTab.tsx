@@ -85,17 +85,17 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold tracking-tight">Leads</h2>
+          <h2 className="text-base font-semibold tracking-tight">Interessados</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {initialSubmissions.length === 0
-              ? "Nenhum lead cadastrado."
-              : `${initialSubmissions.length} ${initialSubmissions.length === 1 ? "lead" : "leads"} · ${sourceCounts.manual} ${sourceCounts.manual === 1 ? "manual" : "manuais"} · ${sourceCounts.public_form} do formulário público`}
+              ? "Nenhum interessado cadastrado."
+              : `${initialSubmissions.length} ${initialSubmissions.length === 1 ? "interessado" : "interessados"} · ${sourceCounts.manual} ${sourceCounts.manual === 1 ? "manual" : "manuais"} · ${sourceCounts.public_form} do formulário público`}
           </p>
         </div>
         {showCreateButton && (
           <Button type="button" onClick={() => setCreateOpen(true)}>
             <UserPlus className="size-4" aria-hidden strokeWidth={2} />
-            Adicionar lead
+            Adicionar interessado
           </Button>
         )}
       </div>
@@ -117,7 +117,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             </FilterChip>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Origem do lead">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Origem dos interessados">
           <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
             Origem ({initialSubmissions.length})
           </FilterChip>
@@ -140,7 +140,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
         ) : (
           <EmptyState
             icon={<Inbox className="size-4" />}
-            title="Nenhuma submissão corresponde ao filtro"
+            title="Nenhum interessado corresponde ao filtro"
           />
         )
       ) : (

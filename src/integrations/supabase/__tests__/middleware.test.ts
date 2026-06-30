@@ -52,6 +52,14 @@ describe("updateSession (proxy / middleware)", () => {
     expectedHeadersContain(response.headers)
   })
 
+  it("passes the marketing landing at / through with security headers (no auth check)", async () => {
+    const response = await updateSession(makeRequest("/"))
+    // Public route must NOT touch Supabase (landing renders for everyone;
+    // the page itself decides whether to redirect authenticated users to /dashboard)
+    expect(createServerClientMock).not.toHaveBeenCalled()
+    expectedHeadersContain(response.headers)
+  })
+
   it("redirects unauthenticated users from a protected route to /login (with security headers)", async () => {
     getClaimsMock.mockResolvedValue({ data: null })
     createServerClientMock.mockReturnValue({ auth: { getClaims: getClaimsMock } })
@@ -82,6 +90,12 @@ describe("updateSession (proxy / middleware)", () => {
   it("does NOT call getClaims for /f/* (public routes are cheap to serve)", async () => {
     createServerClientMock.mockReturnValue({ auth: { getClaims: getClaimsMock } })
     await updateSession(makeRequest("/f/agencia/trip"))
+    expect(getClaimsMock).not.toHaveBeenCalled()
+  })
+
+  it("does NOT call getClaims for / (landing is a public route)", async () => {
+    createServerClientMock.mockReturnValue({ auth: { getClaims: getClaimsMock } })
+    await updateSession(makeRequest("/"))
     expect(getClaimsMock).not.toHaveBeenCalled()
   })
 })

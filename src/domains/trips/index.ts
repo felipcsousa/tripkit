@@ -1,6 +1,7 @@
 export * from "./schemas/trip-group"
 export * from "./schemas/form-field"
-export type { TripGroupRow, FormFieldRow } from "./types"
+export type { TripGroupRow, FormFieldRow, TripWithAgency } from "./types"
+export { publicTripHref } from "./urls"
 export type { FormFieldValue } from "./form-field-value"
 export {
   formFieldInputId,

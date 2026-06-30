@@ -14,6 +14,7 @@ describe("LeadDrawerHero", () => {
     submittedAt: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString(),
     currentStatus: "negotiating" as const,
     statusSince: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    source: "public_form" as const,
   }
 
   it("renders avatar with first letter of the name", () => {

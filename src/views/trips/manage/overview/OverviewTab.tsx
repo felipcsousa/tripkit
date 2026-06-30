@@ -1,103 +1,116 @@
-import { buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
+import { Panel } from "@/components/ui/panel"
+import { OccupancyBar } from "@/components/ui/occupancy-bar"
+import { MetricCard } from "@/components/metrics/metric-card"
+import { CopyLinkButton } from "@/components/trips/copy-link-button"
+import { TripStatusBadge } from "@/components/trips/trip-status-badge"
+import { contactMethodLabel, lossReasonLabel, type ContactMethod } from "@/domains/leads"
 import { getStats } from "@/domains/leads/services/submissions"
 import { getTripMetrics } from "@/domains/leads/services/metrics"
-import { MetricCard } from "@/components/metrics/metric-card"
-import { FunnelChart } from "@/components/metrics/funnel-chart"
-import { contactMethodLabel, lossReasonLabel, type ContactMethod } from "@/domains/leads"
-import Link_ from "next/link"
-import { formatBRLFromCents, formatDate } from "@/lib/format"
-
-type TripWithAgency = TripGroupRow & { agencies?: { slug: string } }
+import { formatBRLFromCents, formatDate, formatRelativeTime } from "@/lib/format"
+import type { TripWithAgency } from "@/domains/trips"
+import { OverviewNextSteps, OverviewMetrics } from "./OverviewSections"
 
 export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
   const [stats, metrics] = await Promise.all([
     getStats(trip.id),
     getTripMetrics(trip.id),
   ])
-  const occupancyPct = trip.total_spots > 0
-    ? Math.min(100, Math.round((stats.partySizeSum / trip.total_spots) * 100))
-    : 0
+  const projectedRevenueCents = trip.total_spots * trip.price_per_person_cents
+  const publicHref = `/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
-        <div className="rounded-lg border border-border bg-card p-5">
-          <h2 className="text-sm font-semibold">Próximos passos</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {trip.status === "draft"
-              ? "Adicione campos personalizados ao formulário público e clique em Publicar quando estiver pronto."
-              : "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse."}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link_ href={`/trips/${trip.id}/form`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 md:min-h-9")}>
-              Configurar formulário
-            </Link_>
-            <a href={`/f/${trip.agencies?.slug ?? trip.agency_id}/${trip.slug}`} target="_blank" rel="noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 md:min-h-9")}>
-              Ver formulário
-            </a>
+        <OverviewNextSteps trip={trip} />
+        <OverviewMetrics trip={trip} data={{ stats, metrics }} />
+        <Panel flush bodyClassName="px-5 py-4 md:px-0">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <MetricCard
+              label="Booking"
+              value={
+                metrics.bookingConfirmed
+                  ? `${metrics.bookingConfirmed.confirmed}/${metrics.bookingConfirmed.total}`
+                  : "—"
+              }
+              helper="Reservas confirmadas"
+            />
+            <MetricCard
+              label="Canal top"
+              value={
+                metrics.topContactMethod
+                  ? contactMethodLabel(metrics.topContactMethod.method as ContactMethod)
+                  : "—"
+              }
+              helper="Preferência de contato"
+            />
+            <MetricCard
+              label="Perda nº 1"
+              value={
+                metrics.topLossReason ? lossReasonLabel(metrics.topLossReason.reason) : "—"
+              }
+              helper="Motivo mais frequente"
+            />
           </div>
-        </div>
+        </Panel>
+      </div>
 
-        <div className="rounded-lg border border-border bg-card p-5">
-          <h2 className="text-sm font-semibold">Métricas</h2>
-          <dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-muted-foreground">Submissões</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">{stats.total}</dd>
+      {/* Status / progresso rail — replaces the old read-only "Detalhes" card that
+          duplicated editable fields. Shows operational state, not editable data. */}
+      <Panel title="Status da viagem" className="lg:sticky lg:top-20 lg:self-start">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between">
+            <TripStatusBadge status={trip.status} />
+            {trip.updated_at && (
+              <span className="text-xs text-muted-foreground">
+                {formatRelativeTime(trip.updated_at)}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ocupação</p>
+            <div className="mt-1.5">
+              <OccupancyBar filled={stats.partySizeSum} total={trip.total_spots} />
             </div>
-            <div>
-              <dt className="text-muted-foreground">Fechados</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">{stats.won}</dd>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Receita prevista</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+              {formatBRLFromCents(projectedRevenueCents)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {trip.total_spots} vagas × {formatBRLFromCents(trip.price_per_person_cents)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Link público</p>
+            {trip.status === "draft" ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Disponível após publicar.
+              </p>
+            ) : (
+              <div className="mt-1.5">
+                <CopyLinkButton href={publicHref} className="w-full" />
+              </div>
+            )}
+          </div>
+
+          <dl className="space-y-1 border-t border-border-subtle pt-4 text-xs text-muted-foreground">
+            <div className="flex justify-between">
+              <dt>Criado em</dt>
+              <dd className="tabular-nums text-foreground">{formatRelativeTime(trip.created_at)}</dd>
             </div>
-            <div>
-              <dt className="text-muted-foreground">Ocupação</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">{occupancyPct}%</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Receita</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatBRLFromCents(metrics.closedRevenueCents)}
-              </dd>
-            </div>
+            {trip.departure_date && (
+              <div className="flex justify-between">
+                <dt>Data de ida</dt>
+                <dd className="tabular-nums text-foreground">{formatDate(trip.departure_date)}</dd>
+              </div>
+            )}
           </dl>
         </div>
-
-        <div className="rounded-lg border border-border bg-card p-5">
-          <h2 className="text-sm font-semibold">Distribuição por status</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Onde estão seus leads agora</p>
-          <div className="mt-4">
-            <FunnelChart funnel={metrics.funnel} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <MetricCard label="Receita" value={formatBRLFromCents(metrics.closedRevenueCents)} helper={`${stats.won} vendas`} />
-          <MetricCard label="Pipeline orçado" value={formatBRLFromCents(metrics.pipelineQuotedCents)} helper="Em negociação" />
-          <MetricCard label="Ticket médio" value={metrics.averageTicketCents === null ? "—" : formatBRLFromCents(metrics.averageTicketCents)} helper="Em vendas ganhas" />
-        </div>
-
-        <div className="rounded-lg border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <span><span className="text-muted-foreground">Booking: </span><span className="font-semibold tabular-nums">{metrics.bookingConfirmed ? `${metrics.bookingConfirmed.confirmed}/${metrics.bookingConfirmed.total}` : "—"}</span></span>
-            <span><span className="text-muted-foreground">Canal top: </span><span className="font-semibold">{metrics.topContactMethod ? contactMethodLabel(metrics.topContactMethod.method as ContactMethod) : "—"}</span></span>
-            <span><span className="text-muted-foreground">Perda nº 1: </span><span className="font-semibold">{metrics.topLossReason ? lossReasonLabel(metrics.topLossReason.reason) : "—"}</span></span>
-          </div>
-        </div>
-      </div>
-      <div className="rounded-lg border border-border bg-card p-5">
-        <h2 className="text-sm font-semibold">Detalhes</h2>
-        <dl className="mt-3 space-y-2 text-sm">
-          <div><dt className="text-muted-foreground">Destino</dt><dd className="font-medium">{trip.destination}</dd></div>
-          <div><dt className="text-muted-foreground">Ida</dt><dd className="font-medium">{formatDate(trip.departure_date)}</dd></div>
-          <div><dt className="text-muted-foreground">Volta</dt><dd className="font-medium">{formatDate(trip.return_date)}</dd></div>
-          <div><dt className="text-muted-foreground">Vagas</dt><dd className="font-medium">{trip.total_spots}</dd></div>
-          <div><dt className="text-muted-foreground">Valor por pessoa</dt><dd className="font-medium">{formatBRLFromCents(trip.price_per_person_cents)}</dd></div>
-          <div><dt className="text-muted-foreground">Slug</dt><dd className="font-mono text-xs">{trip.slug}</dd></div>
-        </dl>
-      </div>
+      </Panel>
     </div>
   )
 }

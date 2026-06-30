@@ -5,8 +5,8 @@ import { describe, it, expect, vi } from "vitest"
 vi.mock("server-only", () => ({}))
 
 vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  default: ({ children, href, ...rest }: { children: React.ReactNode; href: string } & Record<string, unknown>) => (
+    <a href={href} {...rest}>{children}</a>
   ),
 }))
 
@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND")
   },
+  usePathname: () => "/trips/trip-123/submissions",
 }))
 
 vi.mock("@/domains/trips/services/trip-groups", () => ({
@@ -57,5 +58,21 @@ describe("TripLayout tab navigation (regression: dogfood bug #10 — tabs must u
     // Bug #10: ensure no ?tab= query params exist
     const tabQueryLinks = hrefs.filter((h) => h && h.includes("?tab="))
     expect(tabQueryLinks).toEqual([])
+
+    // Terminology: the leads tab is labeled "Interessados" (not "Submissões")
+    expect(screen.getByRole("link", { name: "Interessados" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Submissões" })).not.toBeInTheDocument()
+
+    // Info-architecture: the editor tab is labeled "Detalhes" (not "Configurações")
+    expect(screen.getByRole("link", { name: "Detalhes" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Configurações" })).not.toBeInTheDocument()
+
+    // Info-architecture order reflects workflow: Resumo → Detalhes → Formulário → Interessados
+    const labels = navLinks.map((a) => a.textContent)
+    expect(labels).toEqual(["Resumo", "Detalhes", "Formulário público", "Interessados"])
+
+    // Active state: the current pathname (/submissions) marks the Interessados tab as current
+    const interessadosTab = screen.getByRole("link", { name: "Interessados" })
+    expect(interessadosTab).toHaveAttribute("aria-current", "page")
   })
 })

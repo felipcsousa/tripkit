@@ -37,13 +37,13 @@ const baseTrip = {
   status: "draft" as const,
   departure_date: "2026-07-01",
   return_date: "2026-07-07",
-  description: null,
   cover_image_url: null,
-  hero_image_url: null,
-  base_price_cents: 100000,
-  capacity: 20,
-  min_capacity: 5,
-  visibility: "unlisted" as const,
+  total_spots: 20,
+  price_per_person_cents: 100000,
+  currency: "BRL",
+  public_description: null,
+  interest_deadline: null,
+  deleted_at: null,
   created_at: "2026-06-01T00:00:00Z",
   updated_at: "2026-06-01T00:00:00Z",
   agencies: { slug: "my-agency" },
@@ -87,8 +87,13 @@ describe("TripHeader", () => {
       expect(screen.getByRole("button", { name: /copiado/i })).toBeInTheDocument()
     )
 
-    // The capturing dropdown trigger is present.
-    expect(screen.getByRole("button", { name: /fechar captação/i })).toBeInTheDocument()
+    // The capturing dropdown trigger is present (icon-only, aria-labelled).
+    const trigger = screen.getByRole("button", { name: /ações da viagem/i })
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu")
+    fireEvent.click(trigger)
+    expect(
+      await screen.findByRole("menuitem", { name: /despublicar/i }),
+    ).toBeInTheDocument()
   })
 
   it("shows 'Reabrir captação' for closed trips and calls reopenTripGroupAction", async () => {

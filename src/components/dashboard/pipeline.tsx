@@ -35,7 +35,7 @@ export function Pipeline({
           value={formatBRLFromCents(pipelineValueCents)}
         />
         <PipelineStat
-          label="Leads ativos"
+          label="Interessados ativos"
           value={String(newLeads)}
         />
         <PipelineStat

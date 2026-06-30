@@ -22,9 +22,9 @@ describe("<SubmissionStatusBadge />", () => {
     expect(screen.getByText("Em negociação")).toBeInTheDocument()
   })
 
-  it("renders Fechado for status=won", () => {
+  it("renders Ganho for status=won", () => {
     render(<SubmissionStatusBadge status="won" />)
-    expect(screen.getByText("Fechado")).toBeInTheDocument()
+    expect(screen.getByText("Ganho")).toBeInTheDocument()
   })
 
   it("renders Perdido for status=lost", () => {

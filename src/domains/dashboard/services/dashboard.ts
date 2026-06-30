@@ -7,6 +7,8 @@ import {
 } from "@/domains/leads/repositories/current-state"
 import { LOSS_REASON_VALUES } from "@/domains/leads/schemas/status-extras"
 import type { LossReason } from "@/domains/leads/schemas/status-extras"
+import { selectInstallmentsForAgency } from "@/domains/payments/repositories/payment-installments"
+import type { ReceivableView } from "@/domains/payments/types"
 import { isSameMonthAsInstant } from "@/lib/format"
 
 export interface DashboardTrip {
@@ -38,6 +40,7 @@ export interface DashboardMetrics {
 export interface DashboardData {
   trips: DashboardTrip[]
   metrics: DashboardMetrics
+  upcomingInstallments: ReceivableView[]
   isFirstRun: boolean
 }
 
@@ -207,7 +210,7 @@ export async function loadDashboardData(
     return emptyDashboard()
   }
 
-  const [tripRows, allSubmissions] = await Promise.all([
+  const [tripRows, allSubmissions, upcomingInstallments] = await Promise.all([
     listTripGroups(agencyId, undefined).catch((err) => {
       console.warn("[dashboard] listTripGroups failed", err)
       return []
@@ -215,6 +218,10 @@ export async function loadDashboardData(
     selectAgencyCurrentState(agencyId).catch((err) => {
       console.warn("[dashboard] selectAgencyCurrentState failed", err)
       return []
+    }),
+    selectInstallmentsForAgency(agencyId, { status: "pending" }).catch((err) => {
+      console.warn("[dashboard] selectInstallmentsForAgency failed", err)
+      return [] as ReceivableView[]
     }),
   ])
 
@@ -267,6 +274,7 @@ export async function loadDashboardData(
       pipelineValueCents: agg.pipelineValueCents,
       lossBreakdown: agg.lossBreakdown,
     },
+    upcomingInstallments,
     isFirstRun: pipelineCount === 0 && agg.newLeads === 0 && agg.pendingFollowUps === 0 && agg.closedPax === 0,
   }
 }
@@ -286,6 +294,7 @@ function emptyDashboard(): DashboardData {
       pipelineValueCents: 0,
       lossBreakdown: [],
     },
+    upcomingInstallments: [],
     isFirstRun: true,
   }
 }

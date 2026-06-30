@@ -6,16 +6,35 @@ import { render, screen, cleanup } from "@testing-library/react"
 afterEach(() => cleanup())
 
 import { MetricCards } from "../metric-cards"
+import type { DashboardMetrics } from "@/domains/dashboard"
+
+function makeMetrics(overrides: Partial<DashboardMetrics> = {}): DashboardMetrics {
+  return {
+    newLeads: 0,
+    pendingFollowUps: 0,
+    closedPax: 0,
+    monthlyRevenueCents: 0,
+    revenueLast30dCents: 0,
+    pipelineCount: 0,
+    publishedCount: 0,
+    leadConversionRate: null,
+    pipelineValueCents: 0,
+    lossBreakdown: [],
+    ...overrides,
+  }
+}
 
 describe("MetricCards", () => {
   it("renders all four metric cards with the provided values", () => {
     render(
       <MetricCards
         metrics={{
-          newLeads: 12,
-          pendingFollowUps: 3,
-          closedPax: 5,
-          monthlyRevenueCents: 2840000,
+          ...makeMetrics({
+            newLeads: 12,
+            pendingFollowUps: 3,
+            closedPax: 5,
+            monthlyRevenueCents: 2840000,
+          }),
         }}
       />,
     )
@@ -32,12 +51,7 @@ describe("MetricCards", () => {
   it("shows '—' delta when all values are zero (new account)", () => {
     render(
       <MetricCards
-        metrics={{
-          newLeads: 0,
-          pendingFollowUps: 0,
-          closedPax: 0,
-          monthlyRevenueCents: 0,
-        }}
+        metrics={makeMetrics()}
       />,
     )
     const dashes = screen.getAllByText("—")
@@ -48,10 +62,7 @@ describe("MetricCards", () => {
     render(
       <MetricCards
         metrics={{
-          newLeads: 0,
-          pendingFollowUps: 2,
-          closedPax: 0,
-          monthlyRevenueCents: 0,
+          ...makeMetrics({ pendingFollowUps: 2 }),
         }}
       />,
     )

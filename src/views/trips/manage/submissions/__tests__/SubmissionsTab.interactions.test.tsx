@@ -80,19 +80,19 @@ const baseProps = {
 }
 
 describe("<SubmissionsTab />", () => {
-  it("renders the 'Adicionar lead' button when canCreateManual + trip not closed", () => {
+  it("renders the 'Adicionar interessado' button when canCreateManual + trip not closed", () => {
     render(<SubmissionsTab {...baseProps} />)
-    expect(screen.getByRole("button", { name: /adicionar lead/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /adicionar interessado/i })).toBeInTheDocument()
   })
 
-  it("hides the 'Adicionar lead' button when canCreateManual is false", () => {
+  it("hides the 'Adicionar interessado' button when canCreateManual is false", () => {
     render(<SubmissionsTab {...baseProps} canCreateManual={false} />)
-    expect(screen.queryByRole("button", { name: /adicionar lead/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /adicionar interessado/i })).not.toBeInTheDocument()
   })
 
-  it("hides the 'Adicionar lead' button when the trip is closed", () => {
+  it("hides the 'Adicionar interessado' button when the trip is closed", () => {
     render(<SubmissionsTab {...baseProps} tripStatus="closed" />)
-    expect(screen.queryByRole("button", { name: /adicionar lead/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /adicionar interessado/i })).not.toBeInTheDocument()
   })
 
   it("renders the empty-state when no submissions", () => {
@@ -112,7 +112,7 @@ describe("<SubmissionsTab />", () => {
     fireEvent.input(screen.getByPlaceholderText(/buscar por nome ou email/i), {
       target: { value: "no-such-name" },
     })
-    expect(screen.getByText(/nenhuma submissão corresponde ao filtro/i)).toBeInTheDocument()
+    expect(screen.getByText(/nenhum interessado corresponde ao filtro/i)).toBeInTheDocument()
   })
 
   it("filters by source: only 'manual' submissions are shown after clicking Manual chip", () => {
@@ -140,8 +140,8 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    // The status chips render the LEAD_STAGES label + count. statusLabel("won") is "Fechado".
-    fireEvent.click(screen.getByRole("button", { name: /fechado/i }))
+    // The status chips render the LEAD_STAGES label + count. statusLabel("won") is "Ganho".
+    fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
     expect(screen.getByText(/open sub-2/)).toBeInTheDocument()
     expect(screen.queryByText(/open sub-1/)).not.toBeInTheDocument()
   })
@@ -204,7 +204,7 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "sub-1" })]}
       />
     )
-    expect(screen.getByText(/1 lead · 0 manuais · 1 do formulário público/i)).toBeInTheDocument()
+    expect(screen.getByText(/1 interessado · 0 manuais · 1 do formulário público/i)).toBeInTheDocument()
     rerender(
       <SubmissionsTab
         {...baseProps}
@@ -214,12 +214,12 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    expect(screen.getByText(/2 leads · 0 manuais · 2 do formulário público/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 interessados · 0 manuais · 2 do formulário público/i)).toBeInTheDocument()
   })
 
-  it("mounts the ManualLeadDrawer with formFields when 'Adicionar lead' is clicked", async () => {
+  it("mounts the ManualLeadDrawer with formFields when 'Adicionar interessado' is clicked", async () => {
     render(<SubmissionsTab {...baseProps} />)
-    fireEvent.click(screen.getByRole("button", { name: /adicionar lead/i }))
+    fireEvent.click(screen.getByRole("button", { name: /adicionar interessado/i }))
     expect(manualLeadDrawerSpy).toHaveBeenCalled()
     const last = manualLeadDrawerSpy.mock.calls.at(-1)?.[0] as { formFields?: ReturnType<typeof makeFormField>[] }
     expect(last?.formFields).toBe(baseProps.formFields)
@@ -233,7 +233,7 @@ describe("<SubmissionsTab />", () => {
       />
     )
     const statusGroup = container.querySelector('[role="group"][aria-label="Status"]')
-    const sourceGroup = container.querySelector('[role="group"][aria-label="Origem do lead"]')
+    const sourceGroup = container.querySelector('[role="group"][aria-label="Origem dos interessados"]')
     expect(statusGroup).not.toBeNull()
     expect(sourceGroup).not.toBeNull()
   })
@@ -248,8 +248,8 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    // Click a status chip to filter (won → "Fechado")
-    fireEvent.click(screen.getByRole("button", { name: /fechado/i }))
+    // Click a status chip to filter (won → "Ganho")
+    fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
     expect(screen.queryByText(/open sub-1/)).not.toBeInTheDocument()
     // 'Todos' restores
     fireEvent.click(screen.getByRole("button", { name: /^todos \(2\)/i }))
@@ -271,7 +271,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    const sourceRow = screen.getByRole("group", { name: /origem do lead/i })
+    const sourceRow = screen.getByRole("group", { name: /origem dos interessados/i })
     expect(within(sourceRow).getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
   })
 
@@ -296,7 +296,7 @@ describe("<SubmissionsTab />", () => {
 
   it("closes the ManualLeadDrawer via closeCreate (clicking backdrop or cancel)", () => {
     render(<SubmissionsTab {...baseProps} />)
-    fireEvent.click(screen.getByRole("button", { name: /adicionar lead/i }))
+    fireEvent.click(screen.getByRole("button", { name: /adicionar interessado/i }))
     const lastCall = manualLeadDrawerSpy.mock.calls.at(-1)?.[0] as {
       open: boolean
       onOpenChange: (open: boolean) => void

@@ -16,7 +16,7 @@ export function ReceivablesEmpty({ kind, onClearFilters }: ReceivablesEmptyProps
       <EmptyState
         icon={<Wallet className="size-4" />}
         title="Você ainda não tem recebíveis."
-        description="Quando um lead for marcado como ganho, o plano de pagamento aparece aqui."
+        description="Quando um interessado virar viajante, o plano de pagamento aparece aqui."
       />
     )
   }

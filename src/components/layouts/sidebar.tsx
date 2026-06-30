@@ -9,7 +9,7 @@ import {
   UserCircle,
   Contact,
   DollarSign,
-  Settings,
+  Building2,
   LogOut,
   ChevronsUpDown,
 } from "lucide-react"
@@ -91,7 +91,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
             </Avatar>
             <div className="flex min-w-0 flex-1 flex-col items-start">
               <span className="truncate text-[13px] font-medium text-foreground">
-                {userName ?? "Usuario"}
+                {userName ?? "Usuário"}
               </span>
               <span className="truncate text-[11px] text-muted-foreground">
                 {agencyName ?? "TripKit"}
@@ -103,7 +103,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
             <DropdownMenuGroup>
               <DropdownMenuLabel>
                 <div className="flex flex-col">
-                  <span className="text-sm">{userName ?? "Usuario"}</span>
+                  <span className="text-sm">{userName ?? "Usuário"}</span>
                   <span className="text-[11px] font-normal text-muted-foreground">
                     {agencyName ?? "TripKit"}
                   </span>
@@ -116,8 +116,8 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
                 href="/settings/agency"
                 className="flex w-full items-center gap-2 text-[13px]"
               >
-                <Settings className="size-3.5" />
-                Configurações
+                <Building2 className="size-3.5" />
+                Agência
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
