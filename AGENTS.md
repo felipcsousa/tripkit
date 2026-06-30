@@ -229,6 +229,7 @@ when adding or refactoring authenticated screens.
   - Set `engines.node` to `20.x` in `package.json` to match CI.
   - Keep `build` and `start` scripts. Guara Cloud Buildpack relies on `start` for server-side Node applications.
   - The application must listen on `process.env.PORT`, with local fallback to `3000`.
+  - **Do not set `--max-old-space-size`** (via `NODE_OPTIONS`, the `start` script, or otherwise) to "cap" memory. Node 20 is cgroup-aware and already derives the heap limit from the container's memory limit; an explicit cap *above* that auto-default relaxes GC and **raises** steady-state RSS (incident: PR #28 took idle RSS ~99MB → ~197MB with a 448MB cap). Only set a cap if it is measured to be *below* the auto-derived default, and record the measurement.
 - Build:
   - Prefer Buildpack until there is a concrete need for a custom Dockerfile.
   - If a Dockerfile is added, optimize layer cache, include a `.dockerignore`, use a lightweight runtime image, and avoid long-lived secrets as build args.

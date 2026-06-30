@@ -3,13 +3,14 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs"
 import { resolve, join } from "node:path"
 import nextConfig from "../../../next.config"
 
-const SCAN_ROOTS = [resolve(process.cwd(), "src"), resolve(process.cwd(), "app")]
+const SCAN_ROOTS = [resolve(process.cwd(), "src")]
 
 /**
- * Walks the production source roots (`src/` and `app/`) collecting source
- * files while skipping tests. The `next/image` guard below scans these to
- * keep the "no image consumers" assumption that makes `unoptimized: true`
- * safe — enforced, not just asserted.
+ * Walks the production source root (`src/`, which includes `src/app/` — the
+ * App Router lives there, not at a top-level `app/`) collecting source files
+ * while skipping tests. The `next/image` guard below scans these to keep the
+ * "no image consumers" assumption that makes `unoptimized: true` safe —
+ * enforced, not just asserted.
  *
  * Scope: `.ts`/`.tsx` today, plus `.js`/`.mjs`/`.cjs` for future-proofing
  * (the codebase is currently TS-only, but the guard should not stay blind to
@@ -61,20 +62,19 @@ const NEXT_IMAGE_IMPORT =
  * docs/plans/2026-06-30-guara-cloud-perf-stage-a-design.md.
  */
 describe("Guara Cloud perf config (Stage A)", () => {
-  it("caps the V8 heap via NODE_OPTIONS in the start script", () => {
+  it("does not override Node's cgroup-aware heap limit in the start script", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(process.cwd(), "package.json"), "utf8"),
     ) as { scripts: { start?: string } }
     const start = pkg.scripts.start ?? ""
     expect(start).toContain("next start")
-    const m = start.match(/--max-old-space-size=(\d+)/)
-    expect(m, "start script must set --max-old-space-size").not.toBeNull()
-    const mb = Number(m![1])
-    // Real cap, not a typo: a containerized Next.js server needs a heap in
-    // the hundreds of MB; cap the assertion to a sane tunable range so a
-    // bogus value (e.g. 8) is caught while plan-size tuning (256–2048) passes.
-    expect(mb).toBeGreaterThanOrEqual(256)
-    expect(mb).toBeLessThanOrEqual(2048)
+    // Node 20 is cgroup-aware: it derives --max-old-space-size from the
+    // container's memory limit. Setting an explicit cap here that is ABOVE
+    // the auto-derived value relaxes GC and RAISES steady-state RSS — we saw
+    // idle RSS go ~99MB -> ~197MB on Guara Cloud from a 448MB cap (revert of
+    // PR #28). Only re-introduce a cap if measured BELOW the auto-default,
+    // and update this test with that evidence.
+    expect(start).not.toMatch(/--max-old-space-size/)
   })
 
   it("disables image optimization so sharp is never loaded", () => {

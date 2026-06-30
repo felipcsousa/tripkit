@@ -46,6 +46,18 @@ change.
 
 ### 1. V8 heap cap (the big RAM lever)
 
+> **⚠️ REVERTED post-deploy.** This lever shipped in PR #28 and was reverted
+> in a follow-up: idle RSS on Guara Cloud went **~99MB → ~197MB** after deploy.
+> Root cause: Node 20 is **cgroup-aware** and already derives
+> `--max-old-space-size` from the container's memory limit (that auto-tuned
+> state was the 99MB baseline). The explicit `448` cap was *higher* than the
+> auto-derived limit, so it **relaxed GC** and let garbage accumulate → higher
+> steady-state RSS. The "V8 default is unbounded → OOM" premise below was
+> wrong for a cgroup-aware Node on a constrained container. The section is
+> kept for the record; do NOT re-add the cap without first measuring the
+> auto-derived default and setting a value *below* it. See AGENTS.md
+> (Hosting → Guara Cloud) for the standing rule.
+
 `package.json` `start` script becomes:
 
 ```jsonc
