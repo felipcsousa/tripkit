@@ -31,6 +31,7 @@ By cycle:
 - `docs/archive/2026-06-payments-mvp/` — payments MVP (design + plan)
 - `docs/archive/2026-06-customer-360/` — Customer 360 page + authed-app corrections
 - `docs/archive/2026-06-guara-perf-stage-a/` — Guara Cloud RAM/CPU tuning
+- `docs/archive/2026-06-bulk-operations/` — Cycle 5: bulk transitions on SubmissionsTab (H1–H4, plan + work journal)
 
 Design specs (pre-plan, post-brainstorming): `docs/superpowers/specs/archive/`.
 
