@@ -45,23 +45,27 @@ export function formatBRLFromCents(cents: number): string {
  */
 export const formatCurrency = formatBRLFromReais
 
+const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+})
+
 /** Format a date+time (ISO string or Date) in pt-BR `dd de MMM., HH:mm`. */
 export function formatDateTime(d: string | Date): string {
   const date = typeof d === "string" ? new Date(d) : d
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date)
+  return dateTimeFormatter.format(date)
 }
+
+const monthYearFormatter = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  year: "numeric",
+})
 
 /** Format a Date as pt-BR `month year` (long month, e.g. `outubro 2026`). */
 export function formatMonthYear(d: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    month: "long",
-    year: "numeric",
-  }).format(d)
+  return monthYearFormatter.format(d)
 }
 
 /**
@@ -71,17 +75,23 @@ export function formatMonthYear(d: Date): string {
  */
 export const APP_TIME_ZONE = "America/Sao_Paulo"
 
+const localDateFormatterCache = new Map<string, Intl.DateTimeFormat>()
+
 /** Format a Date as a `YYYY-MM-DD` string in the given timezone (default APP_TIME_ZONE). */
 export function formatLocalDate(
   d: Date,
   timeZone: string = APP_TIME_ZONE
 ): string {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
+  let fmt = localDateFormatterCache.get(timeZone)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+    localDateFormatterCache.set(timeZone, fmt)
+  }
   return fmt.format(d)
 }
 
@@ -105,12 +115,14 @@ export function isSameMonthAsInstant(
   return isSameMonthAs(formatLocalDate(d), reference)
 }
 
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "short",
+})
+
 /** Format an ISO date string (YYYY-MM-DD) as `dd MMM yyyy` in pt-BR. */
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-  })
+  return dateFormatter.format(new Date(dateStr + "T00:00:00"))
 }
 
 /**
