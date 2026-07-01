@@ -311,10 +311,104 @@ Each automated agent works in isolated git worktrees and submits PRs that go thr
 - Supabase: keep `NEXT_PUBLIC_SUPABASE_*` correct and update redirect URLs when changing domains.
 - Domains: align middleware/Vercel config with the app/marketing domain and verify DNS/SSL.
 
-## Documentation
+## Documentation Lifecycle
 
-- Central documentation lives in `/docs`. Consult it before creating new interfaces or flows.
-- Maintain `AGENTS.md` updated with new rules discovered during development.
+Every artifact has a lifecycle phase and a fixed location. Agents must
+read `docs/INDEX.md` first, then follow the location for the current task.
+Never invent new locations; if one is missing, extend `docs/INDEX.md`.
+Maintain this section and `AGENTS.md` updated with new rules discovered
+during development.
+
+### Phase 1 — Discovery
+
+- For small bug fixes, refactors, or behavior tweaks: skip Phases 2–3,
+  go directly to TDD in a worktree (per `using-git-worktrees`). Document
+  intent only in the commit message and PR body.
+- For new features, components, or behavior changes: continue.
+
+### Phase 2 — Brainstorm (skill: `brainstorming`)
+
+- **Location:** `docs/superpowers/specs/<YYYY-MM-DD>-<slug>-design.md`
+- **Header:** `**Status:** Draft (post-brainstorming, pre-plan)` →
+  flip to `Locked` after `grill-me` convergence.
+- One spec per feature. If the feature ships across multiple PRs, keep
+  one spec and reference it from each plan.
+
+### Phase 3 — Plan (skill: `writing-plans`)
+
+- **Location:** `feature-work/<cycle>/plan.md` — inside the worktree only.
+- **Journal:** append execution decisions to `feature-work/<cycle>/work.md`
+  as you go (non-obvious choices, dead-ends, scope cuts). Not a changelog.
+- `CURRENT.md` at the repo root has one line pointing non-worktree agents
+  to the active cycle: `cycle: <name> → feature-work/<cycle>/plan.md`.
+  Remove the line when the cycle ships; the next agent adds the next one.
+
+### Phase 4 — Execute (skills: `test-driven-development`, `verification-before-completion`)
+
+- TDD red → green → refactor per task. Each task ends with green tests,
+  clean lint, clean type-check, and a conventional-prefix commit.
+- One logical change per commit. Never mix refactor + feature + fix.
+
+### Phase 5 — Archive (on PR merge)
+
+When the PR merges, do these moves in one commit titled
+`docs: archive <cycle>`:
+
+1. `git mv docs/superpowers/specs/<date>-<slug>-design.md docs/superpowers/specs/archive/`
+2. `git mv feature-work/<cycle>/{plan,work,dogfood-*}.md docs/archive/<cycle>/`
+3. Update `CURRENT.md` (remove line, or point to the next cycle).
+4. `git worktree remove .worktrees/<cycle>` and `git worktree prune`.
+
+Archived documents are read-only history. Never edit them.
+
+### Dogfood (manual QA) — two-tier
+
+The split avoids both accumulation and lost evidence.
+
+**Tier 1 — Scratch (ephemeral, gitignored).** Use `agent-browser` or the
+manual capture script to record transient artifacts:
+
+- `.dogfood/auth-state.json` — session cookie (already gitignored).
+- `.dogfood/sessions/<slug>/screenshots/` — visual captures.
+- `.dogfood/credentials.env` — local-only test credentials (gitignored).
+
+Never commit anything from `.dogfood/`. Never reference it from a plan
+or PR description (the path is local-only).
+
+**Tier 2 — Report (persistent, committed).** A single markdown file per
+dogfood session, co-located with the cycle:
+
+- **Active:** `feature-work/<cycle>/dogfood-<YYYY-MM-DD>.md` (worktree).
+- **Archived:** `docs/archive/<cycle>/dogfood-<YYYY-MM-DD>.md`.
+
+The report has at minimum: PR/branch under review, scope of flows
+exercised, pass/fail per check (with severity for fails), bugs found
+(link to issue or follow-up plan, never fixed inline), and screenshot
+paths under `.dogfood/sessions/<slug>/screenshots/`.
+
+There is no top-level `docs/dogfood/` folder. If you find yourself
+creating one, you are about to accumulate cruft — stop and use Tier 2.
+
+### Special cases
+
+- **Audits** (one-off design/code reviews): `docs/audits/<date>-<slug>.md`.
+  Imutável. If the audit produces follow-up work, that work goes through
+  Phases 1–5 and the audit doc is referenced from the plan.
+- **Ad-hoc investigations** (no PR follows): `feature-work/<cycle>/notes.md`
+  inside the worktree. Deleted with the worktree.
+
+### Map
+
+| Artifact              | Active location                                  | After merge                          |
+| --------------------- | ------------------------------------------------ | ------------------------------------ |
+| Design spec           | `docs/superpowers/specs/<date>-<slug>-design.md` | `docs/superpowers/specs/archive/`     |
+| Implementation plan   | `feature-work/<cycle>/plan.md` (worktree)        | `docs/archive/<cycle>/plan.md`       |
+| Execution journal     | `feature-work/<cycle>/work.md` (worktree)        | `docs/archive/<cycle>/work.md`       |
+| Dogfood report        | `feature-work/<cycle>/dogfood-<date>.md`         | `docs/archive/<cycle>/dogfood-<date>.md` |
+| `.dogfood/` scratch   | local-only, gitignored                           | (deleted with `rm -rf .dogfood`)     |
+| Active cycle pointer  | `CURRENT.md` (root)                              | (line removed)                       |
+| Audit                 | `docs/audits/<date>-<slug>.md`                   | (immutable)                          |
+| Design source-of-truth| `docs/design.md`, `docs/design-motion-spec.md`   | (always canonical)                   |
 
 ## Anti-Patterns: What NOT to Do
 

@@ -62,7 +62,8 @@ The form builder is a Tally-style builder that lives in the
 - Use a mobile Drawer for the sidebar and a bottom sheet for the editor
 
 The data model is unchanged from the `trip_groups` ecosystem migration. See
-`docs/plans/2026-06-07-form-builder-tally-redesign.md` for the full design.
+`docs/archive/2026-06-form-builder/2026-06-07-form-builder-tally-redesign.md`
+for the full design.
 
 `src/lib/` is reserved for cross-cutting infrastructure (`brl`, `utils`,
 `format`) and must not contain product rules, schemas, or Supabase calls.
@@ -162,9 +163,22 @@ TripKit is a standard Next.js server app:
 - Server actions return static, localized error strings only — raw
   `error.message` is never sent to the client.
 
-## More
+## Documentation map
 
-- `AGENTS.md` is the canonical repository guideline: coding style,
-  domain rules, security rules, testing rules, commit conventions.
-- Central docs live in `docs/`. Consult them before introducing new
-  flows or interfaces.
+Every artifact has a lifecycle phase and a fixed location. The full
+lifecycle lives in `AGENTS.md`; this map is the one-screen summary.
+
+- **Always-loaded (read first):**
+  - `AGENTS.md` — durable rules for AI agents
+  - `docs/design.md` — locked composition rules for the authenticated app
+  - `docs/design-motion-spec.md` — motion vocabulary (locked)
+  - `CURRENT.md` — pointer to the active cycle
+- **Active cycle:** see `CURRENT.md`. Lives in `feature-work/<cycle>/`.
+- **Audits (immutable):** `docs/audits/<date>-<slug>.md`.
+- **Archive (read-only history):** `docs/archive/<cycle>/`.
+- **Design specs (Locked):** `docs/superpowers/specs/`.
+- **Archived specs:** `docs/superpowers/specs/archive/`.
+
+Agents must read `docs/INDEX.md` before any non-trivial work; never create
+`docs/dogfood/`, `docs/current/`, or `docs/plans/` — those are forbidden
+locations that historically accumulated cruft.

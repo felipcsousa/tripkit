@@ -1,0 +1,45 @@
+# Documentation Index
+
+This file is the navigation page. Update it whenever a file moves between
+lifecycle phases. Keep it under one screen.
+
+## Always-loaded (read first)
+
+- `AGENTS.md` — durable rules for AI agents (incl. Documentation Lifecycle)
+- `docs/design.md` — locked composition rules for the authenticated app
+- `docs/design-motion-spec.md` — motion vocabulary (locked)
+- `CURRENT.md` — pointer to the active cycle
+- `README.md` — stack, architecture, deployment
+
+## Active cycle
+
+See `CURRENT.md`.
+
+## Audits (immutable)
+
+- `docs/audits/2026-06-27-design-audit-correction-plan.md`
+- `docs/audits/2026-06-27-generic-fallbacks-placeholders.md`
+- `docs/audits/2026-06-27-product-ux-design-review.md`
+
+## Archive (read-only history)
+
+By cycle:
+
+- `docs/archive/2026-05-foundation/` — initial scaffold, auth, design system
+- `docs/archive/2026-06-form-builder/` — Tally-style form builder + 11 polish/design variants + agency personalization + 10 dogfood reports
+- `docs/archive/2026-06-leads-pipeline/` — lead detail, drawer, metrics, manual lead, `/travelers` directory, custom fields
+- `docs/archive/2026-06-payments-mvp/` — payments MVP (design + plan)
+- `docs/archive/2026-06-customer-360/` — Customer 360 page + authed-app corrections
+- `docs/archive/2026-06-guara-perf-stage-a/` — Guara Cloud RAM/CPU tuning
+
+Design specs (pre-plan, post-brainstorming): `docs/superpowers/specs/archive/`.
+
+## Agent rules (recap from AGENTS.md)
+
+- **Never** edit anything in `docs/archive/` or `docs/audits/`.
+- **Never** create `docs/dogfood/` — dogfood reports live in the active
+  cycle at `feature-work/<cycle>/dogfood-<date>.md`.
+- **Never** create `docs/current/` or `docs/plans/` — the active cycle is in
+  `feature-work/<cycle>/`, pointed to by `CURRENT.md`.
+- The `.dogfood/` folder is gitignored scratch space (auth, sessions,
+  screenshots). Never commit its contents.
