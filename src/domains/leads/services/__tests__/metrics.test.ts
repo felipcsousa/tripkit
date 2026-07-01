@@ -62,6 +62,24 @@ describe("getAgencyMetrics", () => {
     expect(m.lossBreakdown).toEqual([])
     expect(m.totalLeadsLast7d).toBe(0)
   })
+
+  it("handles lexicographic ISO string boundary at exactly 30 days", async () => {
+    const now = new Date("2024-06-25T12:00:00.000Z").getTime()
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
+    const exactly30DaysAgoISO = new Date(now - THIRTY_DAYS_MS).toISOString()
+    const slightlyOlderISO = new Date(now - THIRTY_DAYS_MS - 1).toISOString()
+    const slightlyNewerISO = new Date(now - THIRTY_DAYS_MS + 1).toISOString()
+
+    mockSelectAgencyCurrentState.mockResolvedValue([
+      { submission_id: "s1", status: "won", metadata: { closed_value_cents: 1000 }, submitted_at: exactly30DaysAgoISO, last_transition_at: exactly30DaysAgoISO, trip_group_id: "t1", agency_id: "a1", party_size: 1 },
+      { submission_id: "s2", status: "won", metadata: { closed_value_cents: 2000 }, submitted_at: slightlyOlderISO, last_transition_at: slightlyOlderISO, trip_group_id: "t1", agency_id: "a1", party_size: 1 },
+      { submission_id: "s3", status: "won", metadata: { closed_value_cents: 4000 }, submitted_at: slightlyNewerISO, last_transition_at: slightlyNewerISO, trip_group_id: "t1", agency_id: "a1", party_size: 1 },
+    ])
+
+    const m = await getAgencyMetrics("a-1", () => new Date(now))
+    // Only s1 and s3 should be included (>= 30 days ago)
+    expect(m.revenueLast30dCents).toBe(5000)
+  })
 })
 
 describe("getTripMetrics", () => {

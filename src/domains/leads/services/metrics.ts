@@ -26,6 +26,9 @@ export interface AgencyMetrics {
 
 // Reserved for Task 5.2 (trip-level metrics). Declared as a type so the
 // public surface is stable; no runtime behavior is added without a test.
+export type NowProvider = () => Date
+const defaultNow: NowProvider = () => new Date()
+
 export interface TripMetrics {
   funnel: Record<string, number>
   closedRevenueCents: number
@@ -64,7 +67,10 @@ function readContactMethod(metadata: Record<string, unknown> | null): ContactMet
     : null
 }
 
-export async function getAgencyMetrics(agencyId: string): Promise<AgencyMetrics> {
+export async function getAgencyMetrics(
+  agencyId: string,
+  nowProvider: NowProvider = defaultNow
+): Promise<AgencyMetrics> {
   const rows = await selectAgencyCurrentState(agencyId)
 
   let pipelineValueCents = 0
@@ -73,6 +79,10 @@ export async function getAgencyMetrics(agencyId: string): Promise<AgencyMetrics>
   let wonLast30d = 0
   let totalLast30d = 0
 
+  const now = nowProvider()
+  const nowMs = now.getTime()
+  const thirtyDaysAgoISO = new Date(nowMs - THIRTY_DAYS_MS).toISOString()
+
   for (const r of rows) {
     if (r.status === "negotiating") {
       pipelineValueCents += readNumber(r.metadata, "quoted_value_cents")
@@ -80,10 +90,7 @@ export async function getAgencyMetrics(agencyId: string): Promise<AgencyMetrics>
     // Fall back to submitted_at when last_transition_at is null (legacy
     // data or orphan rows without status history).
     const transitionDate = r.last_transition_at ?? r.submitted_at
-    if (
-      transitionDate &&
-      Date.now() - Date.parse(transitionDate) <= THIRTY_DAYS_MS
-    ) {
+    if (transitionDate && transitionDate >= thirtyDaysAgoISO) {
       totalLast30d += 1
       if (r.status === "won") {
         wonLast30d += 1
@@ -102,7 +109,7 @@ export async function getAgencyMetrics(agencyId: string): Promise<AgencyMetrics>
 
   // totalLeadsLast7d counts by CREATION date (submitted_at), not by
   // last transition — a 30-day-old lead touched today is not a "new lead".
-  const sevenDaysAgo = new Date(Date.now() - SEVEN_DAYS_MS).toISOString()
+  const sevenDaysAgo = new Date(nowMs - SEVEN_DAYS_MS).toISOString()
   const totalLeadsLast7d = rows.filter((r) => r.submitted_at >= sevenDaysAgo).length
 
   return {

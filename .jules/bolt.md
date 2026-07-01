@@ -1,0 +1,3 @@
+## 2024-06-25 - ISO String Date Comparison
+**Learning:** In measured hot loops with thousands of rows, calling `Date.parse()` on ISO-8601 strings causes measurable overhead. The project's documented guideline to use `.substring(0, 10)` string comparisons also extends to comparing full ISO dates for recency (e.g., `dateStr >= thirtyDaysAgoISO`). In local benchmarks, replacing `Date.parse` parsing inside loops showed a significant speedup for large arrays.
+**Action:** When optimizing a measured hot path, consider pre-calculating the reference date as an ISO string outside the loop and using a simple lexicographical string comparison inside the loop when dealing with guaranteed ISO-8601 dates.

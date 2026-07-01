@@ -119,6 +119,8 @@ function aggregateAgencySubmissions(
   let totalLast30d = 0
   const lossCounts = new Map<LossReason, number>()
 
+  const thirtyDaysAgoISO = new Date(now.getTime() - THIRTY_DAYS_MS).toISOString()
+
   for (const sub of rows) {
     const tripId = sub.trip_group_id
     const partySize = sub.party_size ?? 1
@@ -163,10 +165,7 @@ function aggregateAgencySubmissions(
     }
 
     const activityDate = sub.last_transition_at ?? sub.submitted_at
-    if (
-      activityDate &&
-      now.getTime() - Date.parse(activityDate) <= THIRTY_DAYS_MS
-    ) {
+    if (activityDate && activityDate >= thirtyDaysAgoISO) {
       totalLast30d += 1
       if (sub.status === "won") {
         wonLast30d += 1
