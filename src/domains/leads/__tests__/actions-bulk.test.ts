@@ -5,6 +5,7 @@ const {
   getCurrentUserIdMock,
   invalidateCustomerAffectedPathsMock,
   AgencyRoleErrorMock,
+  emitBulkMetricMock,
 } = vi.hoisted(() => {
   class AgencyRoleErrorMockLocal extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
@@ -17,6 +18,7 @@ const {
     getCurrentUserIdMock: vi.fn(),
     invalidateCustomerAffectedPathsMock: vi.fn(),
     AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
+    emitBulkMetricMock: vi.fn(),
   }
 })
 
@@ -34,6 +36,10 @@ vi.mock("@/integrations/supabase/server", () => ({
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => getCurrentUserIdMock(),
   AgencyRoleError: AgencyRoleErrorMock,
+}))
+
+vi.mock("@/domains/leads/metrics", () => ({
+  emitBulkMetric: (...args: unknown[]) => emitBulkMetricMock(...args),
 }))
 
 import { bulkUpdateSubmissionStatusAction } from "../actions"
@@ -61,6 +67,7 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     createClientMock.mockReset()
     getCurrentUserIdMock.mockReset()
     invalidateCustomerAffectedPathsMock.mockReset()
+    emitBulkMetricMock.mockReset()
     getCurrentUserIdMock.mockResolvedValue("user-1")
   })
 
@@ -250,5 +257,67 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     const allCalls = consoleSpy.mock.calls.flat().join(" ")
     expect(allCalls).not.toContain("permission denied")
     consoleSpy.mockRestore()
+  })
+
+  it("emits metric with expected shape after successful RPC", async () => {
+    setupSupabaseMock()
+    await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
+
+    expect(emitBulkMetricMock).toHaveBeenCalledTimes(1)
+    const payload = emitBulkMetricMock.mock.calls[0][0]
+    expect(payload).toMatchObject({
+      count: 2,
+      toStatus: "contacted",
+      tripId: TRIP_ID,
+      agencyId: AGENCY_ID,
+    })
+    expect(typeof payload.ts).toBe("string")
+    expect(new Date(payload.ts).getTime()).toBeGreaterThan(0)
+  })
+
+  it("does not emit metric when RPC fails", async () => {
+    const inResult = {
+      data: [
+        { id: SUB_1, status: "new", traveler_id: "trav-1", trip_groups: { agency_id: AGENCY_ID } },
+      ],
+      error: null,
+    }
+    const rpcMock = vi.fn().mockResolvedValue({ error: { message: "rpc failed" } })
+    const inFn = vi.fn().mockResolvedValue(inResult)
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+
+    await bulkUpdateSubmissionStatusAction([SUB_1], "contacted", TRIP_ID)
+
+    expect(emitBulkMetricMock).not.toHaveBeenCalled()
+  })
+
+  it("throws and refuses to emit a metric if the single-agency invariant is violated", async () => {
+    // Two submissions from two different agencies — pre-flight should
+    // reject, but we want to verify the action never silently emits
+    // a metric for a multi-agency state (defense in depth).
+    createClientMock.mockReset()
+    const inResult = {
+      data: [
+        { id: SUB_1, traveler_id: "t1", trip_groups: { agency_id: "agency-A" } },
+        { id: SUB_2, traveler_id: "t2", trip_groups: { agency_id: "agency-B" } },
+      ],
+      error: null,
+    }
+    const rpcMock = vi.fn().mockResolvedValue({ error: null })
+    const inFn = vi.fn().mockResolvedValue(inResult)
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from, rpc: rpcMock })
+
+    // Pre-flight catches mixed-agency and returns INVALID_BULK_SELECTION.
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1, SUB_2], "contacted", TRIP_ID)
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/Seleção inválida/i),
+    })
+    expect(emitBulkMetricMock).not.toHaveBeenCalled()
+    expect(rpcMock).not.toHaveBeenCalled()
   })
 })

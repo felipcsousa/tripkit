@@ -4,13 +4,14 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Inbox, Share2, UserPlus } from "lucide-react"
 import { SubmissionRow } from "@/components/trips/submission-row"
+import { SubmissionsBulkActionBar } from "@/components/trips/submissions-bulk-action-bar"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
 import { ManualLeadDrawer } from "@/components/leads/manual-lead-drawer"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import type { SubmissionWithTraveler } from "@/domains/leads"
 import type { TripGroupStatus, FormFieldRow } from "@/domains/trips"
-import { LEAD_STAGES, statusLabel } from "@/domains/leads"
+import { LEAD_STAGES, statusLabel, BULK_SELECTION_MAX } from "@/domains/leads"
 
 interface Props {
   tripId: string
@@ -67,6 +68,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [query, setQuery] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
   const filtered = useMemo(
     () => filterSubmissions(initialSubmissions, { status: statusFilter, source: sourceFilter, query }),
@@ -75,6 +77,39 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
   const counts = useMemo(() => countByStatus(initialSubmissions), [initialSubmissions])
   const sourceCounts = useMemo(() => countBySource(initialSubmissions), [initialSubmissions])
   const showCreateButton = canCreateManual && tripStatus !== "closed"
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // Replace the current selection with the first BULK_SELECTION_MAX ids
+  // from the visible set. Destructive — does not merge with prior
+  // selection — because "select all visible" is a one-shot reset to
+  // the visible rows, not an additive operation.
+  const selectAllVisible = () => {
+    setSelectedIds(new Set(filtered.slice(0, BULK_SELECTION_MAX).map((s) => s.id)))
+  }
+
+  // Derive the visible slice of `selectedIds` on every render. When the
+  // filter changes, ids that no longer match fall out of the visible
+  // set — but the underlying `selectedIds` keeps them, so removing
+  // the filter brings them back (non-destructive prune).
+  const visibleSelectedIds = useMemo(() => {
+    if (selectedIds.size === 0) return selectedIds
+    const visibleIds = new Set(filtered.map((s) => s.id))
+    return new Set([...selectedIds].filter((id) => visibleIds.has(id)))
+  }, [selectedIds, filtered])
+
+  // Array literal passed once per render — stable reference between
+  // renders where visibleSelectedIds doesn't change. The bulk bar reads
+  // the array but never mutates it (it's a server-action payload), so
+  // referential changes between unrelated re-renders are harmless.
+  const visibleSelectionIds = useMemo(() => Array.from(visibleSelectedIds), [visibleSelectedIds])
 
   function closeCreate() {
     setCreateOpen(false)
@@ -128,6 +163,18 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             Manual ({sourceCounts.manual})
           </FilterChip>
         </div>
+        {filtered.length > 0 && (
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={selectAllVisible}>
+              Selecionar todos visíveis ({Math.min(filtered.length, BULK_SELECTION_MAX)})
+            </Button>
+            {filtered.length > BULK_SELECTION_MAX && (
+              <span className="text-xs text-muted-foreground">
+                Seleção limitada a {BULK_SELECTION_MAX} interessados por lote.
+              </span>
+            )}
+          </>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -146,10 +193,25 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           {filtered.map((s) => (
-            <SubmissionRow key={s.id} submission={s} tripId={tripId} onOpen={setOpenId} />
+            <SubmissionRow
+              key={s.id}
+              submission={s}
+              tripId={tripId}
+              onOpen={setOpenId}
+              selected={visibleSelectedIds.has(s.id)}
+              onToggleSelect={toggleSelect}
+            />
           ))}
         </div>
       )}
+
+      <SubmissionsBulkActionBar
+        selectedCount={visibleSelectedIds.size}
+        hiddenByFilter={Math.max(0, selectedIds.size - visibleSelectedIds.size)}
+        tripId={tripId}
+        submissionIds={visibleSelectionIds}
+        onClear={() => setSelectedIds(new Set())}
+      />
 
       <SubmissionsDrawer
         tripId={tripId}

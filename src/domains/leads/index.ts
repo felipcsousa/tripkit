@@ -1,6 +1,7 @@
 export * from "./schemas/submission"
 export * from "./schemas/manual-lead"
 export * from "./schemas/traveler"
+export { emitBulkMetric, BULK_METRIC_PREFIX, type BulkMetricPayload } from "./metrics"
 export {
   STATUS_EXTRAS,
   LOSS_REASON_VALUES,

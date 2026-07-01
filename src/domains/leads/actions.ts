@@ -1,6 +1,7 @@
 "use server"
 
 import { invalidateCustomerAffectedPaths } from "@/domains/_shared/cache-tags"
+import { emitBulkMetric } from "@/domains/leads/metrics"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import {
@@ -350,6 +351,26 @@ export async function bulkUpdateSubmissionStatusAction(
       console.error("bulkUpdateSubmissionStatusAction RPC failed:", rpcErr)
       return { ok: false as const, error: ERRORS.BULK_UPDATE_FAILED }
     }
+
+    // Multi-agency invariant: the mixed-agency pre-flight check above
+    // guarantees `agencies.size === 1` here. Assert and refuse to emit
+    // a metric for any other shape (size 0 = logical gap; size > 1 =
+    // pre-flight bypassed).
+    const [agencyId] = agencies
+    if (typeof agencyId !== "string") {
+      throw new Error(
+        `bulkUpdateSubmissionStatusAction invariant violated: agencies.size=${agencies.size} (expected 1). ` +
+          `Refusing to emit metric with ${agencies.size} agencies.`,
+      )
+    }
+
+    emitBulkMetric({
+      ts: new Date().toISOString(),
+      count: parsed.submissionIds.length,
+      toStatus: parsed.toStatus,
+      tripId: parsed.tripId,
+      agencyId,
+    })
 
     invalidateCustomerAffectedPaths({ tripId: parsed.tripId })
 

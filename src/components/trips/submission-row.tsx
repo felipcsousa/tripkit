@@ -22,9 +22,11 @@ interface Props {
   submission: SubmissionWithTraveler
   tripId: string
   onOpen: (id: string) => void
+  selected?: boolean
+  onToggleSelect?: (id: string) => void
 }
 
-export function SubmissionRow({ submission, tripId, onOpen }: Props) {
+export function SubmissionRow({ submission, tripId, onOpen, selected = false, onToggleSelect }: Props) {
   const router = useRouter()
   const t = submission.travelers
   const customCount = Object.keys(submission.custom_field_values ?? {}).length
@@ -35,6 +37,17 @@ export function SubmissionRow({ submission, tripId, onOpen }: Props) {
 
   return (
     <div className="flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30">
+      {onToggleSelect && (
+        <label className="flex min-h-11 min-w-11 items-center justify-center md:min-h-9 md:min-w-9">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect(submission.id)}
+            aria-label={`Selecionar ${t.full_name}`}
+            className="h-4 w-4"
+          />
+        </label>
+      )}
       <button onClick={() => onOpen(submission.id)} className="min-w-0 flex-1 text-left">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium">{t.full_name}</span>

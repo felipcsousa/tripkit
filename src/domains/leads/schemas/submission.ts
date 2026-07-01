@@ -34,10 +34,18 @@ export const updateSubmissionStatusSchema = z.object({
 export const statusTransitionMetadataSchema = z.record(z.string(), z.unknown()).default({})
 
 /**
+ * Hard cap on bulk selection size. Matches the Zod `.max(BULK_SELECTION_MAX)`
+ * below and the RPC's defense-in-depth bound of 1000
+ * (`bulk_transition_submission_status`). Exported so UI components can stay
+ * in sync with the schema without a magic number.
+ */
+export const BULK_SELECTION_MAX = 200
+
+/**
  * Hard limits for bulk submission status updates:
  * - At least 1 id (no-op bulk operations are rejected up front).
- * - At most 200 ids per call to keep a single RPC bounded; the UI is
- *   expected to page through larger selections.
+ * - At most BULK_SELECTION_MAX ids per call to keep a single RPC bounded;
+ *   the UI is expected to page through larger selections.
  * - tripId and toStatus must be sane before we touch the database.
  * - metadata defaults to {}; per-status shape validation happens in
  *   the action via `validateStatusMetadata`.
@@ -45,7 +53,7 @@ export const statusTransitionMetadataSchema = z.record(z.string(), z.unknown()).
 export const bulkUpdateSubmissionStatusSchema = z.object({
   tripId: z.string().uuid(),
   toStatus: submissionStatusEnum,
-  submissionIds: z.array(z.string().uuid()).min(1).max(200),
+  submissionIds: z.array(z.string().uuid()).min(1).max(BULK_SELECTION_MAX),
   metadata: statusTransitionMetadataSchema,
 })
 
