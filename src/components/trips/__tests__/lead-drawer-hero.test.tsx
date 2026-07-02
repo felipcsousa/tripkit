@@ -49,7 +49,7 @@ describe("LeadDrawerHero", () => {
     expect(link).not.toBeNull()
     expect(link!.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/55/)
     expect(link).toHaveAttribute("target", "_blank")
-    expect(link).toHaveAttribute("rel", "noreferrer")
+    expect(link).toHaveAttribute("rel", "noopener noreferrer")
   })
 
   it("marks stale leads (>7 days) with destructive color", () => {

@@ -69,7 +69,7 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
           <a
             href={waHref ?? undefined}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           />
         }
         className="mt-4 w-full min-h-11 md:min-h-10"

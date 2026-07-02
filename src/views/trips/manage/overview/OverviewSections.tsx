@@ -26,7 +26,7 @@ export function OverviewNextSteps({ trip }: NextStepsProps) {
         <a
           href={publicHref}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted md:min-h-9"
         >
           Ver formulário

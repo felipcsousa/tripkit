@@ -81,7 +81,7 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
             <a
               href={publicHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               data-testid="view-as-traveller"
             />
           }

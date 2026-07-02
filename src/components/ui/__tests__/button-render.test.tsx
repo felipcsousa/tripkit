@@ -36,7 +36,7 @@ describe("Button render prop base-ui warning regression", () => {
 
   it("does not emit base-ui 'nativeButton' warning when rendered as an anchor", async () => {
     const { unmount } = render(
-      <Button render={<a href="https://wa.me/5511" target="_blank" rel="noreferrer" />}>
+      <Button render={<a href="https://wa.me/5511" target="_blank" rel="noopener noreferrer" />}>
         WhatsApp
       </Button>
     )

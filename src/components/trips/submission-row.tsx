@@ -66,7 +66,7 @@ export function SubmissionRow({ submission, tripId, onOpen, selected = false, on
         </div>
       </button>
       <Button
-        render={<a href={waHref ?? undefined} target="_blank" rel="noreferrer" />}
+        render={<a href={waHref ?? undefined} target="_blank" rel="noopener noreferrer" />}
         variant="ghost"
         size="icon-lg"
         className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
