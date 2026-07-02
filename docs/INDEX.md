@@ -33,6 +33,7 @@ By cycle:
 - `docs/archive/2026-06-guara-perf-stage-a/` — Guara Cloud RAM/CPU tuning
 - `docs/archive/2026-06-bulk-operations/` — Cycle 5: bulk transitions on SubmissionsTab (H1–H4, plan + work journal)
 - `docs/archive/message-templates/` — WhatsApp template picker for lead drawer (render engine, compose seam, picker UI, telemetry, 5 review rounds)
+- `docs/archive/lead-won-payment-plan/` — connect lead `Ganho` transitions to optional payment-plan creation + won-without-plan visibility (PR #40, design + plan + work journal)
 
 Design specs (pre-plan, post-brainstorming): `docs/superpowers/specs/archive/`.
 
