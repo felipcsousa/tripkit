@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useId } from "react"
 import { Panel } from "@/components/ui/panel"
 import { PanelActionLink } from "@/components/ui/panel-action-link"
 import { Badge } from "@/components/ui/badge"
@@ -115,11 +115,12 @@ function NextInstallmentCard({ installment }: { installment: InstallmentListItem
 
 function InstallmentsList({ installments }: { installments: InstallmentListItem[] }) {
   const [expanded, setExpanded] = useState(false)
+  const listId = useId()
   if (installments.length === 0) return null
   const visible = expanded ? installments : installments.slice(0, 3)
   return (
     <div className="space-y-2">
-      <ul className="space-y-1">
+      <ul id={listId} className="space-y-1">
         {visible.map((i) => (
           <li
             key={i.id}
@@ -137,6 +138,8 @@ function InstallmentsList({ installments }: { installments: InstallmentListItem[
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls={listId}
           className="flex min-h-11 items-center rounded-sm px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
         >
           {expanded ? "Ocultar histórico" : "Ver histórico"}
