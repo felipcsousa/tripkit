@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Archive, ChevronDown, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
@@ -13,7 +13,10 @@ export function FormBuilderArchivedSection({
   onReinstate: (fieldId: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const listId = useId()
+
   if (fields.length === 0) return null
+
   return (
     <section className="mt-8 rounded-xl border border-dashed border-border bg-surface-secondary">
       <button
@@ -21,13 +24,14 @@ export function FormBuilderArchivedSection({
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-2 rounded-t-xl px-4 py-3 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
+        aria-controls={listId}
       >
         <span className="flex items-center gap-2">
-          <Archive className="size-3.5" /> Arquivados ({fields.length})
+          <Archive className="size-3.5" aria-hidden="true" /> Arquivados ({fields.length})
         </span>
-        <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      <ul className="space-y-2 border-t border-border p-4" hidden={!open}>
+      <ul id={listId} className="space-y-2 border-t border-border p-4" hidden={!open}>
         {fields.map((f) => (
           <li key={f.id} className="flex items-center justify-between rounded-md border border-dashed border-border bg-background px-3 py-2 text-sm">
             <div>
