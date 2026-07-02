@@ -145,6 +145,62 @@ export type Database = {
           },
         ]
       }
+      message_templates: {
+        Row: {
+          agency_id: string | null
+          body: string
+          category: string
+          channel: Database["public"]["Enums"]["message_template_channel"]
+          created_at: string
+          description: string | null
+          id: string
+          is_system: boolean
+          name: string
+          sort_order: number
+          status: Database["public"]["Enums"]["message_template_status"]
+          updated_at: string
+          variables: Json
+        }
+        Insert: {
+          agency_id?: string | null
+          body: string
+          category?: string
+          channel?: Database["public"]["Enums"]["message_template_channel"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["message_template_status"]
+          updated_at?: string
+          variables?: Json
+        }
+        Update: {
+          agency_id?: string | null
+          body?: string
+          category?: string
+          channel?: Database["public"]["Enums"]["message_template_channel"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name?: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["message_template_status"]
+          updated_at?: string
+          variables?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_templates_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_installments: {
         Row: {
           amount_cents: number
@@ -661,6 +717,8 @@ export type Database = {
       }
     }
     Enums: {
+      message_template_channel: "whatsapp" | "sms" | "push" | "email"
+      message_template_status: "draft" | "published"
       payment_installment_status: "pending" | "paid" | "canceled"
       payment_method:
         | "pix"
@@ -799,6 +857,8 @@ export const Constants = {
   },
   public: {
     Enums: {
+      message_template_channel: ["whatsapp", "sms", "push", "email"],
+      message_template_status: ["draft", "published"],
       payment_installment_status: ["pending", "paid", "canceled"],
       payment_method: [
         "pix",

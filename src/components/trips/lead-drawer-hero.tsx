@@ -5,6 +5,7 @@ import { formatRelativeTime } from "@/lib/format"
 import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { avatarColor } from "@/lib/initials"
 import { statusLabel, type SubmissionStatus } from "@/domains/leads"
+import { LeadTemplatePickerButton } from "@/components/messaging/lead-template-picker-button"
 
 interface Props {
   fullName: string
@@ -77,6 +78,8 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
         <MessageCircle className="size-4" />
         Abrir conversa no WhatsApp
       </Button>
+
+      <LeadTemplatePickerButton fullName={fullName} phone={phone} />
     </div>
   )
 }
