@@ -33,6 +33,14 @@ import {
   selectBulkSubmissionRows,
   selectSubmissionContext,
 } from "./repositories/submissions"
+import { isRevenueStatus } from "./services/lead-pipeline"
+import {
+  assertNoPaymentPlansBlockStatusChange,
+  ActivePaymentPlansBlockStatusChangeError,
+} from "@/domains/payments/services/active-plan-guard"
+import { parsePaymentPlanField } from "@/domains/payments/services/payment-plan-fields"
+import { transitionLeadToWonWithPaymentPlan } from "./services/transition-to-won"
+import { createPaymentPlanSchema } from "@/domains/payments/schemas/payment-plan"
 import { getTripGroupForAgency } from "@/domains/trips/services/trip-groups"
 
 const ERRORS = {
@@ -44,10 +52,13 @@ const ERRORS = {
   INVALID_PAYLOAD: "Verifique os campos e tente novamente.",
   SUBMIT_FAILED: "Não foi possível enviar. Tente novamente em instantes.",
   INVALID_TRANSITION: "Dados inválidos para a transição.",
+  INVALID_PAYMENT_PLAN: "Revise os dados do plano e tente novamente.",
   UPDATE_STATUS_FAILED: "Não foi possível atualizar o status.",
   INVALID_BULK_SELECTION: "Seleção inválida para atualização em massa.",
   BULK_UPDATE_FAILED: "Não foi possível atualizar todas as submissões.",
   BULK_HISTORY_FAILED: "Não foi possível registrar todas as alterações.",
+  BULK_ACTIVE_PLAN_BLOCKED:
+    "Alguns leads têm planos ativos. Atualize esses leads individualmente.",
 } as const
 
 export type CreateManualLeadResult =
@@ -213,6 +224,18 @@ async function resolveTravelerId(args: {
   }
 }
 
+const METADATA_MAX_CHARS = 10_000
+
+async function invalidateSubmissionPath(submissionId: string) {
+  const row = await selectSubmissionContext(submissionId).catch((err) => {
+    console.error("[updateSubmissionStatusAction] cache invalidation lookup failed", err)
+    return null
+  })
+  if (row?.trip_group_id) {
+    invalidateCustomerAffectedPaths({ tripId: row.trip_group_id })
+  }
+}
+
 export async function updateSubmissionStatusAction(
   submissionId: string,
   formData: FormData
@@ -224,7 +247,6 @@ export async function updateSubmissionStatusAction(
     // cannot ship a 100MB FormData blob and pin the server's CPU on a
     // giant JSON parse. The per-status schema parse below further
     // validates the shape; this only enforces an upper bound on bytes.
-    const METADATA_MAX_CHARS = 10_000
     if (typeof rawMetadata === "string" && rawMetadata.length > METADATA_MAX_CHARS) {
       console.error(
         "updateSubmissionStatusAction metadata exceeds size cap",
@@ -246,8 +268,82 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: ERRORS.INVALID_TRANSITION }
     }
 
+    const userId = await getCurrentUserId()
+
+    // If transitioning to won with a payment plan payload, delegate
+    // the atomic RPC to the orchestration helper and short-circuit.
+    // Without a payment-plan field the action falls through to the
+    // generic transition_submission_status RPC below (legacy path
+    // for "mark won now, create plan later"). The revenue predicate
+    // here protects future revenue statuses (e.g. multi-tier
+    // campaigns) from accidentally triggering the plan-only branch.
+    //
+    // The plan field (parsed by `parsePaymentPlanField`) has three
+    // states: `absent` (legacy fall-through to the generic RPC is
+    // correct — empty strings are intentionally treated as absent so
+    // legacy forms that always set the key with an empty body keep
+    // working), `ok` (validate and dispatch to the plan RPC), and
+    // `invalid` (user shipped a malformed payload — surface the
+    // error WITHOUT falling through, so a malformed plan cannot
+    // silently transition the lead to "won" without one).
+    const rawPaymentPlan = formData.get("paymentPlan")
+    const plan = parsePaymentPlanField(rawPaymentPlan, ERRORS.INVALID_PAYMENT_PLAN)
+    if (isRevenueStatus(parsed.toStatus) && plan.status === "ok") {
+      // Defensive: `validateStatusMetadata` already constrains
+      // `closed_value_cents` to `z.number().int().positive()` upstream,
+      // but the legacy path passes `metadata` directly into the RPC
+      // without re-parsing. If the schema is ever loosened, `Number()` on
+      // a non-numeric value silently produces NaN and the createPaymentPlan
+      // schema rejects with a generic "Dados inválidos" toast. Pin the
+      // contract here so a non-number / missing value surfaces as the
+      // user-facing `INVALID_PAYMENT_PLAN` message instead.
+      const totalCentsRaw = metadata.closed_value_cents
+      const totalCents =
+        typeof totalCentsRaw === "number" ? totalCentsRaw : 0
+      if (!Number.isFinite(totalCents) || totalCents <= 0) {
+        console.error(
+          "updateSubmissionStatusAction closed_value_cents is not a finite positive number",
+          { closed_value_cents: totalCentsRaw },
+        )
+        return { ok: false as const, error: ERRORS.INVALID_PAYMENT_PLAN }
+      }
+      const planParsed = createPaymentPlanSchema.safeParse({
+        ...plan.value,
+        submissionId: parsed.submissionId,
+        totalCents,
+      })
+      if (!planParsed.success) {
+        console.error(
+          "updateSubmissionStatusAction paymentPlan validation failed:",
+          planParsed.error.issues,
+        )
+        return { ok: false as const, error: ERRORS.INVALID_PAYMENT_PLAN }
+      }
+      try {
+        await transitionLeadToWonWithPaymentPlan({
+          submissionId: parsed.submissionId,
+          userId,
+          totalCents: planParsed.data.totalCents,
+          paymentPlan: {
+            depositCents: planParsed.data.depositCents,
+            installmentCount: planParsed.data.installmentCount,
+            firstDueDate: planParsed.data.firstDueDate,
+            paymentMethod: planParsed.data.paymentMethod,
+            notes: planParsed.data.notes,
+          },
+        })
+      } catch (rpcErr) {
+        console.error("updateSubmissionStatusAction transitionToWon RPC failed:", rpcErr)
+        return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+      }
+      await invalidateSubmissionPath(parsed.submissionId)
+      return { ok: true as const, data: undefined }
+    }
+    if (isRevenueStatus(parsed.toStatus) && plan.status === "invalid") {
+      return { ok: false as const, error: plan.error }
+    }
+
     const supabase = await createClient()
-    await getCurrentUserId()
 
     const { error: rpcErr } = await supabase.rpc("transition_submission_status", {
       p_submission_id: parsed.submissionId,
@@ -259,13 +355,7 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
     }
 
-    const row = await selectSubmissionContext(parsed.submissionId).catch((err) => {
-      console.error("[updateSubmissionStatusAction] cache invalidation lookup failed", err)
-      return null
-    })
-    if (row?.trip_group_id) {
-      invalidateCustomerAffectedPaths({ tripId: row.trip_group_id })
-    }
+    await invalidateSubmissionPath(parsed.submissionId)
 
     return { ok: true as const, data: undefined }
   })
@@ -330,6 +420,47 @@ export async function bulkUpdateSubmissionStatusAction(
       return { ok: false as const, error: ERRORS.INVALID_BULK_SELECTION }
     }
 
+    // Single agency is guaranteed here. Pull it out for the plan guard.
+    const [agencyId] = agencies
+    if (typeof agencyId !== "string") {
+      throw new Error(
+        `bulkUpdateSubmissionStatusAction invariant violated: agencies.size=${agencies.size} (expected 1). ` +
+          `Refusing to call payment plan guard without an agency.`,
+      )
+    }
+
+    // Revenue-exit guard: leaving a revenue status ("won") would silently
+    // orphan an active payment plan. Bulk can't show a confirmation
+    // dialog, so we hard-block and ask the user to handle those leads one
+    // at a time via the drawer (which offers the explicit
+    // archive-and-exit confirmation). Only runs for non-revenue targets
+    // — moving TO "won" never needs this check. The delegated payments
+    // service handles the embedded agency_id filter (defense-in-depth on
+    // top of RLS) so the leads action only sees a pass/fail signal.
+    if (!isRevenueStatus(parsed.toStatus)) {
+      try {
+        await assertNoPaymentPlansBlockStatusChange({
+          submissionIds: parsed.submissionIds,
+          agencyId,
+        })
+      } catch (e) {
+        if (e instanceof ActivePaymentPlansBlockStatusChangeError) {
+          console.error(
+            "bulkUpdateSubmissionStatusAction blocked revenue exit with active plans",
+            {
+              tripId: parsed.tripId,
+              count: e.conflictingSubmissionIds.size,
+            }
+          )
+          return {
+            ok: false as const,
+            error: ERRORS.BULK_ACTIVE_PLAN_BLOCKED,
+          }
+        }
+        throw e
+      }
+    }
+
     // Atomic update + history insert in a single transaction. The SQL
     // function `bulk_transition_submission_status` performs the
     // per-row status update and the matching history insert under one
@@ -353,17 +484,10 @@ export async function bulkUpdateSubmissionStatusAction(
     }
 
     // Multi-agency invariant: the mixed-agency pre-flight check above
-    // guarantees `agencies.size === 1` here. Assert and refuse to emit
-    // a metric for any other shape (size 0 = logical gap; size > 1 =
-    // pre-flight bypassed).
-    const [agencyId] = agencies
-    if (typeof agencyId !== "string") {
-      throw new Error(
-        `bulkUpdateSubmissionStatusAction invariant violated: agencies.size=${agencies.size} (expected 1). ` +
-          `Refusing to emit metric with ${agencies.size} agencies.`,
-      )
-    }
-
+    // throws if `agencies.size !== 1`, so by the time we reach this
+    // line `agencyId` is guaranteed to be a string (the earlier
+    // throw-on-non-string block already ran). Reused for the metric
+    // emission; no second assertion is needed.
     emitBulkMetric({
       ts: new Date().toISOString(),
       count: parsed.submissionIds.length,

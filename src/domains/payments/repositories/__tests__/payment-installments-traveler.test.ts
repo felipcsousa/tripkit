@@ -15,6 +15,7 @@ function terminal(result: { data: unknown; error: unknown }) {
 
 function setupSelectMock(terminateResult: { data: unknown; error: unknown }) {
   const eqCalls: Array<[string, unknown]> = []
+  const isCalls: Array<[string, unknown]> = []
   const inCalls: Array<[string, unknown[]]> = []
   const orderCalls: Array<[string, { ascending: boolean }]> = []
   const limitCalls: Array<[number]> = []
@@ -23,6 +24,7 @@ function setupSelectMock(terminateResult: { data: unknown; error: unknown }) {
   const chain = {
     select: vi.fn(),
     eq: vi.fn(),
+    is: vi.fn(),
     in: vi.fn(),
     order: vi.fn(),
     limit: vi.fn(),
@@ -30,6 +32,10 @@ function setupSelectMock(terminateResult: { data: unknown; error: unknown }) {
   chain.select.mockImplementation(() => chain)
   chain.eq.mockImplementation((col: string, val: unknown) => {
     eqCalls.push([col, val])
+    return chain
+  })
+  chain.is.mockImplementation((col: string, val: unknown) => {
+    isCalls.push([col, val])
     return chain
   })
   chain.in.mockImplementation((col: string, vals: unknown[]) => {
@@ -50,7 +56,7 @@ function setupSelectMock(terminateResult: { data: unknown; error: unknown }) {
     return chain
   })
   createClientMock.mockResolvedValue({ from: fromFn })
-  return { fromFn, chain, eqCalls, inCalls, orderCalls, limitCalls, fromCalls }
+  return { fromFn, chain, eqCalls, isCalls, inCalls, orderCalls, limitCalls, fromCalls }
 }
 
 const AGENCY_ID = "agency-1"
@@ -78,6 +84,13 @@ describe("selectUnpaidInstallmentsForTraveler", () => {
     await selectUnpaidInstallmentsForTraveler(AGENCY_ID, TRAVELER_ID)
     const bareTravelerCall = eqCalls.find(([col]) => col === "traveler_id")
     expect(bareTravelerCall).toBeUndefined()
+  })
+
+  it("excludes archived plans from traveler unpaid installments (.is archived_at null)", async () => {
+    const { isCalls } = setupSelectMock({ data: [], error: null })
+    const { selectUnpaidInstallmentsForTraveler } = await import("../payment-installments")
+    await selectUnpaidInstallmentsForTraveler(AGENCY_ID, TRAVELER_ID)
+    expect(isCalls).toContainEqual(["payment_plans.archived_at", null])
   })
 
   it("filters via the same payment_plans alias used in the select (agency_id, not nested trip_group)", async () => {

@@ -4,6 +4,8 @@ const createClientMock = vi.fn()
 const getCurrentAgencyIdMock = vi.fn()
 const revalidatePathMock = vi.fn()
 const invalidateCustomerAffectedPathsMock = vi.fn()
+const archiveActivePaymentPlanMock = vi.fn()
+const selectSubmissionContextMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
@@ -19,11 +21,31 @@ vi.mock("@/domains/_shared/cache-tags", () => ({
   invalidateCustomerAffectedPaths: (...args: unknown[]) =>
     invalidateCustomerAffectedPathsMock(...args),
 }))
+vi.mock("@/domains/payments/repositories/payment-plans", () => ({
+  archiveActivePaymentPlanForSubmission: (...args: unknown[]) =>
+    archiveActivePaymentPlanMock(...args),
+}))
+vi.mock("@/domains/leads/repositories/submissions", () => ({
+  selectSubmissionContext: (...args: unknown[]) =>
+    selectSubmissionContextMock(...args),
+}))
 
-import { payInstallment } from "@/domains/payments/actions"
+import {
+  payInstallment,
+  archiveActivePaymentPlanForSubmissionAction,
+} from "@/domains/payments/actions"
 
 const INSTALLMENT_ID = "550e8400-e29b-41d4-a716-446655440000"
 const AGENCY_ID = "ag-1"
+const SUBMISSION_ID = "660e8400-e29b-41d4-a716-446655440000"
+
+const STATIC_ERRORS = {
+  unauthenticated: "Você precisa estar logado.",
+  not_found: "Registro não encontrado.",
+  invalid_input: "Dados inválidos.",
+  forbidden: "Você não tem permissão para essa ação.",
+  generic: "Não foi possível concluir a operação. Tente novamente.",
+} as const
 
 interface MockClient {
   from: ReturnType<typeof vi.fn>
@@ -218,6 +240,77 @@ describe("payInstallment action", () => {
       expect(result.error).toBe(
         "Não foi possível concluir a operação. Tente novamente."
       )
+    }
+  })
+})
+
+describe("archiveActivePaymentPlanForSubmissionAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getCurrentAgencyIdMock.mockResolvedValue(AGENCY_ID)
+    archiveActivePaymentPlanMock.mockResolvedValue(undefined)
+    selectSubmissionContextMock.mockResolvedValue({
+      traveler_id: "tv-1",
+      trip_group_id: "tg-1",
+      trip_groups: { agency_id: AGENCY_ID },
+    })
+  })
+
+  it("calls archive repository with submission + agency (no user), then revalidates with the submission's trip context (CR5 M4)", async () => {
+    const result = await archiveActivePaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(archiveActivePaymentPlanMock).toHaveBeenCalledWith({
+      submissionId: SUBMISSION_ID,
+      agencyId: AGENCY_ID,
+    })
+    expect(archiveActivePaymentPlanMock.mock.calls[0]?.[0]).not.toHaveProperty("userId")
+    expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({
+      tripId: "tg-1",
+    })
+    expect(selectSubmissionContextMock).toHaveBeenCalledWith(SUBMISSION_ID)
+  })
+
+  it("falls back to the broad invalidation when selectSubmissionContext fails (best-effort)", async () => {
+    selectSubmissionContextMock.mockRejectedValueOnce(new Error("db down"))
+    const result = await archiveActivePaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+    })
+    expect(result.ok).toBe(true)
+    // The cache invalidator is best-effort — a failed context lookup
+    // must NOT turn a successful archive into an error, and the
+    // broad /dashboard + /travelers surfaces still need revalidation
+    // so the next render sees the archive.
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
+  })
+
+  it("requires authentication", async () => {
+    getCurrentAgencyIdMock.mockResolvedValueOnce(null)
+
+    const result = await archiveActivePaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.unauthenticated)
+    }
+    expect(archiveActivePaymentPlanMock).not.toHaveBeenCalled()
+  })
+
+  it("returns generic error when archive repository throws", async () => {
+    archiveActivePaymentPlanMock.mockRejectedValueOnce(new Error("db down"))
+
+    const result = await archiveActivePaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.generic)
     }
   })
 })

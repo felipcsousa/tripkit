@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/integrations/supabase/server"
 import { selectFormFieldsByTrip } from "@/domains/trips/repositories/form-fields"
-import { selectSubmissionById } from "@/domains/leads/repositories/submissions"
-import { selectSubmissionsByTraveler } from "@/domains/leads/repositories/submissions"
+import {
+  selectSubmissionForDrawer,
+  selectSubmissionsByTraveler,
+} from "@/domains/leads/repositories/submissions"
 import { selectStatusHistory } from "@/domains/leads/repositories/status-history"
+import { selectPaymentPlanBundleForSubmission } from "@/domains/payments/repositories/payment-plans"
 
-/**
- * PostgREST / Supabase error codes worth distinguishing at the HTTP
- * boundary. Everything else collapses to 500 so we don't leak infra
- * details to the client.
- */
 const PG_FORBIDDEN = new Set(["42501", "PGRST302"])
 const PG_NOT_FOUND = new Set(["PGRST116", "P0002"])
 
@@ -31,11 +29,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
   if (!claims?.claims) return NextResponse.json({ error: "unauthenticated" }, { status: 401 })
 
   try {
-    const submission = await selectSubmissionById(submissionId)
-    const [others, history, formFieldsRows] = await Promise.all([
+    // `selectSubmissionForDrawer` joins `trip_groups!inner(agency_id)`
+    // in one query; the embedded agency gate is the RLS backstop, and a
+    // cross-agency id surfaces here as `.maybeSingle()` returning null
+    // (404) or a PostgREST `42501` (403) classified below.
+    const drawer = await selectSubmissionForDrawer(submissionId)
+    if (!drawer) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 })
+    }
+    const { submission, agencyId } = drawer
+
+    const [others, history, formFieldsRows, paymentPlan] = await Promise.all([
       selectSubmissionsByTraveler(submission.traveler_id, submission.trip_group_id),
       selectStatusHistory(submissionId),
       selectFormFieldsByTrip(submission.trip_group_id),
+      selectPaymentPlanBundleForSubmission(submissionId, agencyId),
     ])
     const formFields = formFieldsRows.map((f) => ({
       id: f.id,
@@ -43,7 +51,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
       type: f.type,
       options: f.options ?? null,
     }))
-    return NextResponse.json({ submission, others, history, formFields })
+    return NextResponse.json({ submission, others, history, formFields, paymentPlan })
   } catch (err) {
     const { status, code } = classifyError(err)
     if (status >= 500) console.error("[api/submissions] failed", err)

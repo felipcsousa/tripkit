@@ -7,7 +7,25 @@ export type {
   ReceivableTraveler,
   PaymentInstallmentStatus,
 } from "./types"
+export type {
+  PaymentPlanBundle,
+  PaymentPlanWithInstallments,
+  WonSubmissionWithoutPlan,
+} from "./repositories/payment-plans"
 export { markInstallmentPaidSchema, type MarkInstallmentPaidInput } from "./schemas/installment"
+export {
+  createPaymentPlanSchema,
+  paymentPlanFormFieldsSchema,
+  makePaymentPlanFormFieldsSchema,
+  type CreatePaymentPlanInput,
+  type PaymentMethod,
+  type PaymentPlanFormFieldsInput,
+  type ArchivePlanInput,
+  paymentMethodSchema,
+  archivePlanInputSchema,
+  DEFAULT_CURRENCY,
+  MAX_PAYMENT_CENTS,
+} from "./schemas/payment-plan"
 export {
   generateInstallments,
   type GenerateInstallmentsInput,

@@ -120,9 +120,41 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   month: "short",
 })
 
-/** Format an ISO date string (YYYY-MM-DD) as `dd MMM yyyy` in pt-BR. */
+/**
+ * Parse a `YYYY-MM-DD` string as a `Date` anchored at noon UTC. The
+ * noon-UTC anchor is the safe choice across timezones: `00:00:00Z`
+ * will roll back into the previous local day for anyone west of UTC
+ * and forward into the next for anyone east, which surfaces as
+ * off-by-one bugs the first time a São Paulo user selects "amanhã"
+ * at 22:00 local. Noon UTC is past every timezone's midnight reset
+ * window for the same calendar day.
+ *
+ * Returns `null` for mismatched-shape inputs (e.g. "15/07/2026") so
+ * downstream code can render a localized placeholder instead of an
+ * "Invalid Date" string slipping through to the user.
+ */
+export function parseLocalISODate(isoDate: string): Date | null {
+  const isoMatch = /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+  if (!isoMatch) return null
+  return new Date(`${isoDate}T12:00:00.000Z`)
+}
+
+/**
+ * Format an ISO date string (date-only or datetime) as `dd MMM yyyy`
+ * in pt-BR. Both shapes are run through `parseLocalISODate` so the
+ * rendered calendar day cannot drift across timezones — São Paulo
+ * users see the same day a UTC-stored value originated on, instead of
+ * yesterday or tomorrow at the day boundary. For ISO datetimes we
+ * also drop the time portion; rendering an exact wall-clock time is
+ * `formatDateTime`'s job, not this one's.
+ *
+ * Returns a localized em-dash for malformed input so a bad value
+ * from upstream can never leak an "Invalid Date" string to the UI.
+ */
 export function formatDate(dateStr: string): string {
-  return dateFormatter.format(new Date(dateStr + "T00:00:00"))
+  const dateOnly = dateStr.substring(0, 10)
+  const parsed = parseLocalISODate(dateOnly)
+  return parsed ? dateFormatter.format(parsed) : "—"
 }
 
 /**

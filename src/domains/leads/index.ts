@@ -17,6 +17,7 @@ export {
   LEAD_STAGE_KEYS,
   getStage,
   statusLabel,
+  isRevenueStatus,
   lossReasonLabel,
   contactMethodLabel,
   type LeadStage,

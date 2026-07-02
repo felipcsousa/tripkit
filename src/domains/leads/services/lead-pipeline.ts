@@ -29,6 +29,10 @@ export function statusLabel(key: string): string {
   return getStage(key)?.label ?? key
 }
 
+export function isRevenueStatus(status: string): status is LeadStageKey {
+  return getStage(status)?.isWon === true
+}
+
 const LOSS_REASON_LABELS: Record<LossReason, string> = {
   price: "Preço",
   date: "Data",

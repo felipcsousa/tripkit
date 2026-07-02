@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { PageHeader } from "@/components/layouts/page-header"
 import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { selectInstallmentsForAgency } from "@/domains/payments/repositories/payment-installments"
+import { selectWonSubmissionsWithoutActivePlan } from "@/domains/payments/repositories/payment-plans"
 import { computeKpis } from "@/domains/payments/services/payments"
 import { APP_TIME_ZONE, formatLocalDate } from "@/lib/format"
 import { ReceivablesKpiCards } from "./_components/receivables-kpis"
@@ -36,10 +37,13 @@ export default async function ReceivablesPage() {
     APP_TIME_ZONE
   )
 
-  const receivables = await selectInstallmentsForAgency(agencyId, {
-    dateFrom: monthStart,
-    dateTo: monthEnd,
-  })
+  const [receivables, pendingWonLeads] = await Promise.all([
+    selectInstallmentsForAgency(agencyId, {
+      dateFrom: monthStart,
+      dateTo: monthEnd,
+    }),
+    selectWonSubmissionsWithoutActivePlan(agencyId),
+  ])
 
   const kpis = computeKpis(receivables, today)
 
@@ -55,7 +59,10 @@ export default async function ReceivablesPage() {
         {receivables.length === 0 ? (
           <ReceivablesEmpty kind="no-data" />
         ) : (
-          <ReceivablesList receivables={receivables} />
+          <ReceivablesList
+            receivables={receivables}
+            pendingWonLeads={pendingWonLeads}
+          />
         )}
       </div>
     </div>

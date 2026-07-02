@@ -40,12 +40,14 @@ function setupStubQuery() {
   const chain = {
     select: vi.fn(),
     eq: vi.fn(),
+    is: vi.fn(),
     in: vi.fn(),
     order: vi.fn(),
     limit: vi.fn(),
   }
   chain.select.mockReturnValue(chain)
   chain.eq.mockReturnValue(chain)
+  chain.is.mockReturnValue(chain)
   chain.in.mockReturnValue(chain)
   chain.order.mockReturnValue(chain)
   chain.limit.mockResolvedValue({ data: [], error: null })

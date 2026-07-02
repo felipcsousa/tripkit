@@ -10,6 +10,7 @@ import {
   formatPhone,
   isSameMonthAs,
   isSameMonthAsInstant,
+  parseLocalISODate,
 } from "../format"
 
 describe("formatCurrency", () => {
@@ -25,6 +26,26 @@ describe("formatDate", () => {
     const out = formatDate("2026-10-18")
     expect(out).toMatch(/18/)
     expect(out.toLowerCase()).toMatch(/out/)
+  })
+
+  it("returns a localized em-dash for malformed input (no 'Invalid Date' leak)", () => {
+    expect(formatDate("15/07/2026")).toBe("—")
+    expect(formatDate("")).toBe("—")
+    expect(formatDate("not-a-date")).toBe("—")
+  })
+})
+
+describe("parseLocalISODate", () => {
+  it("returns null for malformed input instead of an Invalid Date", () => {
+    expect(parseLocalISODate("15/07/2026")).toBeNull()
+    expect(parseLocalISODate("")).toBeNull()
+    expect(parseLocalISODate("not-a-date")).toBeNull()
+  })
+
+  it("parses a valid YYYY-MM-DD string anchored at noon UTC", () => {
+    const d = parseLocalISODate("2026-10-18")
+    expect(d).not.toBeNull()
+    expect(d?.toISOString()).toBe("2026-10-18T12:00:00.000Z")
   })
 })
 

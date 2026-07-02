@@ -34,7 +34,6 @@ export interface TripMetrics {
   closedRevenueCents: number
   averageTicketCents: number | null
   pipelineQuotedCents: number
-  bookingConfirmed: { confirmed: number; total: number } | null
   topContactMethod: { method: ContactMethod; count: number } | null
   topLossReason: { reason: LossReason; count: number } | null
 }
@@ -43,12 +42,6 @@ function readNumber(metadata: Record<string, unknown> | null, key: string): numb
   if (!metadata) return 0
   const v = metadata[key]
   return typeof v === "number" && Number.isFinite(v) ? v : 0
-}
-
-function readBoolean(metadata: Record<string, unknown> | null, key: string): boolean {
-  if (!metadata) return false
-  const v = metadata[key]
-  return typeof v === "boolean" ? v : false
 }
 
 function readLossReason(metadata: Record<string, unknown> | null): LossReason | null {
@@ -128,8 +121,6 @@ export async function getTripMetrics(tripGroupId: string): Promise<TripMetrics> 
   let closedRevenueCents = 0
   const closedValues: number[] = []
   let pipelineQuotedCents = 0
-  let bookingConfirmedCount = 0
-  let bookingConfirmedTotal = 0
   const contactCounts = new Map<ContactMethod, number>()
   const lossCounts = new Map<LossReason, number>()
 
@@ -145,8 +136,6 @@ export async function getTripMetrics(tripGroupId: string): Promise<TripMetrics> 
       // avoid skewing the ticket down.
       if (v > 0) closedValues.push(v)
       closedRevenueCents += v
-      bookingConfirmedTotal += 1
-      if (readBoolean(r.metadata, "booking_confirmed")) bookingConfirmedCount += 1
     }
     if (r.status === "contacted") {
       const m = readContactMethod(r.metadata)
@@ -169,7 +158,6 @@ export async function getTripMetrics(tripGroupId: string): Promise<TripMetrics> 
         ? Math.round(closedValues.reduce((a, b) => a + b, 0) / closedValues.length)
         : null,
     pipelineQuotedCents,
-    bookingConfirmed: bookingConfirmedTotal > 0 ? { confirmed: bookingConfirmedCount, total: bookingConfirmedTotal } : null,
     topContactMethod: topMethodEntry ? { method: topMethodEntry[0], count: topMethodEntry[1] } : null,
     topLossReason: topLossEntry ? { reason: topLossEntry[0], count: topLossEntry[1] } : null,
   }

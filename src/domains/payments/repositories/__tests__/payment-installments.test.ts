@@ -11,11 +11,13 @@ vi.mock("@/integrations/supabase/server", () => ({
 interface Chain {
   select: ReturnType<typeof vi.fn>
   eq: ReturnType<typeof vi.fn>
+  is: ReturnType<typeof vi.fn>
   gte: ReturnType<typeof vi.fn>
   lte: ReturnType<typeof vi.fn>
   order: ReturnType<typeof vi.fn>
   single: ReturnType<typeof vi.fn>
   eqCalls: Array<[string, unknown]>
+  isCalls: Array<[string, unknown]>
   orderCalls: Array<[string, { ascending: boolean }]>
   gteCalls: Array<[string, unknown]>
   lteCalls: Array<[string, unknown]>
@@ -30,6 +32,7 @@ interface ThenableChain extends Chain {
 function setupSelectMock(terminateResult: { data: unknown; error: unknown }): ThenableChain {
   const chain: Partial<ThenableChain> = {}
   const eqCalls: Array<[string, unknown]> = []
+  const isCalls: Array<[string, unknown]> = []
   const orderCalls: Array<[string, { ascending: boolean }]> = []
   const gteCalls: Array<[string, unknown]> = []
   const lteCalls: Array<[string, unknown]> = []
@@ -50,11 +53,16 @@ function setupSelectMock(terminateResult: { data: unknown; error: unknown }): Th
     eqCalls.push([col, val])
     return chain
   })
+  chain.is = vi.fn().mockImplementation((col: string, val: unknown) => {
+    isCalls.push([col, val])
+    return chain
+  })
   chain.single = vi.fn().mockResolvedValue(terminateResult)
   chain.select = vi.fn().mockReturnValue(chain)
   chain.then = (resolve) => Promise.resolve(terminateResult).then(resolve)
   const result = chain as ThenableChain
   result.eqCalls = eqCalls
+  result.isCalls = isCalls
   result.orderCalls = orderCalls
   result.gteCalls = gteCalls
   result.lteCalls = lteCalls
@@ -78,6 +86,15 @@ describe("selectInstallmentsForAgency", () => {
     await selectInstallmentsForAgency(AGENCY_ID)
 
     expect(chain.eq).toHaveBeenCalledWith("payment_plans.agency_id", AGENCY_ID)
+  })
+
+  it("excludes archived plans from active receivables (.is archived_at null)", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectInstallmentsForAgency(AGENCY_ID)
+
+    expect(chain.isCalls).toContainEqual(["payment_plans.archived_at", null])
   })
 
   it("filters by status via the effective_status column (not raw status)", async () => {

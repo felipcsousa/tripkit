@@ -6,16 +6,25 @@ import { ExternalLink } from "lucide-react"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/ui/panel"
-import { statusLabel, type SubmissionStatus, type SubmissionWithTraveler } from "@/domains/leads"
+import {
+  isRevenueStatus,
+  statusLabel,
+  type SubmissionStatus,
+  type SubmissionWithTraveler,
+} from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { archiveActivePaymentPlanForSubmissionAction } from "@/domains/payments/actions"
+import type { PaymentPlanBundle, PaymentPlanFormFieldsInput } from "@/domains/payments"
 import { isActionError } from "@/domains/_shared/action-result"
-import { showError } from "@/lib/feedback"
+import { showError, showSuccess } from "@/lib/feedback"
 import { LeadDrawerHero } from "./lead-drawer-hero"
 import { ContactSection } from "./contact-section"
 import { FormAnswersList } from "./form-answers-list"
 import { LeadDrawerStatusStepper } from "./lead-drawer-status-stepper"
 import { LeadDrawerTimeline } from "./lead-drawer-timeline"
 import { StatusExpansionForm } from "./status-expansion-form"
+import { LeadPaymentPlanSection } from "./lead-payment-plan-section"
+import { RevenueExitConfirmDialog } from "./revenue-exit-confirm-dialog"
 
 interface OtherSubmission {
   id: string
@@ -63,7 +72,9 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [others, setOthers] = useState<OtherSubmission[]>([])
   const [history, setHistory] = useState<StatusHistoryRow[]>([])
   const [formFields, setFormFields] = useState<FormFieldRef[]>([])
+  const [paymentPlanBundle, setPaymentPlanBundle] = useState<PaymentPlanBundle | null>(null)
   const [expandedStatus, setExpandedStatus] = useState<SubmissionStatus | null>(null)
+  const [pendingExit, setPendingExit] = useState<SubmissionStatus | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -77,12 +88,14 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
           others: OtherSubmission[]
           history: StatusHistoryRow[]
           formFields?: FormFieldRef[]
+          paymentPlan?: PaymentPlanBundle
         }) => {
           if (cancelled) return
           setSubmission(data.submission)
           setOthers(data.others)
           setHistory(data.history)
           setFormFields(data.formFields ?? [])
+          setPaymentPlanBundle(data.paymentPlan ?? null)
         }
       )
       .catch(() => {
@@ -91,6 +104,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
         setOthers([])
         setHistory([])
         setFormFields([])
+        setPaymentPlanBundle(null)
       })
     return () => {
       cancelled = true
@@ -98,44 +112,141 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
       setOthers([])
       setHistory([])
       setFormFields([])
+      setPaymentPlanBundle(null)
       setExpandedStatus(null)
+      setPendingExit(null)
     }
   }, [submissionId])
 
-  async function applyStatusChange(target: SubmissionStatus, metadata?: Record<string, unknown>) {
+  async function refetch() {
     if (!submission) return
-    setSaving(true)
-    const fd = new FormData()
-    fd.set("toStatus", target)
-    if (metadata) fd.set("metadata", JSON.stringify(metadata))
-    const result = await updateSubmissionStatusAction(submission.id, fd)
-    if (isActionError(result)) {
-      showError(result.error)
-      setSaving(false)
-      return
-    }
-    setExpandedStatus(null)
     try {
       const res = await fetch(`/api/submissions/${submission.id}`)
       if (res.ok) {
         const data = await res.json()
         setSubmission(data.submission)
         setHistory(data.history)
+        setPaymentPlanBundle(data.paymentPlan ?? null)
+      } else {
+        // Non-2xx is a real failure the user must see — a stale
+        // drawer would let them re-submit a transition the server
+        // already rejected, compounding the bug.
+        showError("Não foi possível atualizar os dados do lead.")
       }
     } catch (err) {
-      console.error("applyStatusChange refetch failed:", err)
+      console.error("refetch failed:", err)
+      showError("Não foi possível atualizar os dados do lead.")
+    }
+  }
+
+  /**
+   * Shared status-transition flow used by both the status-expansion
+   * form (`applyStatusChange`) and the revenue-exit confirmation
+   * (`confirmRevenueExit`). Centralizes the guard / FormData wiring /
+   * error-surfacing / refetch dance so the two call sites can stay
+   * tiny and the saving state can never desync between them.
+   *
+   * Order of operations:
+   *   1. updateSubmissionStatusAction runs (the actual transition).
+   *   2. On success, the optional `onSuccess` runs (revenue exit
+   *      uses this to archive the active payment plan; errors are
+   *      surfaced via showError but do NOT abort the refetch).
+   *   3. The refetch runs inside `finally` so a failed refetch —
+   *      OR an exception inside `onSuccess` — still resets the
+   *      saving state and re-pulls the server snapshot.
+   *   4. After refetch, the success toast fires only when the
+   *      transition itself succeeded (a failed onSuccess shows its
+   *      own error toast and skips the success path).
+   *   5. The expanded form + pending-exit state clear on success.
+   */
+  async function runStatusTransition(
+    target: SubmissionStatus,
+    fd: FormData,
+    onSuccess?: () => Promise<void> | void,
+    successMessage?: string,
+  ) {
+    if (!submission || saving) return
+    setSaving(true)
+    let succeeded = false
+    try {
+      const result = await updateSubmissionStatusAction(submission.id, fd)
+      if (isActionError(result)) {
+        showError(result.error)
+        return
+      }
+      succeeded = true
+      if (onSuccess) {
+        await onSuccess()
+      }
     } finally {
+      await refetch()
+      if (succeeded) {
+        setExpandedStatus(null)
+        setPendingExit(null)
+        if (successMessage) showSuccess(successMessage)
+      }
       setSaving(false)
     }
   }
 
+  async function applyStatusChange(
+    target: SubmissionStatus,
+    metadata?: Record<string, unknown>,
+    paymentPlan?: PaymentPlanFormFieldsInput,
+  ) {
+    const fd = new FormData()
+    fd.set("toStatus", target)
+    if (metadata) fd.set("metadata", JSON.stringify(metadata))
+    if (paymentPlan) fd.set("paymentPlan", JSON.stringify(paymentPlan))
+
+    const successMessage =
+      target === "won"
+        ? paymentPlan
+          ? "Lead marcado como ganho. O plano de pagamento foi criado."
+          : "Lead marcado como ganho. Crie um plano de pagamento para acompanhar recebíveis."
+        : undefined
+
+    await runStatusTransition(target, fd, undefined, successMessage)
+  }
+
   function handleStepperSelect(target: SubmissionStatus) {
     if (!submission || target === submission.status) return
+    if (saving) return
+    if (
+      isRevenueStatus(submission.status) &&
+      !isRevenueStatus(target) &&
+      paymentPlanBundle?.activePlan
+    ) {
+      setExpandedStatus(null)
+      setPendingExit(target)
+      return
+    }
     if (target === "new") {
       applyStatusChange(target)
       return
     }
     setExpandedStatus(target)
+  }
+
+  async function confirmRevenueExit() {
+    if (!submission || !pendingExit) return
+    const target = pendingExit
+
+    const fd = new FormData()
+    fd.set("toStatus", target)
+
+    // Transition first; if it fails, plan is untouched (recoverable).
+    // If transition succeeds but archive fails, the plan stays active on
+    // a non-won lead — annoying but not data loss. Surface the error
+    // and still refetch so the UI reflects the partial state.
+    await runStatusTransition(target, fd, async () => {
+      const archiveResult = await archiveActivePaymentPlanForSubmissionAction({
+        submissionId: submission.id,
+      })
+      if (isActionError(archiveResult)) {
+        showError(archiveResult.error)
+      }
+    })
   }
 
   const open = !!submissionId
@@ -191,14 +302,31 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
               flush
             />
 
-            {targetStatus && targetStatus !== "new" && (
-              <StatusExpansionForm
-                targetStatus={targetStatus}
-                onCancel={() => setExpandedStatus(null)}
-                onSave={(metadata) => applyStatusChange(targetStatus, metadata)}
+            {pendingExit && (
+              <RevenueExitConfirmDialog
+                onCancel={() => setPendingExit(null)}
+                onConfirm={confirmRevenueExit}
                 saving={saving}
               />
             )}
+
+            {targetStatus && targetStatus !== "new" && !pendingExit && (
+              <StatusExpansionForm
+                targetStatus={targetStatus}
+                onCancel={() => setExpandedStatus(null)}
+                onSave={(payload) =>
+                  applyStatusChange(targetStatus, payload.metadata, payload.paymentPlan)
+                }
+                saving={saving}
+              />
+            )}
+
+            <LeadPaymentPlanSection
+              status={currentStatus}
+              paymentPlanBundle={paymentPlanBundle}
+              flush
+              onRefresh={refetch}
+            />
 
             <ContactSection
               email={submission.travelers.email}

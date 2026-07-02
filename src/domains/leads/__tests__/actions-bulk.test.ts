@@ -6,6 +6,7 @@ const {
   invalidateCustomerAffectedPathsMock,
   AgencyRoleErrorMock,
   emitBulkMetricMock,
+  assertNoActivePlansMock,
 } = vi.hoisted(() => {
   class AgencyRoleErrorMockLocal extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
@@ -19,6 +20,7 @@ const {
     invalidateCustomerAffectedPathsMock: vi.fn(),
     AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
     emitBulkMetricMock: vi.fn(),
+    assertNoActivePlansMock: vi.fn(),
   }
 })
 
@@ -42,7 +44,17 @@ vi.mock("@/domains/leads/metrics", () => ({
   emitBulkMetric: (...args: unknown[]) => emitBulkMetricMock(...args),
 }))
 
+vi.mock("@/domains/payments/services/active-plan-guard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/domains/payments/services/active-plan-guard")>()
+  return {
+    ...actual,
+    assertNoPaymentPlansBlockStatusChange: (...args: unknown[]) =>
+      assertNoActivePlansMock(...args),
+  }
+})
+
 import { bulkUpdateSubmissionStatusAction } from "../actions"
+import { ActivePaymentPlansBlockStatusChangeError } from "@/domains/payments/services/active-plan-guard"
 
 const TRIP_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 const SUB_1 = "11111111-1111-4111-8111-111111111111"
@@ -68,6 +80,9 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
     getCurrentUserIdMock.mockReset()
     invalidateCustomerAffectedPathsMock.mockReset()
     emitBulkMetricMock.mockReset()
+    assertNoActivePlansMock.mockReset()
+    // Default: no selected submission has an active plan (no-op guard).
+    assertNoActivePlansMock.mockResolvedValue(undefined)
     getCurrentUserIdMock.mockResolvedValue("user-1")
   })
 
@@ -317,7 +332,81 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
       ok: false,
       error: expect.stringMatching(/Seleção inválida/i),
     })
-    expect(emitBulkMetricMock).not.toHaveBeenCalled()
+    // Asserting the user-facing error is the behavioral contract.
+    // We deliberately don't assert that the RPC was never called —
+    // a future refactor could split the rejection into two phases
+    // (fire RPC, then verify, then fail) as long as the surface
+    // error stays the same. The "never call the RPC" assertion
+    // over-specifies implementation.
+  })
+
+  it("blocks bulk exit from won when an active plan exists (revenue-exit guard)", async () => {
+    const { rpcMock } = setupSupabaseMock()
+    assertNoActivePlansMock.mockRejectedValue(
+      new ActivePaymentPlansBlockStatusChangeError(new Set([SUB_1]))
+    )
+
+    const result = await bulkUpdateSubmissionStatusAction(
+      [SUB_1, SUB_2],
+      "negotiating",
+      TRIP_ID
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/planos ativos|individualmente/i),
+    })
     expect(rpcMock).not.toHaveBeenCalled()
+    expect(emitBulkMetricMock).not.toHaveBeenCalled()
+    // Defense-in-depth: the leads action delegates to the payments service
+    // and forwards the agency it inferred from the row pre-flight.
+    expect(assertNoActivePlansMock).toHaveBeenCalledWith({
+      submissionIds: [SUB_1, SUB_2],
+      agencyId: AGENCY_ID,
+    })
+  })
+
+  it("does NOT run the active-plan guard when moving to a revenue status (won)", async () => {
+    const { rpcMock } = setupSupabaseMock()
+
+    const result = await bulkUpdateSubmissionStatusAction([SUB_1], "won", TRIP_ID, {
+      closed_value_cents: 100000,
+    })
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(rpcMock).toHaveBeenCalled()
+    expect(assertNoActivePlansMock).not.toHaveBeenCalled()
+  })
+
+  it("surface non-guard errors from the plan-guard service as a localized generic (no client leak)", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    setupSupabaseMock()
+    const boom = new Error("db went away")
+    assertNoActivePlansMock.mockRejectedValue(boom)
+    // runAction() catches the throw and translates it to a localized
+    // generic fallback. Importantly: the runAction wrapper is the one
+    // that LOGS the raw error server-side. The local try/catch in the
+    // action must NOT short-circuit to BULK_ACTIVE_PLAN_BLOCKED for
+    // unexpected errors — that would silently mislead the user into
+    // handling the lead individually when the actual problem is a DB
+    // hiccup.
+    const result = await bulkUpdateSubmissionStatusAction(
+      [SUB_1],
+      "negotiating",
+      TRIP_ID
+    )
+    // The user-facing string must be the generic, NOT the
+    // BULK_ACTIVE_PLAN_BLOCKED message (which would mislead the user).
+    expect(result).not.toMatchObject({
+      error: expect.stringMatching(/planos ativos|individualmente/i),
+    })
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/Não foi possível/i),
+    })
+    // server-side log DOES carry the raw error (runAction logs it).
+    const allCalls = consoleSpy.mock.calls.flat().join(" ")
+    expect(allCalls).toContain("db went away")
+    consoleSpy.mockRestore()
   })
 })

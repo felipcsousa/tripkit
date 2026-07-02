@@ -10,7 +10,6 @@ vi.mock("@/domains/leads/services/metrics", () => ({
     closedRevenueCents: 200000,
     averageTicketCents: 100000,
     pipelineQuotedCents: 100000,
-    bookingConfirmed: { confirmed: 1, total: 2 },
     topContactMethod: { method: "whatsapp", count: 3 },
     topLossReason: { reason: "price", count: 1 },
   }),
@@ -53,7 +52,8 @@ describe("OverviewTab", () => {
     expect(screen.getByText("R$ 2.000,00")).toBeInTheDocument()
     expect(screen.getByText("R$ 1.000,00")).toBeInTheDocument()
     expect(screen.getAllByText("100%").length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText("Booking")).toBeInTheDocument()
+    expect(screen.queryByText("Booking")).not.toBeInTheDocument()
+    expect(screen.queryByText(/reservas confirmadas/i)).not.toBeInTheDocument()
     expect(screen.getByText("Canal top")).toBeInTheDocument()
     expect(screen.getByText("Perda nº 1")).toBeInTheDocument()
   })

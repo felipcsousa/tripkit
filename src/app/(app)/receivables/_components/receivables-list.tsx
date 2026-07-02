@@ -11,23 +11,33 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import type { ReceivableView } from "@/domains/payments"
+import type { WonWithoutPlanLead } from "./types"
 import {
   ReceivablesToolbar,
   type ReceivableStatusFilter,
 } from "./receivables-toolbar"
 import { ReceivablesCards } from "./receivables-cards"
 import { ReceivablesTable } from "./receivables-table"
+import { WonWithoutPlanPanel } from "./won-without-plan-panel"
 
 interface ReceivablesListProps {
   receivables: ReceivableView[]
+  pendingWonLeads: WonWithoutPlanLead[]
 }
 
 /**
  * Receivables list. Owns only the filter state and orchestrates three
  * subcomponents (toolbar, mobile drawer, body). On desktop the toolbar
  * renders inline; on mobile, it lives inside a bottom sheet.
+ *
+ * `pendingWonLeads` is required (not defaulted) so a missing prop
+ * surfaces as a type error in the editor rather than silently
+ * rendering an empty panel. The page already passes it.
  */
-export function ReceivablesList({ receivables }: ReceivablesListProps) {
+export function ReceivablesList({
+  receivables,
+  pendingWonLeads,
+}: ReceivablesListProps) {
   const [statusFilter, setStatusFilter] = useState<ReceivableStatusFilter>("all")
   const [query, setQuery] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -57,6 +67,7 @@ export function ReceivablesList({ receivables }: ReceivablesListProps) {
 
   return (
     <div className="space-y-3">
+      <WonWithoutPlanPanel pendingLeads={pendingWonLeads} query={query} />
       <div className="hidden md:block">
         <ReceivablesToolbar {...toolbarProps} />
       </div>

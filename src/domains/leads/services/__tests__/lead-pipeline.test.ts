@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   LEAD_STAGES,
   getStage,
+  isRevenueStatus,
   statusLabel,
   LEAD_STAGE_KEYS,
   lossReasonLabel,
@@ -65,6 +66,24 @@ describe("statusLabel", () => {
   })
 })
 
+describe("lead semantic status helpers", () => {
+  it("treats won as the only revenue status today", () => {
+    expect(isRevenueStatus("won")).toBe(true)
+    expect(isRevenueStatus("new")).toBe(false)
+    expect(isRevenueStatus("contacted")).toBe(false)
+    expect(isRevenueStatus("negotiating")).toBe(false)
+    expect(isRevenueStatus("lost")).toBe(false)
+  })
+
+  it("returns false for an unknown status (m6 default lock)", () => {
+    // Locks the `false` default so a future change to the predicate
+    // can't silently widen revenue-exit guards to arbitrary input.
+    expect(isRevenueStatus("unknown")).toBe(false)
+    expect(isRevenueStatus("")).toBe(false)
+    expect(isRevenueStatus("WON")).toBe(false)
+  })
+})
+
 describe("STATUS_EXTRAS", () => {
   it("new accepts empty object only", () => {
     expect(STATUS_EXTRAS.new.safeParse({}).success).toBe(true)
@@ -86,8 +105,11 @@ describe("STATUS_EXTRAS", () => {
     expect(STATUS_EXTRAS.negotiating.safeParse({ quoted_value_cents: -1 }).success).toBe(false)
   })
 
-  it("won REQUIRES closed_value_cents", () => {
-    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100, booking_confirmed: true }).success).toBe(true)
+  it("won requires closed_value_cents and rejects booking_confirmed", () => {
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100 }).success).toBe(true)
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100, notes: "Fechado" }).success).toBe(true)
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 100, booking_confirmed: true }).success).toBe(false)
+    expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: 0 }).success).toBe(false)
     expect(STATUS_EXTRAS.won.safeParse({ closed_value_cents: -1 }).success).toBe(false)
     expect(STATUS_EXTRAS.won.safeParse({ booking_confirmed: true }).success).toBe(false)
   })

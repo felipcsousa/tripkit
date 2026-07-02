@@ -36,13 +36,14 @@ function mk(overrides: Partial<ReceivableView> = {}): ReceivableView {
 
 describe("<ReceivablesList /> search", () => {
   it("renders a free-text search input", () => {
-    render(<ReceivablesList receivables={[mk()]} />)
+    render(<ReceivablesList receivables={[mk()]} pendingWonLeads={[]} />)
     expect(screen.getByPlaceholderText(/buscar por cliente ou viagem/i)).toBeInTheDocument()
   })
 
   it("narrows rows by traveler name", () => {
     render(
       <ReceivablesList
+        pendingWonLeads={[]}
         receivables={[
           mk({ id: "i-1", payment_plans: { travelers: { id: "t-1", full_name: "Maria Silva" } } as ReceivableView["payment_plans"] }),
           mk({ id: "i-2", payment_plans: { travelers: { id: "t-2", full_name: "João" } } as ReceivableView["payment_plans"] }),
@@ -60,6 +61,7 @@ describe("<ReceivablesList /> search", () => {
   it("narrows rows by trip name", () => {
     render(
       <ReceivablesList
+        pendingWonLeads={[]}
         receivables={[
           mk({ id: "i-1", payment_plans: { trip_groups: { id: "trip-1", name: "Jalapão" }, travelers: { id: "t-1", full_name: "X" } } as ReceivableView["payment_plans"] }),
           mk({ id: "i-2", payment_plans: { trip_groups: { id: "trip-2", name: "Maragogi" }, travelers: { id: "t-2", full_name: "Y" } } as ReceivableView["payment_plans"] }),

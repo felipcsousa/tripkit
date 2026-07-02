@@ -25,12 +25,7 @@ export function formatMetadataChips(
     chips.push(`R$ ${fmtBRLCompact(metadata.quoted_value_cents)}`)
   }
   if (typeof metadata.closed_value_cents === "number") {
-    const confirmed = metadata.booking_confirmed === true
-    chips.push(
-      `R$ ${fmtBRLCompact(metadata.closed_value_cents)} · ${
-        confirmed ? "reserva confirmada" : "sem reserva"
-      }`
-    )
+    chips.push(`R$ ${fmtBRLCompact(metadata.closed_value_cents)}`)
   }
   if (typeof metadata.loss_reason === "string" && sets.lossReasons.has(metadata.loss_reason)) {
     chips.push(`Perdido · ${lossReasonLabel(metadata.loss_reason as LossReason)}`)

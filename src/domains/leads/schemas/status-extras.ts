@@ -27,8 +27,7 @@ export const STATUS_EXTRAS = {
     .strict(),
   won: z
     .object({
-      closed_value_cents: z.number().int().nonnegative(),
-      booking_confirmed: z.boolean().optional(),
+      closed_value_cents: z.number().int().positive(),
       notes: z.string().max(2000).optional(),
     })
     .strict(),

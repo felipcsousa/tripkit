@@ -151,6 +151,35 @@ export async function selectSubmissionContext(
 }
 
 /**
+ * Drawer-shaped projection: same row as `selectSubmissionById` plus the
+ * joined agency_id the API route needs to scope downstream queries.
+ * One round-trip instead of the previous two — the original API made
+ * `selectSubmissionById` + `selectSubmissionContext` for one logical
+ * record and bridged the gap with `ctx?.trip_groups?.agency_id`.
+ */
+export interface SubmissionForDrawer {
+  submission: SubmissionWithTraveler
+  agencyId: string
+}
+
+export async function selectSubmissionForDrawer(
+  submissionId: string
+): Promise<SubmissionForDrawer | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trip_submissions")
+    .select("*, travelers(*), trip_groups!inner(agency_id)")
+    .eq("id", submissionId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  const agencyId = (data as { trip_groups?: { agency_id?: string } }).trip_groups?.agency_id
+  if (!agencyId) return null
+  const submission = data as unknown as SubmissionWithTraveler
+  return { submission, agencyId }
+}
+
+/**
  * Bulk projection: every submission that needs invalidation after a
  * status change. Used by `bulkUpdateSubmissionStatusAction` so it can
  * invalidate exactly the travelers it touched.

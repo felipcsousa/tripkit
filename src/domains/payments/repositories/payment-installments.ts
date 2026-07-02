@@ -25,6 +25,7 @@ export async function selectInstallmentsForAgency(
       "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name))"
     )
     .eq("payment_plans.agency_id", agencyId)
+    .is("payment_plans.archived_at", null)
     .order("due_date", { ascending: true })
 
   if (filters.status) {
@@ -64,6 +65,7 @@ export async function selectUnpaidInstallmentsForTraveler(
     )
     .eq("payment_plans.traveler_id", travelerId)
     .eq("payment_plans.agency_id", agencyId)
+    .is("payment_plans.archived_at", null)
     .in("effective_status", ["pending", "overdue"])
     .order("due_date", { ascending: true })
     .limit(limit)

@@ -24,16 +24,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
         <OverviewNextSteps trip={trip} />
         <OverviewMetrics trip={trip} data={{ stats, metrics }} />
         <Panel flush bodyClassName="px-5 py-4 md:px-0">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <MetricCard
-              label="Booking"
-              value={
-                metrics.bookingConfirmed
-                  ? `${metrics.bookingConfirmed.confirmed}/${metrics.bookingConfirmed.total}`
-                  : "—"
-              }
-              helper="Reservas confirmadas"
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <MetricCard
               label="Canal top"
               value={

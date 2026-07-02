@@ -87,14 +87,14 @@ describe("getTripMetrics", () => {
     vi.clearAllMocks()
   })
 
-  it("aggregates funnel, revenue, ticket, pipeline, booking, top method/reason", async () => {
+  it("aggregates funnel, revenue, ticket, pipeline, top method/reason", async () => {
     mockSelectTripCurrentState.mockResolvedValue([
       { submission_id: "s1", status: "new", metadata: {}, submitted_at: "2026-06-15T00:00:00Z", last_transition_at: "2026-06-15T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
       { submission_id: "s2", status: "new", metadata: {}, submitted_at: "2026-06-15T00:00:00Z", last_transition_at: "2026-06-15T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
       { submission_id: "s3", status: "contacted", metadata: { contact_method: "whatsapp" }, submitted_at: "2026-06-16T00:00:00Z", last_transition_at: "2026-06-16T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
       { submission_id: "s4", status: "negotiating", metadata: { quoted_value_cents: 100000 }, submitted_at: "2026-06-16T00:00:00Z", last_transition_at: "2026-06-16T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
-      { submission_id: "s5", status: "won", metadata: { closed_value_cents: 80000, booking_confirmed: true }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
-      { submission_id: "s6", status: "won", metadata: { closed_value_cents: 120000, booking_confirmed: false }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
+      { submission_id: "s5", status: "won", metadata: { closed_value_cents: 80000 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
+      { submission_id: "s6", status: "won", metadata: { closed_value_cents: 120000 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
       { submission_id: "s7", status: "lost", metadata: { loss_reason: "price" }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
     ])
 
@@ -103,9 +103,20 @@ describe("getTripMetrics", () => {
     expect(m.closedRevenueCents).toBe(200000)
     expect(m.averageTicketCents).toBe(100000)
     expect(m.pipelineQuotedCents).toBe(100000)
-    expect(m.bookingConfirmed).toEqual({ confirmed: 1, total: 2 })
+    expect(m).not.toHaveProperty("bookingConfirmed")
     expect(m.topContactMethod).toEqual({ method: "whatsapp", count: 1 })
     expect(m.topLossReason).toEqual({ reason: "price", count: 1 })
+  })
+
+  it("omits bookingConfirmed from trip metrics", async () => {
+    mockSelectTripCurrentState.mockResolvedValue([
+      { submission_id: "s1", status: "won", metadata: { closed_value_cents: 80000 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
+      { submission_id: "s2", status: "won", metadata: { closed_value_cents: 120000 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
+    ])
+
+    const m = await getTripMetrics("t-1")
+
+    expect(m).not.toHaveProperty("bookingConfirmed")
   })
 
   it("handles empty trip gracefully", async () => {
@@ -113,7 +124,7 @@ describe("getTripMetrics", () => {
     const m = await getTripMetrics("t-empty")
     expect(m.closedRevenueCents).toBe(0)
     expect(m.averageTicketCents).toBeNull()
-    expect(m.bookingConfirmed).toBeNull()
+    expect(m).not.toHaveProperty("bookingConfirmed")
     expect(m.topContactMethod).toBeNull()
     expect(m.topLossReason).toBeNull()
   })

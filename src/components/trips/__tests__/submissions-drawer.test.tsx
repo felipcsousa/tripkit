@@ -9,6 +9,12 @@ vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn(),
 }))
 
+const archivePlanMock = vi.fn()
+vi.mock("@/domains/payments/actions", () => ({
+  archiveActivePaymentPlanForSubmissionAction: (...args: unknown[]) =>
+    archivePlanMock(...args),
+}))
+
 const showErrorMock = vi.fn()
 const showSuccessMock = vi.fn()
 vi.mock("@/lib/feedback", () => ({
@@ -50,6 +56,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   mockUpdate.mockReset()
+  archivePlanMock.mockReset()
   showErrorMock.mockReset()
   showSuccessMock.mockReset()
 })
@@ -151,7 +158,7 @@ describe("SubmissionsDrawer — history and others", () => {
             to_status: "won",
             changed_at: "2026-06-16T10:00:00Z",
             changed_by_user_id: null,
-            metadata: { closed_value_cents: 100000, booking_confirmed: true, contact_method: "whatsapp" },
+            metadata: { closed_value_cents: 100000, contact_method: "whatsapp" },
           },
           {
             id: "h2",
@@ -172,7 +179,7 @@ describe("SubmissionsDrawer — history and others", () => {
     })
     expect(screen.getByText(/Histórico/i)).toBeInTheDocument()
     expect(screen.getByText(/R\$ 1000/)).toBeInTheDocument()
-    expect(screen.getByText(/reserva confirmada/i)).toBeInTheDocument()
+    expect(screen.queryByText(/reserva confirmada|sem reserva/i)).not.toBeInTheDocument()
     expect(screen.getByText(/R\$ 500/)).toBeInTheDocument()
     expect(screen.getByText(/Perdido · Preço/i)).toBeInTheDocument()
   })
@@ -371,5 +378,296 @@ describe("SubmissionsDrawer — status update robustness", () => {
       expect(screen.getByRole("button", { name: /novo/i })).not.toBeDisabled()
     })
     expect(mockUpdate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("SubmissionsDrawer — revenue exit guard", () => {
+  const wonSubmission = {
+    id: "s-won",
+    trip_group_id: "t-won",
+    traveler_id: "tr-won",
+    status: "won" as const,
+    party_size: 2,
+    notes: null,
+    custom_field_values: {},
+    submitted_at: "2026-06-15T15:00:00Z",
+    created_at: "2026-06-15T15:00:00Z",
+    updated_at: "2026-06-15T15:00:00Z",
+    travelers: { id: "tr-won", full_name: "Ganha Costa", email: "g@x.com", phone: "11988887777" },
+  }
+
+  const activePlan = {
+    id: "plan-1",
+    submission_id: "s-won",
+    total_cents: 100000,
+    currency: "BRL",
+    deposit_cents: 20000,
+    installment_count: 4,
+    first_due_date: "2026-07-01",
+    payment_method: "pix",
+    notes: null,
+    archived_at: null,
+    created_at: "2026-06-16T10:00:00Z",
+    payment_installments: [
+      {
+        id: "i1",
+        position: 1,
+        due_date: "2026-07-01",
+        amount_cents: 25000,
+        status: "pending",
+        paid_at: null,
+        paid_amount_cents: null,
+        paid_method: null,
+      },
+    ],
+  }
+
+  function renderWonWithPlan() {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: wonSubmission,
+        others: [],
+        history: [],
+        paymentPlan: { activePlan, archivedPlans: [] },
+      }),
+    } as Response)
+    render(<SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />)
+  }
+
+  it("shows a confirmation panel when leaving won for a non-revenue status with an active plan", async () => {
+    renderWonWithPlan()
+    const user = userEvent.setup()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    expect(
+      screen.getByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /confirmar/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /cancelar/i })).toBeInTheDocument()
+  })
+
+  it("updates the status then archives the plan when the user confirms", async () => {
+    renderWonWithPlan()
+    const user = userEvent.setup()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    archivePlanMock.mockResolvedValue({ ok: true, data: undefined })
+    mockUpdate.mockResolvedValue({ ok: true, data: undefined })
+
+    await user.click(screen.getByRole("button", { name: /confirmar/i }))
+
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledTimes(1)
+    })
+    await waitFor(() => {
+      expect(archivePlanMock).toHaveBeenCalledWith({ submissionId: "s-won" })
+    })
+    // Pin call order: the status update runs FIRST so a successful
+    // transition cannot leave the plan archived while the lead is
+    // still in "won" (the receivables KPI would double-count the
+    // installments). If the order ever flips, this test must turn
+    // red.
+    expect(mockUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+      archivePlanMock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
+    )
+  })
+
+  it("surfaces the archive error via showError when the archive RPC fails after a successful transition", async () => {
+    renderWonWithPlan()
+    const user = userEvent.setup()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    archivePlanMock.mockResolvedValueOnce({
+      ok: false,
+      error: "Não foi possível arquivar o plano.",
+    })
+    mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
+
+    await user.click(screen.getByRole("button", { name: /confirmar/i }))
+
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Não foi possível arquivar o plano.",
+      )
+    })
+    // Transition still ran; the archive may have failed but the UI
+    // shouldn't block the user from continuing.
+    expect(mockUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it("does nothing (keeps the status) when the user cancels the exit confirmation", async () => {
+    renderWonWithPlan()
+    const user = userEvent.setup()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    await user.click(screen.getByRole("button", { name: /cancelar/i }))
+
+    expect(archivePlanMock).not.toHaveBeenCalled()
+    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
+    ).not.toBeInTheDocument()
+  })
+
+  it("does NOT show a confirmation when leaving won without an active plan", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: wonSubmission,
+        others: [],
+        history: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+      }),
+    } as Response)
+    const user = userEvent.setup()
+    render(<SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    expect(
+      screen.queryByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
+    ).not.toBeInTheDocument()
+  })
+
+  it("surfaces showError and skips the archive when the status transition itself fails (M8b)", async () => {
+    // M8b regression: if the transition RPC fails, the plan archive
+    // must NOT run (it would archive a plan whose lead is still in
+    // "won" — the receivables KPI would then miscount). The user
+    // must see a localized error and no success toast.
+    renderWonWithPlan()
+    const user = userEvent.setup()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: /mudar status para em negociação/i })
+    )
+
+    mockUpdate.mockResolvedValueOnce({
+      ok: false,
+      error: "Não foi possível atualizar o status.",
+    })
+
+    await user.click(screen.getByRole("button", { name: /confirmar/i }))
+
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Não foi possível atualizar o status.",
+      )
+    })
+    expect(archivePlanMock).not.toHaveBeenCalled()
+    expect(showSuccessMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
+  const baseSubmission = {
+    id: "sub-rf",
+    trip_group_id: "t-rf",
+    traveler_id: "tr-rf",
+    status: "contacted" as const,
+    party_size: 1,
+    notes: null,
+    custom_field_values: {},
+    submitted_at: "2026-06-15T19:14:00Z",
+    created_at: "2026-06-15T19:14:00Z",
+    updated_at: "2026-06-15T19:14:00Z",
+    travelers: { id: "tr-rf", full_name: "Ref Tester", email: "r@x.com", phone: "11900000000" },
+  }
+
+  // Two refetch failure modes share the same localized error toast.
+  // The table-driven test exercises both paths (network reset + non-2xx)
+  // without duplicating the assertion block. The lazy factory keeps
+  // the rejected promise from being created at module evaluation
+  // time, where Vitest would treat it as an unhandled rejection.
+  it.each([
+    { name: "throws (network reset)", refetchResult: () => Promise.reject(new Error("network reset")) },
+    { name: "returns a non-2xx response", refetchResult: () => Promise.resolve({ ok: false, status: 500 } as Response) },
+  ])("surfaces a localized showError when refetch $name", async ({ refetchResult }) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    fetchSpy
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          submission: baseSubmission,
+          others: [],
+          history: [],
+        }),
+      } as Response)
+      .mockImplementationOnce(() => refetchResult())
+
+    const user = userEvent.setup()
+    render(
+      <SubmissionsDrawer
+        tripId="t-rf"
+        submissionId="sub-rf"
+        onClose={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ref Tester", level: 1 })
+      ).toBeInTheDocument()
+    })
+
+    mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
+
+    await user.click(screen.getByRole("button", { name: /novo/i }))
+
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Não foi possível atualizar os dados do lead.",
+      )
+    })
   })
 })

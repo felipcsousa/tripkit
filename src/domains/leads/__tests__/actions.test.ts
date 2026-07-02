@@ -5,6 +5,7 @@ const {
   mockFrom,
   invalidateCustomerAffectedPathsMock,
   AgencyRoleErrorMock,
+  transitionLeadToWonWithPaymentPlanMock,
 } = vi.hoisted(() => {
   class AgencyRoleErrorMockLocal extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
@@ -19,6 +20,7 @@ const {
     mockFrom: mockFromLocal,
     invalidateCustomerAffectedPathsMock: vi.fn(),
     AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
+    transitionLeadToWonWithPaymentPlanMock: vi.fn(),
   }
 })
 
@@ -35,12 +37,17 @@ vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => Promise.resolve("u-1"),
   AgencyRoleError: AgencyRoleErrorMock,
 }))
+vi.mock("@/domains/leads/services/transition-to-won", () => ({
+  transitionLeadToWonWithPaymentPlan: (...args: unknown[]) =>
+    transitionLeadToWonWithPaymentPlanMock(...args),
+}))
 vi.mock("server-only", () => ({}))
 vi.mock("@/domains/_shared/cache-tags", () => ({
   invalidateCustomerAffectedPaths: (...args: unknown[]) =>
     invalidateCustomerAffectedPathsMock(...args),
 }))
 
+import * as submissionSchemas from "../schemas/submission"
 import { updateSubmissionStatusAction } from "../actions"
 
 describe("updateSubmissionStatusAction", () => {
@@ -68,7 +75,7 @@ describe("updateSubmissionStatusAction", () => {
   it("returns { ok: true } on the happy path and calls the transition_submission_status RPC with parsed metadata", async () => {
     const fd = new FormData()
     fd.set("toStatus", "won")
-    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000, booking_confirmed: true }))
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
     const result = await updateSubmissionStatusAction(
       "00000000-0000-4000-8000-000000000001",
       fd
@@ -77,7 +84,7 @@ describe("updateSubmissionStatusAction", () => {
     expect(mockRpc).toHaveBeenCalledWith("transition_submission_status", {
       p_submission_id: "00000000-0000-4000-8000-000000000001",
       p_to_status: "won",
-      p_metadata: { closed_value_cents: 120000, booking_confirmed: true },
+      p_metadata: { closed_value_cents: 120000 },
     })
   })
 
@@ -96,10 +103,36 @@ describe("updateSubmissionStatusAction", () => {
     expect(mockRpc).not.toHaveBeenCalled()
   })
 
+  it("drops legacy booking_confirmed from historical won metadata (regression for the strict-schema upgrade)", async () => {
+    // BEFORE this regression test, accepting the legacy
+    // { closed_value_cents, booking_confirmed: true } shape would have
+    // been a valid proof that the strict schema was looser than it
+    // now is. The review (M9 / M15) wants a failing fixture that
+    // proves the rejection is deliberate — not just lucky that nobody
+    // typed booking_confirmed into a unit test. If a future refactor
+    // loosens STATUS_EXTRAS.won back to .passthrough(), this test
+    // MUST turn red.
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set(
+      "metadata",
+      JSON.stringify({ closed_value_cents: 100_00, booking_confirmed: true }),
+    )
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Dados inválidos/i),
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
   it("returns { ok: false, error } when won lacks required closed_value_cents", async () => {
     const fd = new FormData()
     fd.set("toStatus", "won")
-    fd.set("metadata", JSON.stringify({ booking_confirmed: true }))
+    fd.set("metadata", JSON.stringify({}))
     const result = await updateSubmissionStatusAction(
       "00000000-0000-4000-8000-000000000001",
       fd
@@ -142,7 +175,7 @@ describe("updateSubmissionStatusAction", () => {
   it("invalidates caches on status update", async () => {
     const fd = new FormData()
     fd.set("toStatus", "won")
-    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000, booking_confirmed: true }))
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
     const result = await updateSubmissionStatusAction(
       "00000000-0000-4000-8000-000000000001",
       fd
@@ -179,7 +212,7 @@ describe("updateSubmissionStatusAction", () => {
     })
     const fd = new FormData()
     fd.set("toStatus", "won")
-    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000, booking_confirmed: true }))
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
     const result = await updateSubmissionStatusAction(
       "00000000-0000-4000-8000-000000000001",
       fd
@@ -195,7 +228,7 @@ describe("updateSubmissionStatusAction", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
     const fd = new FormData()
     fd.set("toStatus", "won")
-    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000, booking_confirmed: true }))
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
     const result = await updateSubmissionStatusAction(
       "00000000-0000-4000-8000-000000000001",
       fd
@@ -208,5 +241,182 @@ describe("updateSubmissionStatusAction", () => {
     const allErrorCalls = consoleSpy.mock.calls.flat().join(" ")
     expect(allErrorCalls).not.toContain("permission denied")
     consoleSpy.mockRestore()
+  })
+
+  it("falls through to the generic RPC when transitioning to won with NO paymentPlan field (legacy path)", async () => {
+    // Legacy "mark won now, create plan later" path: the form
+    // submits the toStatus + metadata, the action calls
+    // transition_submission_status (NOT the plan RPC), and the
+    // helper that orchestrates the atomic plan creation is never
+    // invoked.
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
+    // No paymentPlan field set.
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(mockRpc).toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.objectContaining({ p_to_status: "won" })
+    )
+    expect(transitionLeadToWonWithPaymentPlanMock).not.toHaveBeenCalled()
+  })
+
+  it("returns INVALID_PAYMENT_PLAN (and does NOT call any RPC) when paymentPlan is malformed JSON on a won transition", async () => {
+    // M3 regression: previously, a malformed plan payload silently
+    // fell through to the generic RPC, transitioning the lead to
+    // "won" without a plan despite the UI having sent one. The
+    // surface error must be INVALID_PAYMENT_PLAN and NO RPC may run.
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
+    fd.set("paymentPlan", "{this is not valid json")
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Revise os dados do plano/i),
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(transitionLeadToWonWithPaymentPlanMock).not.toHaveBeenCalled()
+  })
+
+  it("returns INVALID_PAYMENT_PLAN when paymentPlan is valid JSON but not an object", async () => {
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
+    fd.set("paymentPlan", JSON.stringify([1, 2, 3]))
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Revise os dados do plano/i),
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(transitionLeadToWonWithPaymentPlanMock).not.toHaveBeenCalled()
+  })
+
+  it("treats an empty-string paymentPlan as absent and falls through to the legacy RPC (CR4 M4)", async () => {
+    // CR4 reversed CR3's behavior on empty strings: the legacy form
+    // always sets the `paymentPlan` key with an empty body, and the
+    // legacy code path expects the action to fall through to the
+    // generic `transition_submission_status` RPC. The strict
+    // INVALID_PAYMENT_PLAN rejection from CR3 would have silently
+    // broken that surface. Empty string now maps to "absent".
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 120000 }))
+    fd.set("paymentPlan", "")
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(mockRpc).toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.objectContaining({ p_to_status: "won" })
+    )
+    expect(transitionLeadToWonWithPaymentPlanMock).not.toHaveBeenCalled()
+  })
+
+  it("delegates to the plan RPC when paymentPlan is a valid record on a won transition", async () => {
+    transitionLeadToWonWithPaymentPlanMock.mockResolvedValue({
+      planId: "plan-1",
+    })
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: 480000 }))
+    fd.set(
+      "paymentPlan",
+      JSON.stringify({
+        depositCents: 0,
+        installmentCount: 3,
+        firstDueDate: "2026-08-01",
+        paymentMethod: "pix",
+      }),
+    )
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(transitionLeadToWonWithPaymentPlanMock).toHaveBeenCalledTimes(1)
+    expect(transitionLeadToWonWithPaymentPlanMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        submissionId: "00000000-0000-4000-8000-000000000001",
+        totalCents: 480000,
+        paymentPlan: expect.objectContaining({
+          installmentCount: 3,
+          paymentMethod: "pix",
+        }),
+      })
+    )
+    // The plan helper runs the plan RPC; the generic transition RPC
+    // must NOT also fire on the won+plan path.
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+  })
+
+  it("returns INVALID_PAYMENT_PLAN (and never reaches the RPC) when closed_value_cents is not a finite positive number (CR5 M3 defense-in-depth)", async () => {
+    // The strict `STATUS_EXTRAS.won` schema already rejects non-number
+    // values via `validateStatusMetadata`, but a future schema
+    // relaxation could let a non-numeric or missing closed_value_cents
+    // reach this branch. Pin the defensive guard so the user-facing
+    // error stays INVALID_PAYMENT_PLAN instead of a generic
+    // `Dados inválidos` toast from a downstream Zod failure on NaN.
+    const spy = vi
+      .spyOn(submissionSchemas, "validateStatusMetadata")
+      .mockReturnValueOnce({ closed_value_cents: "not-a-number" } as never)
+    transitionLeadToWonWithPaymentPlanMock.mockResolvedValue({
+      planId: "plan-1",
+    })
+
+    const fd = new FormData()
+    fd.set("toStatus", "won")
+    fd.set("metadata", JSON.stringify({ closed_value_cents: "not-a-number" }))
+    fd.set(
+      "paymentPlan",
+      JSON.stringify({
+        depositCents: 0,
+        installmentCount: 3,
+        firstDueDate: "2026-08-01",
+        paymentMethod: "pix",
+      }),
+    )
+
+    const result = await updateSubmissionStatusAction(
+      "00000000-0000-4000-8000-000000000001",
+      fd
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Revise os dados do plano/i),
+    })
+    expect(transitionLeadToWonWithPaymentPlanMock).not.toHaveBeenCalled()
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+    spy.mockRestore()
   })
 })

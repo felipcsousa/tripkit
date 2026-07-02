@@ -130,4 +130,15 @@ describe("SubmissionRow", () => {
     })
     expect(refreshMock).not.toHaveBeenCalled()
   })
+
+  it("shows the inline status-change menu for won leads", () => {
+    render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, status: "won" }}
+        tripId="trip-1"
+        onOpen={() => {}}
+      />,
+    )
+    expect(screen.getByRole("button", { name: /mais ações/i })).toBeInTheDocument()
+  })
 })
