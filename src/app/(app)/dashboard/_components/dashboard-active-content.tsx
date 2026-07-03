@@ -1,63 +1,157 @@
-import { Panel } from "@/components/ui/panel"
-import { PanelActionLink } from "@/components/ui/panel-action-link"
-import { StaggerReveal, StaggerRevealItem } from "@/components/ui/stagger-reveal"
-import { MetricCards } from "@/components/dashboard/metric-cards"
-import { AdvancedMetrics } from "@/components/dashboard/advanced-metrics"
-import { GroupsTable } from "@/components/dashboard/groups-table"
-import { Pipeline } from "@/components/dashboard/pipeline"
-import { PaymentsTable } from "@/components/dashboard/payments-table"
-import type { DashboardData } from "@/domains/dashboard"
+import type { DashboardData, DashboardTrip } from "@/domains/dashboard"
+import { buildOnboardingSteps } from "@/domains/dashboard"
+import { lossReasonLabel } from "@/domains/leads"
+import { DashboardHeroMetric, type SupportingStat } from "./dashboard-hero-metric"
+import { DashboardChecklist } from "./dashboard-checklist"
+import {
+  DashboardTripsPipeline,
+  type TripRow,
+  type PipelineBar,
+} from "./dashboard-trips-pipeline"
+
+const TRIP_STATUS_LABELS: Record<DashboardTrip["status"], string> = {
+  capturing: "Captando",
+  negotiating: "Em negociação",
+  attention: "Atenção",
+  confirmed: "Confirmada",
+  draft: "Rascunho",
+  closed: "Encerrada",
+}
+
+/** Splits a cents value into a whole-reais display value and a `,cc` suffix. */
+function formatBRLWhole(cents: number): { value: string; suffix: string } {
+  const reais = cents / 100
+  const integerPart = Math.floor(reais)
+  const decimals = Math.round((reais - integerPart) * 100)
+  return {
+    value: `R$ ${integerPart.toLocaleString("pt-BR")}`,
+    suffix: `,${String(decimals).padStart(2, "0")}`,
+  }
+}
+
+/** Compact currency for pipeline bars: R$ 800k / R$ 0. */
+function formatBRLCompact(cents: number): string {
+  const reais = cents / 100
+  if (reais <= 0) return "R$ 0"
+  if (reais >= 1000) return `R$ ${Math.round(reais / 1000)}k`
+  return `R$ ${Math.round(reais)}`
+}
+
+function buildHeroProps(data: DashboardData) {
+  const { monthlyRevenueCents, leadConversionRate, newLeads } = data.metrics
+  const { value, suffix } = formatBRLWhole(monthlyRevenueCents)
+
+  const installments = data.upcomingInstallments
+  const firstTripName =
+    installments[0]?.payment_plans?.trip_groups?.name ?? data.trips[0]?.name
+  const context =
+    installments.length > 0 ? (
+      <>
+        <span className="font-mono">{installments.length}</span> vencimento
+        {installments.length > 1 ? "s" : ""} previsto
+        {firstTripName ? (
+          <>
+            {" "}
+            de <b>{firstTripName}</b>
+          </>
+        ) : null}
+      </>
+    ) : (
+      <>sem vencimentos previstos neste mês</>
+    )
+
+  const conversionValue =
+    leadConversionRate !== null
+      ? `${Math.round(leadConversionRate * 100)}%`
+      : "0%"
+  const conversionSub =
+    leadConversionRate === null || leadConversionRate === 0
+      ? "Sem interessados no período"
+      : undefined
+  const newLeadsSub = newLeads === 0 ? "Convide via formulário público" : undefined
+
+  const supportingStats: SupportingStat[] = [
+    { label: "Conversão 30d", value: conversionValue, sub: conversionSub },
+    { label: "Novos interessados", value: String(newLeads), sub: newLeadsSub },
+  ]
+
+  const installmentCount = installments.length
+  return {
+    label: "A receber este mês",
+    value,
+    valueSuffix: suffix,
+    context,
+    darkActionLabel: "Ver recebíveis",
+    darkActionHref: "/receivables",
+    linkLabel:
+      installmentCount > 0
+        ? `${installmentCount} vencimento${
+            installmentCount > 1 ? "s" : ""
+          } previsto${installmentCount > 1 ? "s" : ""}`
+        : "Sem vencimentos previstos",
+    linkHref: "/receivables",
+    supportingStats,
+  }
+}
+
+function buildTrips(data: DashboardData): TripRow[] {
+  return data.trips.map((t) => ({
+    id: t.id,
+    name: t.name,
+    destination: t.destination,
+    departureDate: t.departureDate,
+    slotsTotal: t.totalSpots,
+    slotsFilled: t.filledSpots,
+    revenue: t.revenue,
+    statusLabel: TRIP_STATUS_LABELS[t.status],
+  }))
+}
+
+function buildPipeline(data: DashboardData): PipelineBar[] {
+  const { pipelineValueCents, revenueLast30dCents, pipelineCount, lossBreakdown } =
+    data.metrics
+  const currencyMax = Math.max(pipelineValueCents, revenueLast30dCents, 1)
+  const totalLoss = lossBreakdown.reduce((sum, l) => sum + l.count, 0)
+  const topLoss = lossBreakdown[0]
+
+  const bars: PipelineBar[] = [
+    {
+      label: "Em negociação",
+      value: formatBRLCompact(pipelineValueCents),
+      count: pipelineCount > 0 ? `${pipelineCount} viagens` : undefined,
+      fillPercent: Math.round((pipelineValueCents / currencyMax) * 100),
+      fillClass: "muted",
+    },
+    {
+      label: "Ganho (30d)",
+      value: formatBRLCompact(revenueLast30dCents),
+      fillPercent: Math.round((revenueLast30dCents / currencyMax) * 100),
+      fillClass: "foreground",
+    },
+  ]
+
+  if (topLoss) {
+    bars.push({
+      label: `Perdido · ${lossReasonLabel(topLoss.reason)}`,
+      value: "",
+      count: `${topLoss.count}`,
+      fillPercent:
+        totalLoss > 0 ? Math.round((topLoss.count / totalLoss) * 100) : 0,
+      fillClass: "terracota",
+    })
+  }
+
+  return bars
+}
 
 export function DashboardActiveContent({ data }: { data: DashboardData }) {
-  const { trips, metrics } = data
+  const steps = buildOnboardingSteps(data)
 
   return (
-    <StaggerReveal className="space-y-6 md:space-y-8">
-      <StaggerRevealItem>
-        <MetricCards metrics={metrics} />
-      </StaggerRevealItem>
-
-      <StaggerRevealItem>
-        <AdvancedMetrics
-          pipelineValueCents={metrics.pipelineValueCents}
-          revenueLast30dCents={metrics.revenueLast30dCents}
-          conversionRate={metrics.leadConversionRate}
-          lossBreakdown={metrics.lossBreakdown}
-        />
-      </StaggerRevealItem>
-
-      <StaggerRevealItem>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Panel
-            title="Grupos ativos"
-            counter={trips.length}
-            action={<PanelActionLink href="/trips">Ver todos</PanelActionLink>}
-            className="lg:col-span-2"
-          >
-            <GroupsTable trips={trips} />
-          </Panel>
-          <Panel
-            title="Pipeline consolidado"
-            counter={metrics.pipelineCount}
-          >
-            <Pipeline
-              pipelineCount={metrics.pipelineCount}
-              pipelineValueCents={metrics.pipelineValueCents}
-              newLeads={metrics.newLeads}
-              leadConversionRate={metrics.leadConversionRate}
-            />
-          </Panel>
-        </div>
-      </StaggerRevealItem>
-
-      <StaggerRevealItem>
-        <Panel
-          title="Recebíveis"
-          action={<PanelActionLink href="/receivables">Ver todos</PanelActionLink>}
-        >
-          <PaymentsTable installments={data.upcomingInstallments} />
-        </Panel>
-      </StaggerRevealItem>
-    </StaggerReveal>
+    <>
+      <DashboardHeroMetric {...buildHeroProps(data)} />
+      <DashboardChecklist title="Passos pra fechar o mês" steps={steps} />
+      <DashboardTripsPipeline trips={buildTrips(data)} pipeline={buildPipeline(data)} />
+    </>
   )
 }
