@@ -55,17 +55,19 @@ export function FormBuilderCanvas({
   onAddClick: () => void
 }) {
   return (
-    <div className="flex-1 bg-dotted px-4 py-6 md:px-8" data-testid="form-builder-canvas">
+    <div className="flex-1 px-4 py-6 md:px-8" data-testid="form-builder-canvas">
       <div className="mx-auto max-w-2xl space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos fixos (inclusos automaticamente)</p>
+          <p className="font-display text-lg font-normal">Campos fixos</p>
           <AutoSaveIndicator status={autoSaveStatus ?? "idle"} error={autoSaveError ?? null} />
         </div>
         {FIXED_FIELDS.map((f, idx) => (
           <FormBuilderFixedCard key={f.id} field={f} />
         ))}
 
-        <p className="mt-8 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos personalizados</p>
+        <div className="border-t border-border-hairline my-6" />
+
+        <p className="font-display text-lg font-normal">Campos personalizados</p>
         {active.length === 0 ? (
           <FormBuilderEmpty />
         ) : (
