@@ -190,8 +190,8 @@ describe("<CustomerPaymentsPanel />", () => {
     // The list below should NOT include the same installment that the
     // lead card shows (the 2026-07-01 row). It should include only the
     // second installment.
-    expect(screen.getAllByText(/01 de jul\./i).length).toBe(1)
-    expect(screen.getAllByText(/01 de ago\./i).length).toBe(1)
+    expect(screen.getAllByText(/01.*jul/i).length).toBe(1)
+    expect(screen.getAllByText(/01.*ago/i).length).toBe(1)
   })
 
   it("has no axe violations (empty state)", async () => {

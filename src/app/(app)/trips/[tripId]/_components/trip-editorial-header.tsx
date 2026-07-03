@@ -72,7 +72,12 @@ export function TripEditorialHeader({ trip }: { trip: TripWithAgency }) {
             <p className="mt-1.5 text-sm text-muted-foreground">
               {trip.destination}
               {trip.departure_date && trip.return_date && (
-                <> · {formatDateRange(trip.departure_date, trip.return_date)}</>
+                <>
+                  {" · "}
+                  <span className="font-mono">
+                    {formatDateRange(trip.departure_date, trip.return_date)}
+                  </span>
+                </>
               )}
               {" · "}
               <span className="font-mono">{trip.total_spots}</span> vagas

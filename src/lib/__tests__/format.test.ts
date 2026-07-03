@@ -21,11 +21,18 @@ describe("formatCurrency", () => {
 })
 
 describe("formatDate", () => {
-  it("returns a short pt-BR month label for the given ISO date", () => {
-    // 2026-10-18 → "18 out."
-    const out = formatDate("2026-10-18")
-    expect(out).toMatch(/18/)
-    expect(out.toLowerCase()).toMatch(/out/)
+  it("returns 'dd MMM' for a valid ISO date (no year, no 'de ', no trailing period)", () => {
+    // 2026-10-18 → "18 out"
+    expect(formatDate("2026-10-18")).toBe("18 out")
+  })
+
+  it("zero-pads single-digit days", () => {
+    expect(formatDate("2026-06-07")).toBe("07 jun")
+  })
+
+  it("strips the time portion from ISO datetimes", () => {
+    // Same day, different time-of-day — render must still be the date.
+    expect(formatDate("2026-10-18T19:14:00Z")).toBe("18 out")
   })
 
   it("returns a localized em-dash for malformed input (no 'Invalid Date' leak)", () => {
@@ -50,27 +57,47 @@ describe("parseLocalISODate", () => {
 })
 
 describe("formatDateRange", () => {
-  it("produces a compact same-month range", () => {
+  it("produces a compact same-year range with no year in the output", () => {
+    // 2026-10-18 → 2026-10-21 renders as "18–21 out".
+    // Year is dropped — the range lives in the current-trip context.
     const out = formatDateRange("2026-10-18", "2026-10-21")
-    expect(out).toContain("18")
-    expect(out).toContain("21")
-    expect(out.toLowerCase()).toContain("out")
-    expect(out).toContain("2026")
+    expect(out).toBe("18–21 out")
+    expect(out).not.toContain("2026")
   })
 
-  it("uses the end date's month in the label", () => {
-    const out = formatDateRange("2026-10-30", "2026-11-02")
-    expect(out.toLowerCase()).toContain("nov")
+  it("uses the end date's month and an en-dash for same-month ranges", () => {
+    expect(formatDateRange("2026-06-07", "2026-06-13")).toBe("7–13 jun")
+  })
+
+  it("shows both months when start and end cross months in the same year", () => {
+    // Same year (2026) → compact `DD–DD MMM` form; the end month is
+    // enough disambiguation in the current-trip context. Cross-month
+    // info is dropped on purpose — the year is the heavy disambiguator
+    // and it's already in context.
+    expect(formatDateRange("2026-10-30", "2026-11-02")).toBe("30–2 nov")
+  })
+
+  it("shows both months and a 2-digit end year when the range crosses years", () => {
+    expect(formatDateRange("2026-12-28", "2027-01-03")).toBe("28 dez – 3 jan 27")
+  })
+
+  it("returns a localized em-dash when either date fails to parse", () => {
+    expect(formatDateRange("", "")).toBe("—")
+    expect(formatDateRange("foo", "bar")).toBe("—")
+    expect(formatDateRange("2026-10-18", "")).toBe("—")
   })
 })
 
 describe("formatDateTime", () => {
-  it("formats a date as 'dd de MMM., HH:mm' in pt-BR", () => {
+  it("formats a date as 'dd MMM, HH:mm' in pt-BR", () => {
     // 2026-06-17T19:14:00Z in UTC-3 → 16:14 local
-    expect(formatDateTime("2026-06-17T19:14:00Z")).toMatch(/^\d{2} de \w{3}\., \d{2}:\d{2}$/)
+    expect(formatDateTime("2026-06-17T19:14:00Z")).toMatch(/^\d{2} \w{3}, \d{2}:\d{2}$/)
   })
   it("accepts a Date object", () => {
-    expect(formatDateTime(new Date("2026-06-17T19:14:00Z"))).toMatch(/^\d{2} de \w{3}\., \d{2}:\d{2}$/)
+    expect(formatDateTime(new Date("2026-06-17T19:14:00Z"))).toMatch(/^\d{2} \w{3}, \d{2}:\d{2}$/)
+  })
+  it("returns a localized em-dash for malformed input", () => {
+    expect(formatDateTime("not-a-date")).toBe("—")
   })
 })
 

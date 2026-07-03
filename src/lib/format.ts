@@ -75,6 +75,18 @@ export function formatBRLCompact(cents: number): string {
  */
 export const formatCurrency = formatBRLFromReais
 
+/**
+ * Short Portuguese month names (no period, no "de"). Used by the
+ * canonical `formatDate` / `formatDateRange` helpers below — `Intl`
+ * would give us `de jun.` for pt-BR short months, which reads as
+ * noise in chrome. Centralizing the array keeps the dt and range
+ * helpers from drifting apart.
+ */
+const MONTHS_PT_SHORT = [
+  "jan", "fev", "mar", "abr", "mai", "jun",
+  "jul", "ago", "set", "out", "nov", "dez",
+] as const
+
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "short",
@@ -82,10 +94,22 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 })
 
-/** Format a date+time (ISO string or Date) in pt-BR `dd de MMM., HH:mm`. */
+/**
+ * Format a date+time (ISO string or Date) as `dd MMM, HH:mm` in pt-BR
+ * (e.g. `25 jun, 16:39`). Returns a localized em-dash for malformed
+ * input so an "Invalid Date" string can't leak through to the UI.
+ */
 export function formatDateTime(d: string | Date): string {
   const date = typeof d === "string" ? new Date(d) : d
-  return dateTimeFormatter.format(date)
+  if (!date || Number.isNaN(date.getTime())) return "—"
+  const parts = dateTimeFormatter.formatToParts(date)
+  const day = parts.find((p) => p.type === "day")?.value ?? ""
+  // Intl gives us `jun.` (trailing period) for pt-BR short month. Strip
+  // the period so the chrome reads `25 jun, 16:39`, not `25 jun., 16:39`.
+  const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(/\.$/, "")
+  const hour = parts.find((p) => p.type === "hour")?.value ?? ""
+  const minute = parts.find((p) => p.type === "minute")?.value ?? ""
+  return `${day} ${month}, ${hour}:${minute}`
 }
 
 const monthYearFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -145,11 +169,6 @@ export function isSameMonthAsInstant(
   return isSameMonthAs(formatLocalDate(d), reference)
 }
 
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "short",
-})
-
 /**
  * Parse a `YYYY-MM-DD` string as a `Date` anchored at noon UTC. The
  * noon-UTC anchor is the safe choice across timezones: `00:00:00Z`
@@ -170,13 +189,16 @@ export function parseLocalISODate(isoDate: string): Date | null {
 }
 
 /**
- * Format an ISO date string (date-only or datetime) as `dd MMM yyyy`
- * in pt-BR. Both shapes are run through `parseLocalISODate` so the
- * rendered calendar day cannot drift across timezones — São Paulo
- * users see the same day a UTC-stored value originated on, instead of
- * yesterday or tomorrow at the day boundary. For ISO datetimes we
- * also drop the time portion; rendering an exact wall-clock time is
- * `formatDateTime`'s job, not this one's.
+ * Format an ISO date string (date-only or datetime) as `dd MMM` in
+ * pt-BR (e.g. `07 jun`). Year is intentionally dropped — dates
+ * inside a trip page or receivables row already live in the current
+ * year's context, and the year adds noise. If a year is ever needed,
+ * it's a different helper (`formatMonthYear`).
+ *
+ * Both shapes are run through `parseLocalISODate` so the rendered
+ * calendar day cannot drift across timezones, then read back via UTC
+ * accessors so the output is deterministic regardless of where the
+ * function is called.
  *
  * Returns a localized em-dash for malformed input so a bad value
  * from upstream can never leak an "Invalid Date" string to the UI.
@@ -184,21 +206,37 @@ export function parseLocalISODate(isoDate: string): Date | null {
 export function formatDate(dateStr: string): string {
   const dateOnly = dateStr.substring(0, 10)
   const parsed = parseLocalISODate(dateOnly)
-  return parsed ? dateFormatter.format(parsed) : "—"
+  if (!parsed) return "—"
+  const day = String(parsed.getUTCDate()).padStart(2, "0")
+  const month = MONTHS_PT_SHORT[parsed.getUTCMonth()]
+  return `${day} ${month}`
 }
 
 /**
- * Format a date range compactly. Example: `2026-10-18` → `2026-10-21`
- * renders as `18-21 out 2026`.
+ * Format a date range compactly. The format branches on year:
+ *
+ * - Same year: `DD–DD MMM` (e.g. `7–13 jun`). Year is dropped — the
+ *   range lives inside the current-trip context.
+ * - Different years: `DD MMM – DD MMM YY` (e.g. `28 dez – 3 jan 27`).
+ *   Both months and a 2-digit end year are needed to disambiguate
+ *   the window.
+ *
+ * Returns a localized em-dash if either date fails to parse so a
+ * bad value from upstream can't leak an "Invalid Date" string to the UI.
  */
 export function formatDateRange(start: string, end: string): string {
-  const s = new Date(start + "T00:00:00")
-  const e = new Date(end + "T00:00:00")
-  const months = [
-    "jan", "fev", "mar", "abr", "mai", "jun",
-    "jul", "ago", "set", "out", "nov", "dez",
-  ]
-  return `${s.getDate()}\u2013${e.getDate()} ${months[e.getMonth()]} ${e.getFullYear()}`
+  const s = parseLocalISODate(start.substring(0, 10))
+  const e = parseLocalISODate(end.substring(0, 10))
+  if (!s || !e) return "—"
+  const sDay = s.getUTCDate()
+  const eDay = e.getUTCDate()
+  const sMonth = MONTHS_PT_SHORT[s.getUTCMonth()]
+  const eMonth = MONTHS_PT_SHORT[e.getUTCMonth()]
+  if (s.getUTCFullYear() === e.getUTCFullYear()) {
+    return `${sDay}\u2013${eDay} ${eMonth}`
+  }
+  const eYearShort = String(e.getUTCFullYear()).slice(-2)
+  return `${sDay} ${sMonth} \u2013 ${eDay} ${eMonth} ${eYearShort}`
 }
 
 const rtFormatter = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" })
