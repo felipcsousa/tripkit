@@ -16,13 +16,11 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
       <section className="border-t border-border-hairline py-8 md:py-10">
         <h2 className="font-display text-2xl font-normal">Editar viagem</h2>
       </section>
-      <section className="border-t border-border-hairline py-8 md:py-10">
-        <TripSettingsForm
-          trip={trip}
-          isPublished={isPublished}
-          action={updateTripGroupAction.bind(null, trip.id)}
-        />
-      </section>
+      <TripSettingsForm
+        trip={trip}
+        isPublished={isPublished}
+        action={updateTripGroupAction.bind(null, trip.id)}
+      />
       <section className="border-t border-border-hairline py-8 md:py-10">
         <h2 className="font-display text-2xl font-normal text-destructive">Zona de perigo</h2>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">

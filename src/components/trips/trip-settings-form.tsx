@@ -20,6 +20,9 @@ interface Props {
   action: UpdateAction
 }
 
+const labelClass =
+  "text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground block mb-2"
+
 export function TripSettingsForm({ trip, isPublished, action }: Props) {
   const [state, formAction, pending] = useActionState<UpdateActionState, FormData>(action, null)
   const v = state?.values
@@ -41,62 +44,99 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
   const priceCents = typedPriceCents
 
   return (
-    <form action={formAction} className="space-y-5 rounded-2xl border border-border bg-card p-5">
+    <form action={formAction} className="space-y-12">
       {state?.error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div className="border-l-2 border-destructive bg-destructive/5 px-4 py-3 text-sm text-destructive">
           {state.error}
         </div>
       )}
-      <div className="space-y-2">
-        <label htmlFor="name" className="text-sm font-medium">Nome do grupo<RequiredIndicator className="ml-1" /></label>
-        <Input id="name" name="name" defaultValue={v?.name ?? trip.name} minLength={2} maxLength={120} />
-      </div>
-      <div className="space-y-2">
-        <label htmlFor="destination" className="text-sm font-medium">Destino<RequiredIndicator className="ml-1" /></label>
-        <Input id="destination" name="destination" defaultValue={v?.destination ?? trip.destination} minLength={2} maxLength={120} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label htmlFor="departureDate" className="text-sm font-medium">Data de ida<RequiredIndicator className="ml-1" /></label>
-          <Input id="departureDate" name="departureDate" type="date" defaultValue={v?.departureDate ?? trip.departure_date} />
+
+      <section className="border-t border-border-hairline pt-8">
+        <h2 className="font-display text-2xl font-normal mb-6">Identificação</h2>
+        <div className="space-y-5 max-w-2xl">
+          <div>
+            <label htmlFor="name" className={labelClass}>
+              Nome do grupo<RequiredIndicator className="ml-1" />
+            </label>
+            <Input id="name" name="name" defaultValue={v?.name ?? trip.name} minLength={2} maxLength={120} />
+          </div>
+          <div>
+            <label htmlFor="destination" className={labelClass}>
+              Destino<RequiredIndicator className="ml-1" />
+            </label>
+            <Input id="destination" name="destination" defaultValue={v?.destination ?? trip.destination} minLength={2} maxLength={120} />
+          </div>
         </div>
-        <div className="space-y-2">
-          <label htmlFor="returnDate" className="text-sm font-medium">Data de volta<RequiredIndicator className="ml-1" /></label>
-          <Input id="returnDate" name="returnDate" type="date" defaultValue={v?.returnDate ?? trip.return_date} />
+      </section>
+
+      <section className="border-t border-border-hairline pt-8">
+        <h2 className="font-display text-2xl font-normal mb-6">Período e capacidade</h2>
+        <div className="space-y-5 max-w-2xl">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="departureDate" className={labelClass}>
+                Data de ida<RequiredIndicator className="ml-1" />
+              </label>
+              <Input id="departureDate" name="departureDate" type="date" defaultValue={v?.departureDate ?? trip.departure_date} />
+            </div>
+            <div>
+              <label htmlFor="returnDate" className={labelClass}>
+                Data de volta<RequiredIndicator className="ml-1" />
+              </label>
+              <Input id="returnDate" name="returnDate" type="date" defaultValue={v?.returnDate ?? trip.return_date} />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="totalSpots" className={labelClass}>
+                Vagas totais<RequiredIndicator className="ml-1" />
+              </label>
+              <Input id="totalSpots" name="totalSpots" type="number" min={1} defaultValue={v?.totalSpots ?? trip.total_spots} />
+            </div>
+            <div>
+              <label htmlFor="pricePerPerson" className={labelClass}>
+                Valor por pessoa
+              </label>
+              <CurrencyInput
+                id="pricePerPerson"
+                name="pricePerPerson"
+                value={priceCents}
+                onChange={setTypedPriceCents}
+                placeholder="0,00"
+                wrapperClassName="relative"
+                inputClassName="pl-10"
+              />
+            </div>
+          </div>
         </div>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label htmlFor="totalSpots" className="text-sm font-medium">Vagas totais<RequiredIndicator className="ml-1" /></label>
-          <Input id="totalSpots" name="totalSpots" type="number" min={1} defaultValue={v?.totalSpots ?? trip.total_spots} />
+      </section>
+
+      <section className="border-t border-border-hairline pt-8">
+        <h2 className="font-display text-2xl font-normal mb-6">Conteúdo público</h2>
+        <div className="space-y-5 max-w-2xl">
+          <div>
+            <label htmlFor="coverImageUrl" className={labelClass}>
+              URL da imagem de capa (opcional)
+            </label>
+            <Input id="coverImageUrl" name="coverImageUrl" type="url" defaultValue={v?.coverImageUrl ?? trip.cover_image_url ?? ""} placeholder="https://exemplo.com/imagem.jpg" />
+          </div>
+          <div>
+            <label htmlFor="publicDescription" className={labelClass}>
+              Descrição pública (opcional)
+            </label>
+            <Textarea id="publicDescription" name="publicDescription" defaultValue={v?.publicDescription ?? trip.public_description ?? ""} maxLength={2000} rows={4} />
+          </div>
+          <div>
+            <label htmlFor="interestDeadline" className={labelClass}>
+              Prazo para manifestações (opcional)
+            </label>
+            <Input id="interestDeadline" name="interestDeadline" type="date" defaultValue={v?.interestDeadline ?? trip.interest_deadline ?? ""} />
+          </div>
         </div>
-        <div className="space-y-2">
-          <label htmlFor="pricePerPerson" className="text-sm font-medium">Valor por pessoa</label>
-          <CurrencyInput
-            id="pricePerPerson"
-            name="pricePerPerson"
-            value={priceCents}
-            onChange={setTypedPriceCents}
-            placeholder="0,00"
-            wrapperClassName="relative"
-            inputClassName="pl-10"
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <label htmlFor="coverImageUrl" className="text-sm font-medium">URL da imagem de capa (opcional)</label>
-        <Input id="coverImageUrl" name="coverImageUrl" type="url" defaultValue={v?.coverImageUrl ?? trip.cover_image_url ?? ""} placeholder="https://exemplo.com/imagem.jpg" />
-      </div>
-      <div className="space-y-2">
-        <label htmlFor="publicDescription" className="text-sm font-medium">Descrição pública (opcional)</label>
-        <Textarea id="publicDescription" name="publicDescription" defaultValue={v?.publicDescription ?? trip.public_description ?? ""} maxLength={2000} rows={4} />
-      </div>
-      <div className="space-y-2">
-        <label htmlFor="interestDeadline" className="text-sm font-medium">Prazo para manifestações (opcional)</label>
-        <Input id="interestDeadline" name="interestDeadline" type="date" defaultValue={v?.interestDeadline ?? trip.interest_deadline ?? ""} />
-      </div>
+      </section>
+
       {isPublished && (
-        <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+        <div className="flex items-start gap-2 border-l-2 border-border-hairline pl-4 py-2 text-xs text-muted-foreground">
           <Lock className="mt-0.5 size-3.5 shrink-0" />
           <div>
             <p className="font-medium text-foreground">Slug e moeda travados após publicação</p>
@@ -104,7 +144,8 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
           </div>
         </div>
       )}
-      <div className="flex justify-end pt-2">
+
+      <div className="flex justify-end pt-4">
         <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : "Salvar alterações"}
         </Button>
