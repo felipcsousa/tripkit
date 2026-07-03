@@ -1,6 +1,5 @@
 "use client"
 
-import { GripVertical } from "lucide-react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
@@ -36,18 +35,15 @@ export function FormBuilderFieldCard({
         data-sort-order={field.sort_order}
         className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-primary/50 bg-card p-5 shadow-sm"
       >
-        <div className="flex items-start gap-2">
-          <GripVertical className="mt-1 size-4 text-muted-foreground" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-semibold">{field.label}</span>
-              {field.is_required && <RequiredIndicator />}
-            </div>
-            {field.help_text && (
-              <p className="mt-1 text-xs text-muted-foreground">{field.help_text}</p>
-            )}
-            <FormBuilderFieldEditor field={field} editorId={editorId} onPatch={onPatch} onDone={onDone} onArchive={onArchive} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold">{field.label}</span>
+            {field.is_required && <RequiredIndicator />}
           </div>
+          {field.help_text && (
+            <p className="mt-1 text-xs text-muted-foreground">{field.help_text}</p>
+          )}
+          <FormBuilderFieldEditor field={field} editorId={editorId} onPatch={onPatch} onDone={onDone} onArchive={onArchive} />
         </div>
       </div>
     )
@@ -84,15 +80,14 @@ export function FormBuilderFieldCard({
       {...sortable.listeners}
     >
       <div className="flex items-center gap-2">
-        <GripVertical className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
         <span className="truncate text-sm font-medium">{field.label || "Sem rótulo"}</span>
         {field.is_required && <RequiredIndicator />}
         {field.responseCount !== undefined && field.responseCount > 0 && (
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-xs font-mono text-muted-foreground">
             {field.responseCount} resposta{field.responseCount === 1 ? "" : "s"}
           </span>
         )}
-        <span className="ml-auto shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+        <span className="ml-auto shrink-0 rounded-md bg-foreground/5 px-2 py-0.5 text-xs text-foreground/80">
           {TYPE_LABEL[field.type as FormFieldType] ?? field.type}
         </span>
       </div>

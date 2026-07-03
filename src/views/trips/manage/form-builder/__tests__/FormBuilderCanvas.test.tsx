@@ -29,17 +29,22 @@ describe("FormBuilderCanvas", () => {
 
   it("shows empty state when no custom fields", () => {
     render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
-    expect(screen.getByText(/Comece adicionando/)).toBeInTheDocument()
+    expect(screen.getByText("Sem campos personalizados")).toBeInTheDocument()
   })
 
-  it("renders the add zone at the bottom", () => {
+  it("hides the add zone when there are no custom fields (empty state is the affordance)", () => {
     render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    expect(screen.queryByTestId("add-zone")).not.toBeInTheDocument()
+  })
+
+  it("renders the add zone at the bottom when there are custom fields", () => {
+    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("add-zone")).toBeInTheDocument()
   })
 
   it("calls onAddClick when add zone is clicked", () => {
     const onAddClick = vi.fn()
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} />)
+    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} />)
     fireEvent.click(screen.getByTestId("add-zone"))
     expect(onAddClick).toHaveBeenCalled()
   })

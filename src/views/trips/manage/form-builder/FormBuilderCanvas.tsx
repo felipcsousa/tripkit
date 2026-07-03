@@ -71,29 +71,30 @@ export function FormBuilderCanvas({
         {active.length === 0 ? (
           <FormBuilderEmpty />
         ) : (
-          <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-3">
-              {active.map((field, idx) => (
-                <div key={field.id}>
-                  <FormBuilderDropZone id={`drop-${field.id}`} />
-                  <FormBuilderFieldCard
-                    field={field}
-                    expanded={expandedFieldId === field.id}
-                    onClick={() => onCardClick(field.id)}
-                    onPatch={(patch) => onPatch(field.id, patch)}
-                    onDone={onDone}
-                    onArchive={() => onArchive(field.id)}
-                  />
-                  {idx === active.length - 1 && (
-                    <FormBuilderDropZone id="drop-end" />
-                  )}
-                </div>
-              ))}
-            </div>
-          </SortableContext>
+          <>
+            <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {active.map((field, idx) => (
+                  <div key={field.id}>
+                    <FormBuilderDropZone id={`drop-${field.id}`} />
+                    <FormBuilderFieldCard
+                      field={field}
+                      expanded={expandedFieldId === field.id}
+                      onClick={() => onCardClick(field.id)}
+                      onPatch={(patch) => onPatch(field.id, patch)}
+                      onDone={onDone}
+                      onArchive={() => onArchive(field.id)}
+                    />
+                    {idx === active.length - 1 && (
+                      <FormBuilderDropZone id="drop-end" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </SortableContext>
+            <FormBuilderAddZone onClick={onAddClick} />
+          </>
         )}
-
-        <FormBuilderAddZone onClick={onAddClick} />
 
         <FormBuilderArchivedSection fields={archived} onReinstate={onReinstate} />
       </div>

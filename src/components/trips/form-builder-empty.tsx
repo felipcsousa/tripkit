@@ -7,9 +7,9 @@ export function FormBuilderEmpty() {
         <Plus className="size-4" />
       </span>
       <div>
-        <p className="text-sm font-medium">Comece adicionando um campo</p>
+        <p className="text-sm font-medium">Sem campos personalizados</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Os 5 campos fixos já estão prontos. Use a barra lateral para pedir documentos, restrições alimentares, contato de emergência ou qualquer outra informação.
+          Os campos fixos (nome, email, telefone) já cobrem o básico. Use a barra lateral à direita para adicionar perguntas específicas desta viagem.
         </p>
       </div>
     </div>

@@ -43,4 +43,37 @@ describe("FormBuilderFieldCard", () => {
     expect(card.className).toMatch(/\bborder-primary\/50\b/)
     expect(card.className).toMatch(/\bshadow-sm\b/)
   })
+
+  it("does not render the drag-handle grip icon (the whole card is the drag target)", () => {
+    const { container } = render(
+      <FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />
+    )
+    const card = screen.getByTestId("field-card-collapsed")
+    expect(card.querySelector(".lucide-grip-vertical")).toBeNull()
+    expect(container.querySelector(".lucide-grip-vertical")).toBeNull()
+  })
+
+  it("does not render the drag-handle grip icon when expanded either", () => {
+    const { container } = render(
+      <FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />
+    )
+    const card = screen.getByTestId("field-card-expanded")
+    expect(card.querySelector(".lucide-grip-vertical")).toBeNull()
+    expect(container.querySelector(".lucide-grip-vertical")).toBeNull()
+  })
+
+  it("uses bg-foreground/5 on the type pill for proper contrast", () => {
+    render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const pill = screen.getByText("Email")
+    expect(pill.className).toMatch(/\bbg-foreground\/5\b/)
+    expect(pill.className).toMatch(/\btext-foreground\/80\b/)
+  })
+
+  it("renders the response count in font-mono (Mono Rule)", () => {
+    const withResponses = { ...field, responseCount: 7 }
+    render(<FormBuilderFieldCard field={withResponses} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const count = screen.getByText(/7 respostas/)
+    expect(count.className).toMatch(/\bfont-mono\b/)
+    expect(count.className).not.toMatch(/\btabular-nums\b/)
+  })
 })
