@@ -120,11 +120,15 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold tracking-tight">Interessados</h2>
+          <h2 className="font-display text-2xl font-normal">Interessados</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {initialSubmissions.length === 0
               ? "Nenhum interessado cadastrado."
-              : `${initialSubmissions.length} ${initialSubmissions.length === 1 ? "interessado" : "interessados"} · ${sourceCounts.manual} ${sourceCounts.manual === 1 ? "manual" : "manuais"} · ${sourceCounts.public_form} do formulário público`}
+              : (<>
+                <span className="font-mono">{initialSubmissions.length}</span> {initialSubmissions.length === 1 ? "interessado" : "interessados"} ·{" "}
+                <span className="font-mono">{sourceCounts.manual}</span> {sourceCounts.manual === 1 ? "manual" : "manuais"} ·{" "}
+                <span className="font-mono">{sourceCounts.public_form}</span> do formulário
+              </>)}
           </p>
         </div>
         {showCreateButton && (
@@ -144,29 +148,30 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
         />
         <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
           <FilterChip active={!statusFilter} onClick={() => setStatusFilter(null)}>
-            Todos ({initialSubmissions.length})
+            Todos <span className="font-mono">({initialSubmissions.length})</span>
           </FilterChip>
           {LEAD_STAGES.map((s) => (
             <FilterChip key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)}>
-              {statusLabel(s.key)} ({counts[s.key] ?? 0})
+              {statusLabel(s.key)} <span className="font-mono">({counts[s.key] ?? 0})</span>
             </FilterChip>
           ))}
         </div>
+        <div className="h-5 w-px bg-border-hairline" aria-hidden="true" />
         <div className="flex flex-wrap gap-1" role="group" aria-label="Origem dos interessados">
           <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
-            Origem ({initialSubmissions.length})
+            Origem <span className="font-mono">({initialSubmissions.length})</span>
           </FilterChip>
           <FilterChip active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
-            Público ({sourceCounts.public_form})
+            Público <span className="font-mono">({sourceCounts.public_form})</span>
           </FilterChip>
           <FilterChip active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
-            Manual ({sourceCounts.manual})
+            Manual <span className="font-mono">({sourceCounts.manual})</span>
           </FilterChip>
         </div>
         {filtered.length > 0 && (
           <>
-            <Button type="button" variant="ghost" size="sm" onClick={selectAllVisible}>
-              Selecionar todos visíveis ({Math.min(filtered.length, BULK_SELECTION_MAX)})
+            <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
+              Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
             </Button>
             {filtered.length > BULK_SELECTION_MAX && (
               <span className="text-xs text-muted-foreground">
@@ -247,7 +252,7 @@ function FilterChip({
       size="sm"
       onClick={onClick}
       aria-pressed={active}
-      className={active ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}
+      className={active ? "bg-foreground text-background font-medium" : "text-muted-foreground"}
     >
       {children}
     </Button>

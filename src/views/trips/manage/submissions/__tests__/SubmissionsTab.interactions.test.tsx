@@ -231,7 +231,14 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "sub-1" })]}
       />
     )
-    expect(screen.getByText(/1 interessado · 0 manuais · 1 do formulário público/i)).toBeInTheDocument()
+    expect(
+      screen.getByText((_content, element) => {
+        return (
+          element?.tagName === "P" &&
+          /1 interessado\b.*\b1 do formulário/i.test(element.textContent ?? "")
+        )
+      })
+    ).toBeInTheDocument()
     rerender(
       <SubmissionsTab
         {...baseProps}
@@ -241,7 +248,14 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    expect(screen.getByText(/2 interessados · 0 manuais · 2 do formulário público/i)).toBeInTheDocument()
+    expect(
+      screen.getByText((_content, element) => {
+        return (
+          element?.tagName === "P" &&
+          /2 interessados\b.*\b2 do formulário/i.test(element.textContent ?? "")
+        )
+      })
+    ).toBeInTheDocument()
   })
 
   it("mounts the ManualLeadDrawer with formFields when 'Adicionar interessado' is clicked", async () => {
@@ -377,7 +391,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/3 selecionados/i)).toBeInTheDocument()
     const checkboxes = screen.getAllByRole("checkbox")
     expect(checkboxes).toHaveLength(3)
@@ -402,7 +416,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/2 selecionados/i)).toBeInTheDocument()
     fireEvent.input(screen.getByPlaceholderText(/buscar por nome ou email/i), {
       target: { value: "alice" },
@@ -424,7 +438,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/2 selecionados/i)).toBeInTheDocument()
     // statusLabel("won") renderiza como "Ganho". Escopo ao grupo "Status"
     // para não colidir com o botão "Marcar como Ganho" da action bar.
@@ -440,10 +454,10 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "s1" })]}
       />
     )
-    expect(screen.getByRole("button", { name: /selecionar todos visíveis/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /selecionar todos/i })).toBeInTheDocument()
     rerender(<SubmissionsTab {...baseProps} />)
     expect(
-      screen.queryByRole("button", { name: /selecionar todos visíveis/i })
+      screen.queryByRole("button", { name: /selecionar todos/i })
     ).not.toBeInTheDocument()
   })
 
@@ -471,7 +485,7 @@ describe("<SubmissionsTab />", () => {
       }),
     )
     render(<SubmissionsTab {...baseProps} initialSubmissions={many} />)
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/200 selecionados/i)).toBeInTheDocument()
   })
 
@@ -484,7 +498,7 @@ describe("<SubmissionsTab />", () => {
     )
     render(<SubmissionsTab {...baseProps} initialSubmissions={many} />)
     expect(
-      screen.getByRole("button", { name: /selecionar todos visíveis \(200\)/i }),
+      screen.getByRole("button", { name: /selecionar todos \(200\)/i }),
     ).toBeInTheDocument()
   })
 
@@ -495,7 +509,7 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "s1" }), makeSubmission({ id: "s2" })]}
       />,
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     const bar = screen.getByRole("region", { name: /ações em massa/i })
     expect(within(bar).getByText(/2 selecionados/i)).toBeInTheDocument()
   })
@@ -514,7 +528,7 @@ describe("<SubmissionsTab />", () => {
     // "Selecionar todos visíveis" lives in the toolbar (outside the
     // action bar). Click via a generic selector to stay decoupled from
     // the count-as-label phrasing.
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     // The action bar's buttons live inside a `role="region"`; scoping
     // prevents matching the toolbar's status chips.
     fireEvent.click(
