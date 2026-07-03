@@ -80,7 +80,18 @@ export function FormBuilderFieldCard({
       {...sortable.listeners}
     >
       <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-medium">{field.label || "Sem rótulo"}</span>
+        {field.label && field.label !== "Sem rótulo" ? (
+          <span className="truncate text-sm font-medium">{field.label}</span>
+        ) : (
+          <>
+            <span className="truncate text-sm font-medium italic text-muted-foreground">
+              Sem rótulo
+            </span>
+            <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              clique para renomear
+            </span>
+          </>
+        )}
         {field.is_required && <RequiredIndicator />}
         {field.responseCount !== undefined && field.responseCount > 0 && (
           <span className="shrink-0 text-xs font-mono text-muted-foreground">

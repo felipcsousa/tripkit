@@ -156,7 +156,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             </FilterChip>
           ))}
         </div>
-        <div className="h-5 w-px bg-border-hairline" aria-hidden="true" />
+        <div className="hidden md:block h-5 w-px bg-border-hairline" aria-hidden="true" />
         <div className="flex flex-wrap gap-1" role="group" aria-label="Fonte dos interessados">
           <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
             Fonte <span className="font-mono">({initialSubmissions.length})</span>
