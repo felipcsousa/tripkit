@@ -141,4 +141,55 @@ describe("SubmissionRow", () => {
     )
     expect(screen.getByRole("button", { name: /mais ações/i })).toBeInTheDocument()
   })
+
+  it("applies the terracota left-border + soft tint for lost leads", () => {
+    const { container } = render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, status: "lost" }}
+        tripId="trip-1"
+        onOpen={() => {}}
+      />,
+    )
+    const row = container.querySelector('[data-status="lost"]') as HTMLElement
+    expect(row).not.toBeNull()
+    expect(row.className).toMatch(/border-accent-terracota-line/)
+    expect(row.className).toMatch(/bg-accent-terracota-soft/)
+  })
+
+  it("applies the primary left-border for new leads needing action", () => {
+    const { container } = render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, status: "new" }}
+        tripId="trip-1"
+        onOpen={() => {}}
+      />,
+    )
+    const row = container.querySelector('[data-status="new"]') as HTMLElement
+    expect(row.className).toMatch(/border-primary/)
+  })
+
+  it("recedes won leads with reduced opacity", () => {
+    const { container } = render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, status: "won" }}
+        tripId="trip-1"
+        onOpen={() => {}}
+      />,
+    )
+    const row = container.querySelector('[data-status="won"]') as HTMLElement
+    expect(row.className).toMatch(/opacity-70/)
+  })
+
+  it("renders the custom-field count in mono per the design system", () => {
+    const { container } = render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, custom_field_values: { a: 1 } }}
+        tripId="trip-1"
+        onOpen={() => {}}
+      />,
+    )
+    const pill = screen.getByText(/1 custom/)
+    expect(pill.className).toMatch(/font-mono/)
+    void container
+  })
 })
