@@ -9,7 +9,6 @@ import {
   formatLocalDate,
   formatBRLFromCents,
   formatBRLFromCentsParts,
-  isSameMonthAs,
 } from "@/lib/format"
 import { ReceivablesHero } from "./_components/receivables-hero"
 import { ReceivablesList } from "./_components/receivables-list"
@@ -60,24 +59,14 @@ export default async function ReceivablesPage() {
     new Date(`${monthStart}T00:00:00`)
   )
 
-  let pendingThisMonth = 0
-  let overdueCount = 0
-  for (const r of receivables) {
-    if (r.effective_status === "pending" && isSameMonthAs(r.due_date, today)) {
-      pendingThisMonth++
-    } else if (r.effective_status === "overdue") {
-      overdueCount++
-    }
-  }
-
   const toReceive = formatBRLFromCentsParts(kpis.toReceiveThisMonthCents)
 
   const heroContext =
-    pendingThisMonth === 0
+    kpis.pendingCount === 0
       ? "Nenhuma parcela prevista para este mês."
-      : `${pendingThisMonth} ${
-          pendingThisMonth === 1 ? "parcela prevista" : "parcelas previstas"
-        } · ${overdueCount === 0 ? "nenhuma em atraso" : `${overdueCount} em atraso`}`
+      : `${kpis.pendingCount} ${
+          kpis.pendingCount === 1 ? "parcela prevista" : "parcelas previstas"
+        } · ${kpis.overdueCount === 0 ? "nenhuma em atraso" : `${kpis.overdueCount} em atraso`}`
 
   return (
     <div className="space-y-6 md:space-y-7">

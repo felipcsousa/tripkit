@@ -5,6 +5,11 @@ import { InsightCallout } from "@/components/ui/insight-callout"
 import { CopyLinkButton } from "@/components/trips/copy-link-button"
 import { formatBRLFromCents } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import {
+  type TripGroupStatus,
+  TRIP_STATUS_NEXT_STEPS,
+  TRIP_STATUS_SHOW_SHARE_LINK,
+} from "@/domains/trips"
 
 export type DistributionRow = {
   label: string
@@ -13,25 +18,11 @@ export type DistributionRow = {
   motivo?: string
 }
 
-export type TripStatus =
-  | "draft" | "capturing" | "negotiating" | "attention" | "confirmed" | "closed"
-
-const NEXT_STEPS_COPY: Record<TripStatus, string> = {
-  draft: "Adicione campos personalizados ao formulário público e clique em Publicar quando estiver pronto.",
-  capturing: "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse.",
-  negotiating: "Você tem interessados em negociação. Programe follow-ups para converter em vendas.",
-  attention: "Esta viagem precisa de atenção. Revise os interessados e tome uma ação.",
-  confirmed: "Viagem confirmada! Gerencie os viajantes e acompanhe os pagamentos.",
-  closed: "Esta viagem está encerrada. O histórico fica disponível para consulta.",
-}
-
-const SHOW_SHARE_LINK: Set<TripStatus> = new Set(["capturing", "negotiating", "attention", "confirmed"])
-
 export type TripSummaryTabProps = {
   tripName: string
   destination: string
   statusLabel: string
-  status: TripStatus
+  status: TripGroupStatus
   totalSpots: number
   slotsFilled: number
   pricePerPersonCents: number
@@ -64,8 +55,8 @@ export function TripSummaryTab({
   const totalInteressados = distribution.reduce((sum, d) => sum + d.count, 0)
   const ganhoCount = distribution.find((d) => d.label === "Ganho")?.count ?? 0
   const vagasRestantes = Math.max(0, totalSpots - slotsFilled)
-  const canShareLink = SHOW_SHARE_LINK.has(status)
-  const nextStepsDescription = NEXT_STEPS_COPY[status]
+  const canShareLink = TRIP_STATUS_SHOW_SHARE_LINK[status]
+  const nextStepsDescription = TRIP_STATUS_NEXT_STEPS[status]
 
   return (
     <>

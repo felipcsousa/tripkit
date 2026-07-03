@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest"
 import { render, cleanup } from "@testing-library/react"
+import type { TripGroupStatus } from "@/domains/trips"
 import { TripSummaryTab } from "../trip-summary-tab"
 
 afterEach(() => cleanup())
