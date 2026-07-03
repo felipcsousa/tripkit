@@ -114,7 +114,7 @@ export function TripSummaryTab({
       {/* Distribuição por status */}
       <section className="border-t border-border-hairline py-8 md:py-10">
         <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-normal">Distribuição por status</h2>
+          <h2 className="font-display text-xl font-normal">Distribuição por status</h2>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{totalInteressados}</span> interessados ·{" "}
             <span className="font-mono">{ganhoCount}</span> ativos

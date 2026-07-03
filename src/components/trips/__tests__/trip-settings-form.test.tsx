@@ -121,12 +121,14 @@ describe("TripSettingsForm uses design-system submit control", () => {
     useActionStateMock.mockReset()
   })
 
-  it("renders the submit button with the default button variant classes", () => {
+  it("renders the submit button with the dark button variant classes", () => {
     useActionStateMock.mockReturnValue([null, vi.fn(), false])
     render(<TripSettingsForm trip={baseTrip} isPublished={false} action={vi.fn() as never} />)
     const submitButton = screen.getByRole("button", { name: /salvar alterações/i })
     const className = submitButton.className
-    const variantClasses = buttonVariants({ variant: "default" }).split(/\s+/).filter(Boolean)
+    // Saving is a reactive action, not creation — use Button.dark per
+    // the design system's One Voice Rule (yellow = create, dark = react).
+    const variantClasses = buttonVariants({ variant: "dark" }).split(/\s+/).filter(Boolean)
     for (const cls of variantClasses) {
       expect(className).toContain(cls)
     }

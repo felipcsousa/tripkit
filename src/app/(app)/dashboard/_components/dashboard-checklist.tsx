@@ -15,7 +15,7 @@ export function DashboardChecklist({ title, steps }: DashboardChecklistProps) {
   return (
     <section className="border-t border-border-hairline py-8 md:py-10">
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="font-display text-2xl font-normal">{title}</h2>
+        <h2 className="font-display text-xl font-normal">{title}</h2>
         <span className="text-xs text-muted-foreground">
           <span className="font-mono">{completed}</span> de{" "}
           <span className="font-mono">{steps.length}</span> concluído

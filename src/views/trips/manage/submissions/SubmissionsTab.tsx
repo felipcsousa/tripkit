@@ -120,7 +120,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-2xl font-normal">Interessados</h2>
+          <h2 className="font-display text-xl font-normal">Interessados</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {initialSubmissions.length === 0
               ? "Nenhum interessado cadastrado."

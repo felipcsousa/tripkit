@@ -7,7 +7,6 @@ import { brlToCents } from "@/lib/brl"
 import { Button } from "@/components/ui/button"
 import { CurrencyInput } from "@/components/ui/currency-input"
 import { Input, Textarea } from "@/components/ui/input"
-import { RequiredIndicator } from "@/components/ui/required-indicator"
 
 type UpdateActionState = { error?: string; values?: Record<string, string> } | null
 type UpdateAction = (_prev: UpdateActionState, formData: FormData) => Promise<UpdateActionState>
@@ -52,46 +51,46 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
       )}
 
       <section className="border-t border-border-hairline pt-8">
-        <h2 className="font-display text-2xl font-normal mb-6">Identificação</h2>
+        <h2 className="font-display text-xl font-normal mb-5">Identificação</h2>
         <div className="space-y-5 max-w-2xl">
           <div>
             <label htmlFor="name" className={labelClass}>
-              Nome do grupo<RequiredIndicator className="ml-1" />
+              Nome do grupo <span className="text-destructive ml-0.5" aria-label="obrigatório">*</span>
             </label>
-            <Input id="name" name="name" defaultValue={v?.name ?? trip.name} minLength={2} maxLength={120} />
+            <Input id="name" name="name" variant="editorial" defaultValue={v?.name ?? trip.name} minLength={2} maxLength={120} />
           </div>
           <div>
             <label htmlFor="destination" className={labelClass}>
-              Destino<RequiredIndicator className="ml-1" />
+              Destino <span className="text-destructive ml-0.5" aria-label="obrigatório">*</span>
             </label>
-            <Input id="destination" name="destination" defaultValue={v?.destination ?? trip.destination} minLength={2} maxLength={120} />
+            <Input id="destination" name="destination" variant="editorial" defaultValue={v?.destination ?? trip.destination} minLength={2} maxLength={120} />
           </div>
         </div>
       </section>
 
       <section className="border-t border-border-hairline pt-8">
-        <h2 className="font-display text-2xl font-normal mb-6">Período e capacidade</h2>
+        <h2 className="font-display text-xl font-normal mb-5">Período e capacidade</h2>
         <div className="space-y-5 max-w-2xl">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="departureDate" className={labelClass}>
-                Data de ida<RequiredIndicator className="ml-1" />
+                Data de ida <span className="text-destructive ml-0.5" aria-label="obrigatório">*</span>
               </label>
-              <Input id="departureDate" name="departureDate" type="date" defaultValue={v?.departureDate ?? trip.departure_date} />
+              <Input id="departureDate" variant="editorial" name="departureDate" type="date" defaultValue={v?.departureDate ?? trip.departure_date} />
             </div>
             <div>
               <label htmlFor="returnDate" className={labelClass}>
-                Data de volta<RequiredIndicator className="ml-1" />
+                Data de volta <span className="text-destructive ml-0.5" aria-label="obrigatório">*</span>
               </label>
-              <Input id="returnDate" name="returnDate" type="date" defaultValue={v?.returnDate ?? trip.return_date} />
+              <Input id="returnDate" variant="editorial" name="returnDate" type="date" defaultValue={v?.returnDate ?? trip.return_date} />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="totalSpots" className={labelClass}>
-                Vagas totais<RequiredIndicator className="ml-1" />
+                Vagas totais <span className="text-destructive ml-0.5" aria-label="obrigatório">*</span>
               </label>
-              <Input id="totalSpots" name="totalSpots" type="number" min={1} defaultValue={v?.totalSpots ?? trip.total_spots} />
+              <Input id="totalSpots" variant="editorial" name="totalSpots" type="number" min={1} defaultValue={v?.totalSpots ?? trip.total_spots} />
             </div>
             <div>
               <label htmlFor="pricePerPerson" className={labelClass}>
@@ -104,7 +103,8 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
                 onChange={setTypedPriceCents}
                 placeholder="0,00"
                 wrapperClassName="relative"
-                inputClassName="pl-10"
+                inputClassName="pl-8"
+                variant="editorial"
               />
             </div>
           </div>
@@ -112,25 +112,25 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
       </section>
 
       <section className="border-t border-border-hairline pt-8">
-        <h2 className="font-display text-2xl font-normal mb-6">Conteúdo público</h2>
+        <h2 className="font-display text-xl font-normal mb-5">Conteúdo público</h2>
         <div className="space-y-5 max-w-2xl">
           <div>
             <label htmlFor="coverImageUrl" className={labelClass}>
               URL da imagem de capa (opcional)
             </label>
-            <Input id="coverImageUrl" name="coverImageUrl" type="url" defaultValue={v?.coverImageUrl ?? trip.cover_image_url ?? ""} placeholder="https://exemplo.com/imagem.jpg" />
+            <Input id="coverImageUrl" variant="editorial" name="coverImageUrl" type="url" defaultValue={v?.coverImageUrl ?? trip.cover_image_url ?? ""} placeholder="https://exemplo.com/imagem.jpg" />
           </div>
           <div>
             <label htmlFor="publicDescription" className={labelClass}>
               Descrição pública (opcional)
             </label>
-            <Textarea id="publicDescription" name="publicDescription" defaultValue={v?.publicDescription ?? trip.public_description ?? ""} maxLength={2000} rows={4} />
+            <Textarea id="publicDescription" variant="editorial" name="publicDescription" defaultValue={v?.publicDescription ?? trip.public_description ?? ""} maxLength={2000} rows={4} />
           </div>
           <div>
             <label htmlFor="interestDeadline" className={labelClass}>
               Prazo para manifestações (opcional)
             </label>
-            <Input id="interestDeadline" name="interestDeadline" type="date" defaultValue={v?.interestDeadline ?? trip.interest_deadline ?? ""} />
+            <Input id="interestDeadline" variant="editorial" name="interestDeadline" type="date" defaultValue={v?.interestDeadline ?? trip.interest_deadline ?? ""} />
           </div>
         </div>
       </section>
@@ -146,7 +146,7 @@ export function TripSettingsForm({ trip, isPublished, action }: Props) {
       )}
 
       <div className="flex justify-end pt-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" variant="dark" disabled={pending}>
           {pending ? "Salvando…" : "Salvar alterações"}
         </Button>
       </div>

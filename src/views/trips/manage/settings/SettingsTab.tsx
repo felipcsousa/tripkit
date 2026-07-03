@@ -12,22 +12,19 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
-    <div>
-      <section className="border-t border-border-hairline py-8 md:py-10">
-        <h2 className="font-display text-2xl font-normal">Editar viagem</h2>
-      </section>
+    <div className="space-y-10">
       <TripSettingsForm
         trip={trip}
         isPublished={isPublished}
         action={updateTripGroupAction.bind(null, trip.id)}
       />
-      <section className="border-t border-border-hairline py-8 md:py-10">
-        <h2 className="font-display text-2xl font-normal text-destructive">Zona de perigo</h2>
+      <section className="border-t border-border-hairline pt-8 md:pt-10">
+        <h2 className="font-display text-xl font-normal text-destructive">Zona de perigo</h2>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
           Excluir a viagem a remove da sua lista. O histórico de submissões é preservado internamente.
         </p>
         {confirmingDelete ? (
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2">
             <Button
               variant="destructive-solid"
               onClick={async () => { await softDeleteTripGroupAction(trip.id) }}
@@ -39,7 +36,11 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
             </Button>
           </div>
         ) : (
-          <Button variant="destructive" onClick={() => setConfirmingDelete(true)}>
+          <Button
+            variant="link"
+            className="mt-3 px-0 text-destructive hover:text-destructive"
+            onClick={() => setConfirmingDelete(true)}
+          >
             <Trash2 className="size-3.5" /> Excluir viagem
           </Button>
         )}

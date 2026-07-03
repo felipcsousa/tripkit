@@ -33,7 +33,7 @@ export function DashboardTripsPipeline({
     <section className="grid grid-cols-1 gap-8 border-t border-border-hairline py-8 md:grid-cols-[1.5fr_1fr] md:gap-12 md:py-10">
       <div>
         <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-normal">Suas viagens</h2>
+          <h2 className="font-display text-xl font-normal">Suas viagens</h2>
           <Link
             href="/trips"
             className="text-xs text-foreground underline underline-offset-4"
