@@ -7,6 +7,7 @@ type PageHeaderProps = {
   secondaryAction?: React.ReactNode
   meta?: React.ReactNode
   hidePrimaryAction?: boolean
+  editorial?: boolean
 }
 
 export function PageHeader({
@@ -16,14 +17,19 @@ export function PageHeader({
   secondaryAction,
   meta,
   hidePrimaryAction = false,
+  editorial = false,
 }: PageHeaderProps) {
   const showPrimaryAction = !hidePrimaryAction && primaryAction !== undefined
   const hasActions = showPrimaryAction || secondaryAction !== undefined
 
+  const titleClassName = editorial
+    ? "font-display text-5xl font-normal tracking-tight"
+    : "text-2xl font-semibold tracking-tight"
+
   return (
     <header className="flex flex-wrap items-start justify-between gap-3 md:gap-4">
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className={titleClassName}>{title}</h1>
         {description !== undefined && (
           <p className="mt-1 text-sm text-muted-foreground max-w-2xl">{description}</p>
         )}
