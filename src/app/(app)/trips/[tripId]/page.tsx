@@ -42,6 +42,7 @@ export default async function TripOverviewPage({ params }: {
       tripName={trip.name}
       destination={trip.destination}
       statusLabel={tripGroupStatusLabel(trip.status)}
+      status={trip.status}
       totalSpots={trip.total_spots}
       slotsFilled={stats.partySizeSum}
       pricePerPersonCents={trip.price_per_person_cents}
@@ -51,7 +52,6 @@ export default async function TripOverviewPage({ params }: {
       perdidosMotivoLabel={perdidosMotivoLabel}
       distribution={distribution}
       publicHref={publicHref}
-      isDraft={trip.status === "draft"}
     />
   )
 }

@@ -9,6 +9,7 @@ const props = {
   tripName: "BATATA COM ARROZ",
   destination: "araguari",
   statusLabel: "Captando",
+  status: "capturing" as const,
   totalSpots: 20,
   slotsFilled: 10,
   pricePerPersonCents: 4131241,
@@ -24,7 +25,6 @@ const props = {
     { label: "Perdido", count: 7, motivo: "preço" },
   ],
   publicHref: "/f/batata-agency/batata",
-  isDraft: false,
 }
 
 describe("TripSummaryTab", () => {
@@ -68,5 +68,30 @@ describe("TripSummaryTab", () => {
       b.className.includes("bg-accent-terracota")
     )
     expect(perdidoBar).toBeTruthy()
+  })
+
+  it("shows 'Compartilhar link público' for capturing status", () => {
+    const { getByText } = render(<TripSummaryTab {...props} status="capturing" />)
+    expect(getByText("Compartilhar link público")).toBeTruthy()
+  })
+
+  it("hides 'Compartilhar link público' for closed status", () => {
+    const { queryByText } = render(<TripSummaryTab {...props} status="closed" />)
+    expect(queryByText("Compartilhar link público")).toBeNull()
+  })
+
+  it("hides 'Compartilhar link público' for draft status", () => {
+    const { queryByText } = render(<TripSummaryTab {...props} status="draft" />)
+    expect(queryByText("Compartilhar link público")).toBeNull()
+  })
+
+  it("shows publish CTA for draft status", () => {
+    const { getByText } = render(<TripSummaryTab {...props} status="draft" />)
+    expect(getByText("Publicar viagem")).toBeTruthy()
+  })
+
+  it("shows 'Viagem encerrada' copy for closed status", () => {
+    const { container } = render(<TripSummaryTab {...props} status="closed" />)
+    expect(container.textContent).toMatch(/encerrada|conclu/i)
   })
 })

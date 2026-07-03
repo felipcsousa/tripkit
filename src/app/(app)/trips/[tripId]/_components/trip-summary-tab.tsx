@@ -13,10 +13,25 @@ export type DistributionRow = {
   motivo?: string
 }
 
+export type TripStatus =
+  | "draft" | "capturing" | "negotiating" | "attention" | "confirmed" | "closed"
+
+const NEXT_STEPS_COPY: Record<TripStatus, string> = {
+  draft: "Adicione campos personalizados ao formulário público e clique em Publicar quando estiver pronto.",
+  capturing: "Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse.",
+  negotiating: "Você tem interessados em negociação. Programe follow-ups para converter em vendas.",
+  attention: "Esta viagem precisa de atenção. Revise os interessados e tome uma ação.",
+  confirmed: "Viagem confirmada! Gerencie os viajantes e acompanhe os pagamentos.",
+  closed: "Esta viagem está encerrada. O histórico fica disponível para consulta.",
+}
+
+const SHOW_SHARE_LINK: Set<TripStatus> = new Set(["capturing", "negotiating", "attention", "confirmed"])
+
 export type TripSummaryTabProps = {
   tripName: string
   destination: string
   statusLabel: string
+  status: TripStatus
   totalSpots: number
   slotsFilled: number
   pricePerPersonCents: number
@@ -26,13 +41,13 @@ export type TripSummaryTabProps = {
   perdidosMotivoLabel: string | null
   distribution: DistributionRow[]
   publicHref: string
-  isDraft: boolean
 }
 
 export function TripSummaryTab({
   tripName,
   destination,
   statusLabel,
+  status,
   totalSpots,
   slotsFilled,
   pricePerPersonCents,
@@ -42,7 +57,6 @@ export function TripSummaryTab({
   perdidosMotivoLabel,
   distribution,
   publicHref,
-  isDraft,
 }: TripSummaryTabProps) {
   const ocupacaoPct =
     totalSpots > 0 ? Math.round((slotsFilled / totalSpots) * 100) : 0
@@ -50,10 +64,8 @@ export function TripSummaryTab({
   const totalInteressados = distribution.reduce((sum, d) => sum + d.count, 0)
   const ganhoCount = distribution.find((d) => d.label === "Ganho")?.count ?? 0
   const vagasRestantes = Math.max(0, totalSpots - slotsFilled)
-
-  const nextStepsDescription = isDraft
-    ? `Adicione campos personalizados ao formulário público e clique em Publicar quando estiver pronto.`
-    : `Sua viagem está captando. Compartilhe o link público para receber manifestações de interesse.`
+  const canShareLink = SHOW_SHARE_LINK.has(status)
+  const nextStepsDescription = NEXT_STEPS_COPY[status]
 
   return (
     <>
@@ -186,19 +198,26 @@ export function TripSummaryTab({
             )}
           </p>
           <div className="mt-4 flex flex-wrap gap-2.5">
-            {!isDraft && (
+            {status === "draft" && (
+              <Button render={<Link href={`${publicHref}/../../settings`} />}>
+                Publicar viagem
+              </Button>
+            )}
+            {canShareLink && (
               <Button render={<Link href={publicHref} />}>
                 Compartilhar link público
               </Button>
             )}
-            <Button
-              variant="outline"
-              render={
-                <a href={publicHref} target="_blank" rel="noopener noreferrer" />
-              }
-            >
-              Ver formulário
-            </Button>
+            {status !== "draft" && (
+              <Button
+                variant="outline"
+                render={
+                  <a href={publicHref} target="_blank" rel="noopener noreferrer" />
+                }
+              >
+                Ver formulário
+              </Button>
+            )}
           </div>
         </div>
 
@@ -255,9 +274,13 @@ export function TripSummaryTab({
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Link público
               </p>
-              {isDraft ? (
+              {status === "draft" ? (
                 <p className="mt-2 text-sm text-muted-foreground">
                   Disponível após publicar.
+                </p>
+              ) : status === "closed" ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Link desativado (viagem encerrada).
                 </p>
               ) : (
                 <div className="mt-2 space-y-2">
