@@ -1,6 +1,8 @@
 import type { DashboardData, DashboardTrip } from "@/domains/dashboard"
 import { buildOnboardingSteps } from "@/domains/dashboard"
 import { lossReasonLabel } from "@/domains/leads"
+import { tripGroupStatusLabel } from "@/domains/trips"
+import { formatBRLFromCentsParts, formatBRLCompact } from "@/lib/format"
 import { InsightCallout } from "@/components/ui/insight-callout"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -12,37 +14,9 @@ import {
   type PipelineBar,
 } from "./dashboard-trips-pipeline"
 
-const TRIP_STATUS_LABELS: Record<DashboardTrip["status"], string> = {
-  capturing: "Captando",
-  negotiating: "Em negociação",
-  attention: "Atenção",
-  confirmed: "Confirmada",
-  draft: "Rascunho",
-  closed: "Encerrada",
-}
-
-/** Splits a cents value into a whole-reais display value and a `,cc` suffix. */
-function formatBRLWhole(cents: number): { value: string; suffix: string } {
-  const reais = cents / 100
-  const integerPart = Math.floor(reais)
-  const decimals = Math.round((reais - integerPart) * 100)
-  return {
-    value: `R$ ${integerPart.toLocaleString("pt-BR")}`,
-    suffix: `,${String(decimals).padStart(2, "0")}`,
-  }
-}
-
-/** Compact currency for pipeline bars: R$ 800k / R$ 0. */
-function formatBRLCompact(cents: number): string {
-  const reais = cents / 100
-  if (reais <= 0) return "R$ 0"
-  if (reais >= 1000) return `R$ ${Math.round(reais / 1000)}k`
-  return `R$ ${Math.round(reais)}`
-}
-
 function buildHeroProps(data: DashboardData) {
   const { monthlyRevenueCents, leadConversionRate, newLeads } = data.metrics
-  const { value, suffix } = formatBRLWhole(monthlyRevenueCents)
+  const { value, suffix } = formatBRLFromCentsParts(monthlyRevenueCents)
 
   const installments = data.upcomingInstallments
   const firstTripName =
@@ -107,7 +81,7 @@ function buildTrips(data: DashboardData): TripRow[] {
     slotsTotal: t.totalSpots,
     slotsFilled: t.filledSpots,
     revenue: t.revenue,
-    statusLabel: TRIP_STATUS_LABELS[t.status],
+    statusLabel: tripGroupStatusLabel(t.status),
   }))
 }
 

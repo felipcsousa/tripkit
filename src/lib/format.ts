@@ -37,6 +37,36 @@ export function formatBRLFromCents(cents: number): string {
 }
 
 /**
+ * Split a cents value into a whole-reais display value and the trailing
+ * `,cc` suffix, so the hero metric can render the decimals muted.
+ *
+ * Example: `48000000` → `{ value: "R$ 480.000", suffix: ",00" }`
+ *
+ * Uses manual integer/decimal split (not Intl currency format) so output
+ * is stable in jsdom and other environments without full ICU data.
+ */
+export function formatBRLFromCentsParts(cents: number): { value: string; suffix: string } {
+  const reais = cents / 100
+  const integerPart = Math.floor(reais)
+  const decimals = Math.round((reais - integerPart) * 100)
+  return {
+    value: `R$ ${integerPart.toLocaleString("pt-BR")}`,
+    suffix: `,${String(decimals).padStart(2, "0")}`,
+  }
+}
+
+/**
+ * Compact currency for bar charts and inline labels: `R$ 800k` / `R$ 0`.
+ * Rounds to the nearest thousand reais when ≥ R$ 1.000.
+ */
+export function formatBRLCompact(cents: number): string {
+  const reais = cents / 100
+  if (reais <= 0) return "R$ 0"
+  if (reais >= 1000) return `R$ ${Math.round(reais / 1000)}k`
+  return `R$ ${Math.round(reais)}`
+}
+
+/**
  * Backwards-compatible alias for `formatBRLFromReais`. Existing call
  * sites continue to work; new code should call the explicit
  * `formatBRLFromCents` / `formatBRLFromReais` variant.

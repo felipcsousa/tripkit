@@ -8,6 +8,7 @@ import {
   APP_TIME_ZONE,
   formatLocalDate,
   formatBRLFromCents,
+  formatBRLFromCentsParts,
   isSameMonthAs,
 } from "@/lib/format"
 import { ReceivablesHero } from "./_components/receivables-hero"
@@ -19,17 +20,6 @@ export const metadata: Metadata = {
 }
 
 const monthNameFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long" })
-
-/**
- * Split a formatted BRL string into its integer part and the trailing ",cc"
- * suffix so the hero metric can render the decimals muted, per the design
- * system's Hero Metric convention.
- */
-function splitDecimal(formatted: string): { value: string; suffix: string } {
-  const idx = formatted.lastIndexOf(",")
-  if (idx === -1) return { value: formatted, suffix: "" }
-  return { value: formatted.slice(0, idx), suffix: formatted.slice(idx) }
-}
 
 export default async function ReceivablesPage() {
   const agencyId = await getCurrentAgencyId()
@@ -80,9 +70,7 @@ export default async function ReceivablesPage() {
     }
   }
 
-  const toReceive = splitDecimal(
-    formatBRLFromCents(kpis.toReceiveThisMonthCents)
-  )
+  const toReceive = formatBRLFromCentsParts(kpis.toReceiveThisMonthCents)
 
   const heroContext =
     pendingThisMonth === 0
