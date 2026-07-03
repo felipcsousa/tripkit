@@ -157,9 +157,9 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
           ))}
         </div>
         <div className="h-5 w-px bg-border-hairline" aria-hidden="true" />
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Origem dos interessados">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Fonte dos interessados">
           <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
-            Origem <span className="font-mono">({initialSubmissions.length})</span>
+            Fonte <span className="font-mono">({initialSubmissions.length})</span>
           </FilterChip>
           <FilterChip active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
             Público <span className="font-mono">({sourceCounts.public_form})</span>

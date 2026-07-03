@@ -208,7 +208,7 @@ describe("<SubmissionsTab />", () => {
     expect(lastCall?.submissionId).toBe("sub-x")
   })
 
-  it("renders the 'Origem' counts in the source chips", () => {
+  it("renders the 'Fonte' counts in the source chips", () => {
     render(
       <SubmissionsTab
         {...baseProps}
@@ -219,7 +219,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    expect(screen.getByRole("button", { name: /origem \(3\)/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /fonte \(3\)/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
   })
@@ -274,7 +274,7 @@ describe("<SubmissionsTab />", () => {
       />
     )
     const statusGroup = container.querySelector('[role="group"][aria-label="Status"]')
-    const sourceGroup = container.querySelector('[role="group"][aria-label="Origem dos interessados"]')
+    const sourceGroup = container.querySelector('[role="group"][aria-label="Fonte dos interessados"]')
     expect(statusGroup).not.toBeNull()
     expect(sourceGroup).not.toBeNull()
   })
@@ -312,7 +312,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    const sourceRow = screen.getByRole("group", { name: /origem dos interessados/i })
+    const sourceRow = screen.getByRole("group", { name: /fonte dos interessados/i })
     expect(within(sourceRow).getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
   })
 
