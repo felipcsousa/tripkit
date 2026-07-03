@@ -12,11 +12,8 @@ import { updateSubmissionStatusAction } from "@/domains/leads/actions"
 import { isActionError } from "@/domains/_shared/action-result"
 import { showError } from "@/lib/feedback"
 import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
+import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-
-function fmt(d: string) {
-  return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-}
 
 interface Props {
   submission: SubmissionWithTraveler
@@ -35,8 +32,22 @@ export function SubmissionRow({ submission, tripId, onOpen, selected = false, on
     message: `Oi ${t.full_name.split(" ")[0] ?? t.full_name}, tudo bem?`,
   })
 
+  const status = submission.status
+  const isLost = status === "lost"
+  const isNew = status === "new"
+  const isWon = status === "won"
+  const emphasizeName = isLost || isNew
+
   return (
-    <div className="flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30">
+    <div
+      data-status={status}
+      className={cn(
+        "flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30",
+        isLost && "border-l-2 border-accent-terracota-line bg-accent-terracota-soft/50 pl-3.5",
+        isNew && "border-l-2 border-primary/50 pl-3.5",
+        isWon && "opacity-70",
+      )}
+    >
       {onToggleSelect && (
         <label className="flex min-h-11 min-w-11 items-center justify-center md:min-h-9 md:min-w-9">
           <input
@@ -50,10 +61,17 @@ export function SubmissionRow({ submission, tripId, onOpen, selected = false, on
       )}
       <button onClick={() => onOpen(submission.id)} className="min-w-0 flex-1 text-left">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{t.full_name}</span>
+          <span
+            className={cn(
+              "truncate text-sm",
+              emphasizeName ? "font-semibold" : isWon ? "font-normal text-muted-foreground" : "font-medium",
+            )}
+          >
+            {t.full_name}
+          </span>
           <SubmissionStatusBadge status={submission.status} />
           {customCount > 0 && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono">
               {customCount} custom
             </span>
           )}
@@ -62,7 +80,7 @@ export function SubmissionRow({ submission, tripId, onOpen, selected = false, on
           <span>{t.email}</span>
           <span>{t.phone}</span>
           <span>{submission.party_size} pessoa{submission.party_size === 1 ? "" : "s"}</span>
-          <span>{fmt(submission.submitted_at)}</span>
+          <span className="font-mono">{formatDateTime(submission.submitted_at)}</span>
         </div>
       </button>
       <Button
