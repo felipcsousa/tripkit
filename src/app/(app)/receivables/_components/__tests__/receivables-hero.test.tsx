@@ -19,14 +19,10 @@ const props = {
 
 describe("ReceivablesHero", () => {
   it("renders hero value in mono font", () => {
-    const { getByText } = render(<ReceivablesHero {...props} />)
-    // value + suffix render together as "R$ 320.000,00" inside the mono
-    // element; use a function matcher since the text is split across a
-    // text node and the muted suffix span.
-    const valueEl = getByText(
-      (_content, node) => node?.textContent === "R$ 320.000,00"
-    )
-    expect(valueEl.className).toContain("font-mono")
+    const { getByTestId } = render(<ReceivablesHero {...props} />)
+    const valueContainer = getByTestId("hero-metric-value")
+    expect(valueContainer.textContent).toContain("R$ 320.000,00")
+    expect(valueContainer.querySelector(".font-mono")).toBeTruthy()
   })
 
   it("renders supporting stat labels", () => {
@@ -54,18 +50,14 @@ describe("ReceivablesHero", () => {
   })
 
   it("applies muted treatment when muted prop is true (zero state)", () => {
-    const { getByText } = render(<ReceivablesHero {...props} muted />)
-    const valueEl = getByText(
-      (_content, node) => node?.textContent === "R$ 320.000,00"
-    )
-    expect(valueEl.className).toContain("text-muted-foreground")
+    const { getByTestId } = render(<ReceivablesHero {...props} muted />)
+    const valueContainer = getByTestId("hero-metric-value")
+    expect(valueContainer.className).toContain("text-muted-foreground")
   })
 
   it("does not apply muted treatment by default", () => {
-    const { getByText } = render(<ReceivablesHero {...props} />)
-    const valueEl = getByText(
-      (_content, node) => node?.textContent === "R$ 320.000,00"
-    )
-    expect(valueEl.className).not.toContain("text-muted-foreground")
+    const { getByTestId } = render(<ReceivablesHero {...props} />)
+    const valueContainer = getByTestId("hero-metric-value")
+    expect(valueContainer.className).not.toContain("text-muted-foreground")
   })
 })

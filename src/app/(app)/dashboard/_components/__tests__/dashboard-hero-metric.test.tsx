@@ -45,14 +45,14 @@ describe("DashboardHeroMetric", () => {
   })
 
   it("applies muted treatment when muted prop is true (zero state)", () => {
-    const { getByText } = render(<DashboardHeroMetric {...props} muted />)
-    const value = getByText("R$ 480.000")
-    expect(value.className).toContain("text-muted-foreground")
+    const { getByTestId } = render(<DashboardHeroMetric {...props} muted />)
+    const valueContainer = getByTestId("hero-metric-value")
+    expect(valueContainer.className).toContain("text-muted-foreground")
   })
 
   it("does not apply muted treatment by default", () => {
-    const { getByText } = render(<DashboardHeroMetric {...props} />)
-    const value = getByText("R$ 480.000")
-    expect(value.className).not.toContain("text-muted-foreground")
+    const { getByTestId } = render(<DashboardHeroMetric {...props} />)
+    const valueContainer = getByTestId("hero-metric-value")
+    expect(valueContainer.className).not.toContain("text-muted-foreground")
   })
 })

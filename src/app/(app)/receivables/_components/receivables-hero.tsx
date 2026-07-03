@@ -1,5 +1,5 @@
 import * as React from "react"
-import { cn } from "@/lib/utils"
+import { HeroMetric } from "@/components/ui/hero-metric"
 
 export type ReceivablesSupportingStat = {
   label: string
@@ -27,23 +27,13 @@ export function ReceivablesHero({
   return (
     <section className="border-t border-border-hairline py-8 md:py-10">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.4fr_1fr_1fr] md:gap-12">
-        <div>
-          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            {label}
-          </div>
-          <div className={cn(
-            "font-mono mt-3 text-7xl font-medium leading-[0.95] tracking-[-0.04em] md:text-8xl",
-            muted && "text-muted-foreground"
-          )}>
-            {value}
-            {valueSuffix && (
-              <span className={cn(!muted && "text-muted-foreground")}>{valueSuffix}</span>
-            )}
-          </div>
-          <div className="font-display mt-3 max-w-md text-lg italic text-muted-foreground">
-            {context}
-          </div>
-        </div>
+        <HeroMetric
+          label={label}
+          value={value}
+          valueSuffix={valueSuffix}
+          context={context}
+          muted={muted}
+        />
         {supportingStats.map((stat) => (
           <div key={stat.label} className="md:pt-2">
             <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">

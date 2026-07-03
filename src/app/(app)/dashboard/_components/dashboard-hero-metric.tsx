@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { HeroMetric } from "@/components/ui/hero-metric"
 
 export type SupportingStat = {
   label: string
@@ -36,21 +36,13 @@ export function DashboardHeroMetric({
   return (
     <div className="grid grid-cols-1 gap-8 py-8 md:grid-cols-[1.4fr_1fr] md:gap-12 md:py-10">
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          {label}
-        </div>
-        <div className={cn(
-          "mt-3 text-7xl font-medium leading-[0.95] tracking-[-0.04em] md:text-8xl",
-          muted && "text-muted-foreground"
-        )}>
-          <span className={cn("font-mono", muted && "text-muted-foreground")}>{value}</span>
-          {valueSuffix ? (
-            <span className="font-mono text-muted-foreground/60">{valueSuffix}</span>
-          ) : null}
-        </div>
-        <div className="font-display mt-2 max-w-md text-lg italic text-muted-foreground">
-          {context}
-        </div>
+        <HeroMetric
+          label={label}
+          value={value}
+          valueSuffix={valueSuffix}
+          context={context}
+          muted={muted}
+        />
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button variant="dark" render={<Link href={darkActionHref} />}>
             {darkActionLabel}
