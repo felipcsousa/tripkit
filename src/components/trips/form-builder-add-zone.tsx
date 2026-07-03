@@ -8,9 +8,9 @@ export function FormBuilderAddZone({ onClick }: { onClick: () => void }) {
       type="button"
       data-testid="add-zone"
       onClick={onClick}
-      className="group mt-6 flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-border bg-surface-secondary px-5 py-5 text-left transition-all hover:border-foreground/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group mt-6 flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-border bg-surface-secondary px-4 py-4 text-left transition-all hover:border-foreground/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="inline-flex size-9 items-center justify-center rounded-md border border-dashed border-border bg-background text-muted-foreground transition-colors group-hover:border-foreground/30 group-hover:text-foreground">
+      <span className="inline-flex size-8 items-center justify-center rounded-md border border-dashed border-border bg-background text-muted-foreground transition-colors group-hover:border-foreground/30 group-hover:text-foreground">
         <Plus className="size-4" />
       </span>
       <span className="flex flex-col">

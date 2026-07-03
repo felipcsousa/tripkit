@@ -133,7 +133,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
         )}
       </div>
 
-      <div className="mt-6 space-y-3">
+      <div className="mt-8 space-y-3">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -193,7 +193,7 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
           </div>
         )
       ) : (
-        <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="mt-8 overflow-hidden rounded-lg border border-border bg-card">
           {filtered.map((s) => (
             <SubmissionRow
               key={s.id}
