@@ -34,6 +34,7 @@ const data = {
   },
   upcomingInstallments: [],
   isFirstRun: false,
+  wonWithoutPlanCount: 0,
 } as unknown as DashboardData
 
 describe("DashboardActiveContent — editorial composition", () => {
@@ -69,5 +70,16 @@ describe("DashboardActiveContent — editorial composition", () => {
   it("does not render the legacy card-grid panels", () => {
     expect(html).not.toContain("Grupos ativos")
     expect(html).not.toContain("Pipeline consolidado")
+  })
+
+  it("does not render won-without-plan callout when count is 0", () => {
+    expect(html).not.toContain("sem plano")
+  })
+
+  it("renders won-without-plan callout when count > 0", () => {
+    const dataWithPlans = { ...data, wonWithoutPlanCount: 2 } as unknown as DashboardData
+    const htmlWithPlans = renderToStaticMarkup(<DashboardActiveContent data={dataWithPlans} />)
+    expect(htmlWithPlans).toContain("sem plano")
+    expect(htmlWithPlans).toContain("2")
   })
 })

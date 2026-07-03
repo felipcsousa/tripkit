@@ -1,6 +1,9 @@
 import type { DashboardData, DashboardTrip } from "@/domains/dashboard"
 import { buildOnboardingSteps } from "@/domains/dashboard"
 import { lossReasonLabel } from "@/domains/leads"
+import { InsightCallout } from "@/components/ui/insight-callout"
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
 import { DashboardHeroMetric, type SupportingStat } from "./dashboard-hero-metric"
 import { DashboardChecklist } from "./dashboard-checklist"
 import {
@@ -150,6 +153,26 @@ export function DashboardActiveContent({ data }: { data: DashboardData }) {
 
   return (
     <>
+      {data.wonWithoutPlanCount > 0 && (
+        <div className="border-t border-border-hairline py-6 md:py-8">
+          <InsightCallout
+            label="Atenção · ganhos sem plano"
+            headline={
+              <>
+                <span className="font-mono not-italic">{data.wonWithoutPlanCount}</span>{" "}
+                {data.wonWithoutPlanCount === 1 ? "lead ganho" : "leads ganhos"} sem plano de pagamento.
+              </>
+            }
+            action={
+              <Button variant="dark" size="sm" render={<Link href="/receivables" />}>
+                Criar plano →
+              </Button>
+            }
+          >
+            Crie um plano pra cada lead para destravar o recebimento e acompanhar parcelas.
+          </InsightCallout>
+        </div>
+      )}
       <DashboardHeroMetric {...buildHeroProps(data)} />
       <DashboardChecklist title="Passos pra fechar o mês" steps={steps} />
       <DashboardTripsPipeline trips={buildTrips(data)} pipeline={buildPipeline(data)} />

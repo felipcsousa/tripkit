@@ -19,6 +19,7 @@ function makeData(overrides: Partial<DashboardData["metrics"]> = {}, trips: Dash
       ...overrides,
     },
     upcomingInstallments: [],
+    wonWithoutPlanCount: 0,
     isFirstRun: false,
   }
 }
