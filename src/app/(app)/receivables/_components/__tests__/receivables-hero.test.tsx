@@ -52,4 +52,20 @@ describe("ReceivablesHero", () => {
     expect(getByText("Sem pendências")).toBeTruthy()
     expect(getByText("Ainda sem confirmações")).toBeTruthy()
   })
+
+  it("applies muted treatment when muted prop is true (zero state)", () => {
+    const { getByText } = render(<ReceivablesHero {...props} muted />)
+    const valueEl = getByText(
+      (_content, node) => node?.textContent === "R$ 320.000,00"
+    )
+    expect(valueEl.className).toContain("text-muted-foreground")
+  })
+
+  it("does not apply muted treatment by default", () => {
+    const { getByText } = render(<ReceivablesHero {...props} />)
+    const valueEl = getByText(
+      (_content, node) => node?.textContent === "R$ 320.000,00"
+    )
+    expect(valueEl.className).not.toContain("text-muted-foreground")
+  })
 })

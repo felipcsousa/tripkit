@@ -80,6 +80,7 @@ function buildHeroProps(data: DashboardData) {
     label: "A receber este mês",
     value,
     valueSuffix: suffix,
+    muted: monthlyRevenueCents === 0,
     context,
     darkActionLabel: "Ver recebíveis",
     darkActionHref: "/receivables",

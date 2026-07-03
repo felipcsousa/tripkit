@@ -43,4 +43,16 @@ describe("DashboardHeroMetric", () => {
     expect(getByText("Novos interessados")).toBeTruthy()
     expect(getByText("Convide via formulário público")).toBeTruthy()
   })
+
+  it("applies muted treatment when muted prop is true (zero state)", () => {
+    const { getByText } = render(<DashboardHeroMetric {...props} muted />)
+    const value = getByText("R$ 480.000")
+    expect(value.className).toContain("text-muted-foreground")
+  })
+
+  it("does not apply muted treatment by default", () => {
+    const { getByText } = render(<DashboardHeroMetric {...props} />)
+    const value = getByText("R$ 480.000")
+    expect(value.className).not.toContain("text-muted-foreground")
+  })
 })

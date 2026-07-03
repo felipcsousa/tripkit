@@ -1,4 +1,5 @@
 import * as React from "react"
+import { cn } from "@/lib/utils"
 
 export type ReceivablesSupportingStat = {
   label: string
@@ -12,6 +13,7 @@ interface ReceivablesHeroProps {
   valueSuffix?: string
   context: React.ReactNode
   supportingStats: ReceivablesSupportingStat[]
+  muted?: boolean
 }
 
 export function ReceivablesHero({
@@ -20,6 +22,7 @@ export function ReceivablesHero({
   valueSuffix,
   context,
   supportingStats,
+  muted = false,
 }: ReceivablesHeroProps) {
   return (
     <section className="border-t border-border-hairline py-8 md:py-10">
@@ -28,10 +31,13 @@ export function ReceivablesHero({
           <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             {label}
           </div>
-          <div className="font-mono mt-3 text-7xl font-medium leading-[0.95] tracking-[-0.04em] md:text-8xl">
+          <div className={cn(
+            "font-mono mt-3 text-7xl font-medium leading-[0.95] tracking-[-0.04em] md:text-8xl",
+            muted && "text-muted-foreground"
+          )}>
             {value}
             {valueSuffix && (
-              <span className="text-muted-foreground">{valueSuffix}</span>
+              <span className={cn(!muted && "text-muted-foreground")}>{valueSuffix}</span>
             )}
           </div>
           <div className="font-display mt-3 max-w-md text-lg italic text-muted-foreground">

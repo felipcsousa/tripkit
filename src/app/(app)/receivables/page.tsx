@@ -103,6 +103,7 @@ export default async function ReceivablesPage() {
         label={`A receber este mês · ${monthName}`}
         value={toReceive.value}
         valueSuffix={toReceive.suffix}
+        muted={kpis.toReceiveThisMonthCents === 0}
         context={heroContext}
         supportingStats={[
           {
