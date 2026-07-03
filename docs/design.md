@@ -1,8 +1,13 @@
 # TripKit Design System
 
-> **Status:** Locked since cycle 2 (2026-06-12). The primitives are shipped in
-> `src/components/layouts/page-header.tsx`, `src/components/ui/panel-action-link.tsx`,
-> `src/components/ui/empty-state.tsx`, and `src/components/trips/trip-summary.tsx`.
+> **Status:** Evolving since the editorial-redesign cycle (2026-07-02).
+> The locked primitives from cycle 2 (2026-06-12) remain the floor:
+> `PageHeader`, `PanelActionLink`, `EmptyState`, `TripSummary`. The
+> editorial-redesign cycle adds a display type role, an editorial
+> `PageHeader` mode, a `Button` `dark` variant, the `InsightCallout`
+> primitive, and the Hairline Section / Hero Metric / Status Bar List
+> patterns. See
+> `docs/superpowers/specs/2026-07-02-editorial-redesign-design.md`.
 
 This document is the source of truth for the visual composition system used by
 the authenticated TripKit app. It maps product intent to concrete Tailwind
@@ -12,8 +17,19 @@ rules before introducing any new token.
 
 ## Foundation
 
-- **Typography**: Manrope. Set globally on `<html>` via `--font-sans` /
-  `--font-heading` in `globals.css`. Do not introduce a second family.
+- **Typography**: three roles, three faces.
+  - **Body** (`--font-sans`, `--font-heading`): Manrope. Set globally on
+    `<html>` via `--font-manrope` in `globals.css`. Used for all body copy,
+    labels, descriptions, button text, table cells. This is the only body
+    family — do not introduce a second body font.
+  - **Display** (`--font-display`): Fraunces. Used **only** for editorial
+    moments — `PageHeader` titles in `editorial` mode, section `<h2>`
+    titles inside redesigned screens, the Hero Metric context line, and
+    `InsightCallout` headlines. Apply via the `.font-display` utility or
+    the `PageHeader editorial` prop. Do not use Fraunces for body copy.
+  - **Mono** (`--font-mono`): Geist Mono. Used for **all numerals** —
+    currency, counts, percentages, dates, IDs. Apply via the `.font-mono`
+    utility. If it's a number, it's mono.
 - **Palette**: warm, off-white background (`#FCFAF4`), white surfaces
   (`bg-card`), and warm neutrals for surfaces, dividers, and muted text
   (`--muted`, `--surface-secondary`, `--border-subtle`, `--text-muted`,
@@ -56,6 +72,69 @@ locked composition rules.
 header links, where a 2px radius keeps the visual rest on the line. Not for
 cards, surfaces, or controls.
 
+## Editorial Patterns (added 2026-07-02)
+
+These patterns replace the card-grid habit on redesigned screens
+(Dashboard, Trip Detail Resumo, Recebimentos). They are **not** required
+on screens that have not been redesigned yet — the Panel anatomy below
+still applies to those.
+
+### Hairline Section
+
+The replacement for wrapping every section in a `Panel`. A `<section>`
+with `border-t border-border-hairline py-8 md:py-10`. Content sits
+directly on the page background; the hairline separator is the structural
+cue, not a card outline.
+
+Use Hairline Section for major scroll sections on redesigned screens.
+Reserve `Panel` for content that needs to feel like a contained unit
+(e.g. the trip detail "Status da viagem" right rail).
+
+### Hero Metric
+
+The replacement for the hero-metric card template (big number + small
+label repeated as identical cards). **One per screen**, composed inline
+inside a Hairline Section:
+
+- **Label**: `text-[10px] font-semibold uppercase tracking-[0.2em]
+  text-muted-foreground`.
+- **Value**: `.font-mono text-7xl md:text-8xl font-medium tracking-[-0.04em]`.
+  Trailing decimals (`,00`) wrap in a `text-muted-foreground` span.
+- **Context line**: `.font-display italic text-lg text-muted-foreground`.
+  Entity names inside get `<b>` weight so the eye catches the subject.
+- **Supporting stats**: smaller mono numbers in a side column, never as
+  peer cards.
+
+Only **one Hero Metric per screen**. If a second number needs to be
+visible, it lives as a smaller supporting stat in a side column or
+inline, never as a peer card.
+
+**Yellow is never used as a bar fill.** Ganho bars use `bg-foreground`,
+Perdido bars use `bg-accent-terracota`. Yellow is reserved for the
+primary CTA per the single-yellow rule above.
+
+### Insight Callout
+
+For "needs attention" content (perda analysis, ganhos sem plano). Use the
+`InsightCallout` primitive (`src/components/ui/insight-callout.tsx`).
+Terracota accent (`--accent-terracota`), reserved for **problems to react
+to**. Distinct from `--destructive` (red, for destructive actions like
+delete). The label text conveys the same meaning as the color — the
+signal is not color-only (a11y safe).
+
+### Status Bar List
+
+For distributions (e.g. "Distribuição por status"). Each row is a grid:
+`grid-cols-[140px_1fr_50px]` with label / bar / count. The bar is a
+`h-1.5` track (`bg-muted`) with a colored fill:
+
+- **Ganho**: `bg-foreground` (the brand black)
+- **Perdido**: `bg-accent-terracota`
+- **Others** (Novo, Contactado, Em negociação): `bg-muted-foreground/40`
+
+No card wrapping; rows are separated by `border-t border-border-hairline`.
+Yellow is never a bar fill.
+
 ## CTA Hierarchy
 
 `Button` (`src/components/ui/button.tsx`) is the only source for
@@ -64,9 +143,16 @@ action in the current context.
 
 - **`default` — primary action**: yellow surface
   (`bg-primary text-primary-foreground`), with `hover:bg-primary-hover` and
-  `active:bg-primary-active`. Use for the single most important action on a
-  screen, page, panel, or row. Never render two yellow primary actions in
+  `active:bg-primary-active`. Use for the single most important action on
+  a screen, page, panel, or row. Never render two yellow primary actions in
   the same context.
+- **`dark` — critical reactive action**: foreground surface
+  (`bg-foreground text-background hover:bg-foreground/90`). Reserved for
+  the single most important **reactive** CTA in a context where the yellow
+  `default` is already used for **creation** (e.g. on the Dashboard:
+  `default` is "+ Criar viagem" [creation], `dark` is "Criar plano para
+  Felipe →" [reactive, in the hero metric]). Never render yellow and dark
+  at the same priority level.
 - **`outline` — secondary action**: bordered, neutral surface
   (`border-border bg-card`), with `hover:bg-muted`. Use for the second
   action that supports the primary one (e.g. "Cancelar" next to "Salvar",
@@ -96,6 +182,11 @@ against the single-primary rule.
 may live.
 
 - **Title**: `text-2xl font-semibold tracking-tight`. Renders as `<h1>`.
+- **Editorial mode** (`editorial` prop): when true, title renders as
+  `font-display text-5xl font-normal tracking-tight` (Fraunces) instead of
+  the default `text-2xl font-semibold tracking-tight` (Manrope). Use on
+  redesigned screens (Dashboard, Trip Detail, Recebimentos). Default mode
+  stays unchanged for non-redesigned screens.
 - **Description**: `mt-1 text-sm text-muted-foreground max-w-2xl`.
 - **Primary action**: a `Button` (default variant) or any node the caller
   passes in. The action cluster is `flex flex-wrap items-center gap-2`.
