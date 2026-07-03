@@ -55,6 +55,23 @@ export function ReceivablesList({
     })
   }, [receivables, statusFilter, query])
 
+  const counts = useMemo(() => {
+    let pending = 0
+    let overdue = 0
+    let paid = 0
+    for (const r of receivables) {
+      if (r.effective_status === "pending") pending++
+      else if (r.effective_status === "overdue") overdue++
+      else if (r.effective_status === "paid") paid++
+    }
+    return {
+      all: receivables.length,
+      pending,
+      overdue,
+      paid,
+    }
+  }, [receivables])
+
   if (receivables.length === 0) return null
 
   const toolbarProps = {
@@ -62,7 +79,7 @@ export function ReceivablesList({
     onQueryChange: setQuery,
     statusFilter,
     onStatusFilterChange: setStatusFilter,
-    totalCount: receivables.length,
+    counts,
   }
 
   return (
