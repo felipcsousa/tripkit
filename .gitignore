@@ -47,3 +47,7 @@ next-env.d.ts
 
 # brainstorming / visual companion artifacts
 /.superpowers/
+
+# impeccable design system context (project-level metadata, not source)
+/.impeccable/
+/.opencode/
