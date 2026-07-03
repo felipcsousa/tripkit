@@ -28,10 +28,19 @@ export function buildOnboardingSteps(data: DashboardData): OnboardingStep[] {
   const hasPublished = data.metrics.publishedCount >= 1
   const hasInterest = data.trips.some((t) => t.interestedCount > 0)
   const hasClosed = data.metrics.closedPax >= 1
+  // Cumulative: each step implies all previous ones. Without this,
+  // `hasClosed=true` + `hasInterest=false` produces a visually impossible
+  // state where step 4 is checked but step 3 is not. A closed lead
+  // necessarily passed through "interested" at some point, even if
+  // interestedCount has since dropped to 0 because all leads moved on.
+  const step1Done = hasTrips
+  const step2Done = step1Done && hasPublished
+  const step3Done = step2Done && (hasInterest || hasClosed)
+  const step4Done = step3Done && hasClosed
   return [
-    { label: "Crie sua primeira viagem", done: hasTrips, href: "/trips/new" },
-    { label: "Publique sua viagem", done: hasPublished, href: "/trips" },
-    { label: "Capture interessados", done: hasInterest, href: "/trips" },
-    { label: "Confirme seu primeiro viajante", done: hasClosed, href: "/travelers" },
+    { label: "Crie sua primeira viagem", done: step1Done, href: "/trips/new" },
+    { label: "Publique sua viagem", done: step2Done, href: "/trips" },
+    { label: "Capture interessados", done: step3Done, href: "/trips" },
+    { label: "Confirme seu primeiro viajante", done: step4Done, href: "/travelers" },
   ]
 }
