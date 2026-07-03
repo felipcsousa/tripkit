@@ -119,32 +119,18 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
 
   return (
     <section className="border-t border-border-hairline pt-8 md:pt-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-normal">Interessados</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {initialSubmissions.length === 0
-              ? "Nenhum interessado cadastrado."
-              : (<>
-                <span className="font-mono">{initialSubmissions.length}</span> {initialSubmissions.length === 1 ? "interessado" : "interessados"} ·{" "}
-                <span className="font-mono">{sourceCounts.manual}</span> {sourceCounts.manual === 1 ? "manual" : "manuais"} ·{" "}
-                <span className="font-mono">{sourceCounts.public_form}</span> do formulário
-              </>)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {filtered.length > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
-              Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
-            </Button>
-          )}
-          {showCreateButton && (
-            <Button type="button" onClick={() => setCreateOpen(true)}>
-              <UserPlus className="size-4" aria-hidden strokeWidth={2} />
-              Adicionar interessado
-            </Button>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {filtered.length > 0 && (
+          <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
+            Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
+          </Button>
+        )}
+        {showCreateButton && (
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <UserPlus className="size-4" aria-hidden strokeWidth={2} />
+            Adicionar interessado
+          </Button>
+        )}
       </div>
 
       <div className="mt-6 space-y-3">

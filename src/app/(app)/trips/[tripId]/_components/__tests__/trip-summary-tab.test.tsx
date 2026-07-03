@@ -29,12 +29,6 @@ const props = {
 }
 
 describe("TripSummaryTab", () => {
-  it("renders trip name in display font", () => {
-    const { getByText } = render(<TripSummaryTab {...props} />)
-    const name = getByText("BATATA COM ARROZ")
-    expect(name.className).toContain("font-display")
-  })
-
   it("renders ocupacao hero value in mono font", () => {
     const { container } = render(<TripSummaryTab {...props} />)
     const heroValue = container.querySelector(".text-8xl")

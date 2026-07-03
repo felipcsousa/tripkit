@@ -7,7 +7,6 @@ import { formatBRLFromCents } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import {
   type TripGroupStatus,
-  TRIP_STATUS_NEXT_STEPS,
   TRIP_STATUS_SHOW_SHARE_LINK,
 } from "@/domains/trips"
 
@@ -52,11 +51,8 @@ export function TripSummaryTab({
   const ocupacaoPct =
     totalSpots > 0 ? Math.round((slotsFilled / totalSpots) * 100) : 0
   const maxCount = Math.max(...distribution.map((d) => d.count), 1)
-  const totalInteressados = distribution.reduce((sum, d) => sum + d.count, 0)
-  const ganhoCount = distribution.find((d) => d.label === "Ganho")?.count ?? 0
   const vagasRestantes = Math.max(0, totalSpots - slotsFilled)
   const canShareLink = TRIP_STATUS_SHOW_SHARE_LINK[status]
-  const nextStepsDescription = TRIP_STATUS_NEXT_STEPS[status]
 
   return (
     <>
@@ -113,13 +109,7 @@ export function TripSummaryTab({
 
       {/* Distribuição por status */}
       <section className="border-t border-border-hairline py-8 md:py-10">
-        <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="font-display text-xl font-normal">Distribuição por status</h2>
-          <span className="text-xs text-muted-foreground">
-            <span className="font-mono">{totalInteressados}</span> interessados ·{" "}
-            <span className="font-mono">{ganhoCount}</span> ativos
-          </span>
-        </div>
+        <h2 className="font-display mb-5 text-xl font-normal">Distribuição por status</h2>
         <div>
           {distribution.map((row) => {
             const fillPct = (row.count / maxCount) * 100
@@ -172,23 +162,10 @@ export function TripSummaryTab({
         </div>
       </section>
 
-      {/* Próximos passos + Status da viagem */}
+      {/* Ações + Status da viagem */}
       <section className="grid grid-cols-1 gap-8 border-t border-border-hairline py-8 md:grid-cols-[1fr_320px] md:gap-12 md:py-10">
         <div>
-          <h2 className="font-display mb-4 text-2xl font-normal">Próximos passos</h2>
-          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            <span className="font-display text-base text-foreground">{tripName}</span>
-            {" · "}
-            {nextStepsDescription}
-            {ganhoCount > 0 && (
-              <>
-                {" "}
-                <b className="font-mono">{ganhoCount}</b>{" "}
-                {ganhoCount === 1 ? "ganho" : "ganhos"} confirmado{ganhoCount === 1 ? "" : "s"}.
-              </>
-            )}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             {status === "draft" && (
               <Button render={<Link href={`${publicHref}/../../settings`} />}>
                 Publicar viagem

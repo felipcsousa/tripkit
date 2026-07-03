@@ -57,8 +57,7 @@ export function FormBuilderCanvas({
   return (
     <div className="flex-1 px-4 py-6 md:px-8" data-testid="form-builder-canvas">
       <div className="mx-auto max-w-2xl space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="font-display text-lg font-normal">Campos fixos</p>
+        <div className="flex justify-end">
           <AutoSaveIndicator status={autoSaveStatus ?? "idle"} error={autoSaveError ?? null} />
         </div>
         {FIXED_FIELDS.map((f, idx) => (
@@ -67,7 +66,6 @@ export function FormBuilderCanvas({
 
         <div className="border-t border-border-hairline my-6" />
 
-        <p className="font-display text-lg font-normal">Campos personalizados</p>
         {active.length === 0 ? (
           <FormBuilderEmpty />
         ) : (

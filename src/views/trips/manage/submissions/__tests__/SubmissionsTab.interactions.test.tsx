@@ -225,40 +225,6 @@ describe("<SubmissionsTab />", () => {
     expect(within(sourceRow).getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
   })
 
-  it("renders the submission count headline (singular vs plural)", () => {
-    const { rerender } = render(
-      <SubmissionsTab
-        {...baseProps}
-        initialSubmissions={[makeSubmission({ id: "sub-1" })]}
-      />
-    )
-    expect(
-      screen.getByText((_content, element) => {
-        return (
-          element?.tagName === "P" &&
-          /1 interessado\b.*\b1 do formulário/i.test(element.textContent ?? "")
-        )
-      })
-    ).toBeInTheDocument()
-    rerender(
-      <SubmissionsTab
-        {...baseProps}
-        initialSubmissions={[
-          makeSubmission({ id: "sub-1" }),
-          makeSubmission({ id: "sub-2" }),
-        ]}
-      />
-    )
-    expect(
-      screen.getByText((_content, element) => {
-        return (
-          element?.tagName === "P" &&
-          /2 interessados\b.*\b2 do formulário/i.test(element.textContent ?? "")
-        )
-      })
-    ).toBeInTheDocument()
-  })
-
   it("mounts the ManualLeadDrawer with formFields when 'Adicionar interessado' is clicked", async () => {
     render(<SubmissionsTab {...baseProps} />)
     fireEvent.click(screen.getByRole("button", { name: /adicionar interessado/i }))
