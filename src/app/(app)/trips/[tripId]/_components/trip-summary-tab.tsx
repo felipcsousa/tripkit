@@ -186,14 +186,14 @@ export function TripSummaryTab({
         <div>
           <h2 className="font-display mb-4 text-2xl font-normal">Próximos passos</h2>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            <span className="font-display text-base text-foreground">{tripName}</span>{" "}
+            <span className="font-display text-base text-foreground">{tripName}</span>
+            {" · "}
             {nextStepsDescription}
             {ganhoCount > 0 && (
               <>
                 {" "}
-                Você tem <b className="font-mono">{ganhoCount}</b>{" "}
-                {ganhoCount === 1 ? "ganho confirmado" : "ganhos confirmados"} — considere
-                criar planos de pagamento pra acelerar a receita.
+                <b className="font-mono">{ganhoCount}</b>{" "}
+                {ganhoCount === 1 ? "ganho" : "ganhos"} confirmado{ganhoCount === 1 ? "" : "s"}.
               </>
             )}
           </p>

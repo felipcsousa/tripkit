@@ -25,11 +25,14 @@ export default async function DashboardPage() {
   }
 
   const pendingActions = buildOnboardingSteps(data).filter((s) => !s.done).length
-  const headerDescription = `${data.metrics.publishedCount} ${
-    data.metrics.publishedCount === 1 ? "viagem ativa" : "viagens ativas"
-  } · ${pendingActions} ${
-    pendingActions === 1 ? "ação pendente" : "ações pendentes"
-  }`
+  const headerDescription = (
+    <>
+      <span className="font-mono">{data.metrics.publishedCount}</span>{" "}
+      {data.metrics.publishedCount === 1 ? "viagem ativa" : "viagens ativas"} ·{" "}
+      <span className="font-mono">{pendingActions}</span>{" "}
+      {pendingActions === 1 ? "ação pendente" : "ações pendentes"}
+    </>
+  )
 
   const primaryAction = (
     <Button render={<Link href="/trips/new" />}>
