@@ -23,7 +23,7 @@ function FormBuilderDropZone({ id }: { id: string }) {
       ref={setNodeRef}
       data-testid={`drop-zone-${id}`}
       className={`min-h-3 rounded-md border border-dashed transition-colors duration-150 ${
-        isOver ? "border-primary bg-primary/10" : "border-transparent"
+        isOver ? "border-foreground/30 bg-muted" : "border-transparent"
       }`}
     />
   )

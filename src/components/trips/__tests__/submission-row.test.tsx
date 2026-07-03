@@ -156,7 +156,7 @@ describe("SubmissionRow", () => {
     expect(row.className).toMatch(/bg-accent-terracota-soft/)
   })
 
-  it("applies the primary left-border for new leads needing action", () => {
+  it("uses no decorative left-border for new leads (status badge carries the semantic)", () => {
     const { container } = render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "new" }}
@@ -165,7 +165,9 @@ describe("SubmissionRow", () => {
       />,
     )
     const row = container.querySelector('[data-status="new"]') as HTMLElement
-    expect(row.className).toMatch(/border-primary/)
+    expect(row.className).not.toMatch(/border-l-2/)
+    expect(row.className).not.toMatch(/border-primary/)
+    expect(row.className).toMatch(/\bpl-3\.5\b/)
   })
 
   it("recedes won leads with reduced opacity", () => {

@@ -33,7 +33,7 @@ export function FormBuilderFieldCard({
         data-testid="field-card-expanded"
         data-field-id={field.id}
         data-sort-order={field.sort_order}
-        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-primary/50 bg-card p-5"
+        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-border bg-card p-5"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -87,7 +87,7 @@ export function FormBuilderFieldCard({
             <span className="truncate text-sm font-medium italic text-muted-foreground">
               Sem rótulo
             </span>
-            <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               clique para renomear
             </span>
           </>

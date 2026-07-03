@@ -44,7 +44,7 @@ export function SubmissionRow({ submission, tripId, onOpen, selected = false, on
       className={cn(
         "flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30",
         isLost && "border-l-2 border-accent-terracota-line bg-accent-terracota-soft/50 pl-3.5",
-        isNew && "border-l-2 border-primary/50 pl-3.5",
+        isNew && "pl-3.5",
         isWon && "opacity-70",
       )}
     >
