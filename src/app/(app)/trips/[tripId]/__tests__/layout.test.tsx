@@ -21,8 +21,12 @@ vi.mock("@/domains/trips/services/trip-groups", () => ({
   getTripGroup: vi.fn(),
 }))
 
-vi.mock("@/components/trips/trip-header", () => ({
-  TripHeader: ({ trip }: { trip: { id: string; name: string } }) => (
+vi.mock("@/domains/leads/services/submissions", () => ({
+  getStats: vi.fn().mockResolvedValue({ total: 0, won: 0, conversionRate: 0, partySizeSum: 0 }),
+}))
+
+vi.mock("../_components/trip-editorial-header", () => ({
+  TripEditorialHeader: ({ trip }: { trip: { id: string; name: string } }) => (
     <div data-testid="trip-header">{trip.name}</div>
   ),
 }))
