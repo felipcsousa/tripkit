@@ -15,9 +15,12 @@ export function FormBuilderAddDrawer({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>Adicionar campo</SheetTitle>
+      <SheetContent
+        side="right"
+        className="w-[300px] sm:max-w-sm p-0 gap-0"
+      >
+        <SheetHeader className="border-b border-border-hairline">
+          <SheetTitle className="text-base font-medium">Adicionar campo</SheetTitle>
         </SheetHeader>
         <FormBuilderSidebar
           onAdd={(type) => {

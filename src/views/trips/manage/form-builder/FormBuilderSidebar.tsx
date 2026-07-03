@@ -81,7 +81,7 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
         <p className="text-xs text-muted-foreground">Toque ou arraste para o canvas.</p>
       </div>
       <div className="space-y-1 px-2 py-3">
-        <div className="relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
+        <div className="hidden md:block relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
           <input
             type="search"
