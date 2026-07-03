@@ -33,7 +33,7 @@ export function FormBuilderFieldCard({
         data-testid="field-card-expanded"
         data-field-id={field.id}
         data-sort-order={field.sort_order}
-        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-primary/50 bg-card p-5 shadow-sm"
+        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-primary/50 bg-card p-5"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ export function FormBuilderFieldCard({
       aria-controls={editorId}
       className={cn(
         "group rounded-xl border border-border bg-card px-4 py-3.5 transition-colors hover:border-primary/40 cursor-pointer",
-        sortable.isDragging && "opacity-50 rotate-1 scale-[1.02] shadow-lg"
+        sortable.isDragging && "opacity-50 rotate-1 scale-[1.02] ring-1 ring-foreground/15"
       )}
       onClick={onClick}
       {...sortable.attributes}

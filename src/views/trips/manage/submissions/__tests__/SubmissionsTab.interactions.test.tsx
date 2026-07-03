@@ -208,7 +208,7 @@ describe("<SubmissionsTab />", () => {
     expect(lastCall?.submissionId).toBe("sub-x")
   })
 
-  it("renders the 'Fonte' counts in the source chips", () => {
+  it("renders the source chip counts (Todos, Público, Manual) scoped to the source group", () => {
     render(
       <SubmissionsTab
         {...baseProps}
@@ -219,9 +219,10 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    expect(screen.getByRole("button", { name: /fonte \(3\)/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
+    const sourceRow = screen.getByRole("group", { name: /fonte dos interessados/i })
+    expect(within(sourceRow).getByRole("button", { name: /^todos \(3\)/i })).toBeInTheDocument()
+    expect(within(sourceRow).getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
+    expect(within(sourceRow).getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
   })
 
   it("renders the submission count headline (singular vs plural)", () => {
@@ -292,8 +293,10 @@ describe("<SubmissionsTab />", () => {
     // Click a status chip to filter (won → "Ganho")
     fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
     expect(screen.queryByText(/open sub-1/)).not.toBeInTheDocument()
-    // 'Todos' restores
-    fireEvent.click(screen.getByRole("button", { name: /^todos \(2\)/i }))
+    // 'Todos' restores — scoped to the status group because both filter
+    // rows carry a "Todos" chip after the restructure.
+    const statusGroup = screen.getByRole("group", { name: /status/i })
+    fireEvent.click(within(statusGroup).getByRole("button", { name: /^todos \(2\)/i }))
     expect(screen.getByText(/open sub-1/)).toBeInTheDocument()
     expect(screen.getByText(/open sub-2/)).toBeInTheDocument()
   })

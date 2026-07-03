@@ -37,11 +37,11 @@ describe("FormBuilderFieldCard", () => {
     expect(screen.getByText("Email")).toBeInTheDocument()
   })
 
-  it("applies border-primary/50 and shadow-sm to the expanded (active) card", () => {
+  it("applies border-primary/50 to the expanded (active) card and stays flat at rest", () => {
     render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     const card = screen.getByTestId("field-card-expanded")
     expect(card.className).toMatch(/\bborder-primary\/50\b/)
-    expect(card.className).toMatch(/\bshadow-sm\b/)
+    expect(card.className).not.toMatch(/\bshadow-/)
   })
 
   it("does not render the drag-handle grip icon (the whole card is the drag target)", () => {

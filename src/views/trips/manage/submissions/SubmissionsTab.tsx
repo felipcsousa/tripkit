@@ -9,6 +9,7 @@ import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
 import { ManualLeadDrawer } from "@/components/leads/manual-lead-drawer"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { FilterPill } from "@/components/ui/filter-pill"
 import type { SubmissionWithTraveler } from "@/domains/leads"
 import type { TripGroupStatus, FormFieldRow } from "@/domains/trips"
 import { LEAD_STAGES, statusLabel, BULK_SELECTION_MAX } from "@/domains/leads"
@@ -117,9 +118,9 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0 flex-1">
+    <section className="border-t border-border-hairline pt-8 md:pt-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
           <h2 className="font-display text-xl font-normal">Interessados</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {initialSubmissions.length === 0
@@ -131,72 +132,82 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
               </>)}
           </p>
         </div>
-        {showCreateButton && (
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <UserPlus className="size-4" aria-hidden strokeWidth={2} />
-            Adicionar interessado
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {filtered.length > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
+              Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
+            </Button>
+          )}
+          {showCreateButton && (
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <UserPlus className="size-4" aria-hidden strokeWidth={2} />
+              Adicionar interessado
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-6 space-y-3">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por nome ou email…"
-          className="h-9 w-64 rounded-md border border-input bg-card px-3 text-sm"
+          aria-label="Buscar interessados por nome ou email"
+          className="h-9 w-full max-w-sm rounded-md border border-input bg-card px-3 text-sm"
         />
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
-          <FilterChip active={!statusFilter} onClick={() => setStatusFilter(null)}>
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
+          <FilterPill active={!statusFilter} onClick={() => setStatusFilter(null)}>
             Todos <span className="font-mono">({initialSubmissions.length})</span>
-          </FilterChip>
+          </FilterPill>
           {LEAD_STAGES.map((s) => (
-            <FilterChip key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)}>
+            <FilterPill key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)}>
               {statusLabel(s.key)} <span className="font-mono">({counts[s.key] ?? 0})</span>
-            </FilterChip>
+            </FilterPill>
           ))}
         </div>
-        <div className="hidden md:block h-5 w-px bg-border-hairline" aria-hidden="true" />
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Fonte dos interessados">
-          <FilterChip active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
-            Fonte <span className="font-mono">({initialSubmissions.length})</span>
-          </FilterChip>
-          <FilterChip active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Fonte dos interessados">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Fonte
+          </span>
+          <FilterPill active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
+            Todos <span className="font-mono">({initialSubmissions.length})</span>
+          </FilterPill>
+          <FilterPill active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
             Público <span className="font-mono">({sourceCounts.public_form})</span>
-          </FilterChip>
-          <FilterChip active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
+          </FilterPill>
+          <FilterPill active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
             Manual <span className="font-mono">({sourceCounts.manual})</span>
-          </FilterChip>
+          </FilterPill>
         </div>
-        {filtered.length > 0 && (
-          <>
-            <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
-              Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
-            </Button>
-            {filtered.length > BULK_SELECTION_MAX && (
-              <span className="text-xs text-muted-foreground">
-                Seleção limitada a {BULK_SELECTION_MAX} interessados por lote.
-              </span>
-            )}
-          </>
+
+        {filtered.length > BULK_SELECTION_MAX && (
+          <p className="text-xs text-muted-foreground">
+            Seleção limitada a {BULK_SELECTION_MAX} interessados por lote.
+          </p>
         )}
       </div>
 
       {filtered.length === 0 ? (
         initialSubmissions.length === 0 ? (
-          <EmptyState
-            icon={<Share2 className="size-4" />}
-            title="Nenhum interesse registrado ainda"
-            description="Compartilhe o link público para começar a captar."
-          />
+          <div className="mt-8">
+            <EmptyState
+              icon={<Share2 className="size-4" />}
+              title="Nenhum interesse registrado ainda"
+              description="Compartilhe o link público para começar a captar."
+            />
+          </div>
         ) : (
-          <EmptyState
-            icon={<Inbox className="size-4" />}
-            title="Nenhum interessado corresponde ao filtro"
-          />
+          <div className="mt-8">
+            <EmptyState
+              icon={<Inbox className="size-4" />}
+              title="Nenhum interessado corresponde ao filtro"
+            />
+          </div>
         )
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
           {filtered.map((s) => (
             <SubmissionRow
               key={s.id}
@@ -232,29 +243,6 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
           formFields={formFields}
         />
       )}
-    </div>
-  )
-}
-
-function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={onClick}
-      aria-pressed={active}
-      className={active ? "bg-foreground text-background font-medium" : "text-muted-foreground"}
-    >
-      {children}
-    </Button>
+    </section>
   )
 }

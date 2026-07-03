@@ -222,34 +222,6 @@ export function TripSummaryTab({
               )}
             </div>
 
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Ocupação
-              </p>
-              <div className="font-mono mt-1 text-2xl">{ocupacaoPct}%</div>
-              <div className="mt-1.5 h-1 bg-muted">
-                <div
-                  className="h-full bg-foreground transition-all"
-                  style={{ width: `${ocupacaoPct}%` }}
-                />
-              </div>
-              <p className="font-mono mt-1 text-xs text-muted-foreground">
-                {slotsFilled}/{totalSpots} vagas
-              </p>
-            </div>
-
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Receita prevista
-              </p>
-              <p className="font-mono mt-1 text-xl">
-                {formatBRLFromCents(projectedRevenueCents)}
-              </p>
-              <p className="font-mono text-xs text-muted-foreground">
-                {totalSpots} vagas × {formatBRLFromCents(pricePerPersonCents)}
-              </p>
-            </div>
-
             {closedRevenueCents > 0 && (
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
