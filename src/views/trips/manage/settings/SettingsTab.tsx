@@ -12,15 +12,20 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
-    <div className="space-y-8">
-      <TripSettingsForm
-        trip={trip}
-        isPublished={isPublished}
-        action={updateTripGroupAction.bind(null, trip.id)}
-      />
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5">
-        <h2 className="text-sm font-semibold text-destructive">Zona de perigo</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <div>
+      <section className="border-t border-border-hairline py-8 md:py-10">
+        <h2 className="font-display text-2xl font-normal">Editar viagem</h2>
+      </section>
+      <section className="border-t border-border-hairline py-8 md:py-10">
+        <TripSettingsForm
+          trip={trip}
+          isPublished={isPublished}
+          action={updateTripGroupAction.bind(null, trip.id)}
+        />
+      </section>
+      <section className="border-t border-border-hairline py-8 md:py-10">
+        <h2 className="font-display text-2xl font-normal text-destructive">Zona de perigo</h2>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">
           Excluir a viagem a remove da sua lista. O histórico de submissões é preservado internamente.
         </p>
         {confirmingDelete ? (
@@ -40,7 +45,7 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
             <Trash2 className="size-3.5" /> Excluir viagem
           </Button>
         )}
-      </div>
+      </section>
     </div>
   )
 }
