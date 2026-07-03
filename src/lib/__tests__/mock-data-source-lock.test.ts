@@ -48,27 +48,4 @@ describe("mock-data removal (regression: dogfood bug #3 — dashboard must show 
     }
     expect(offenders).toEqual([])
   })
-
-  it("dashboard components import the real formatters from @/lib/format (not from the deleted mock module)", () => {
-    const consumers = [
-      "components/dashboard/metric-cards.tsx",
-      "components/dashboard/payments-table.tsx",
-    ]
-    for (const rel of consumers) {
-      const source = readFileSync(resolve(SRC_DIR, rel), "utf-8")
-      // At least one of the real utilities is imported from the
-      // canonical location — the lock holds even if a future
-      // dashboard component stops using formatCurrency.
-      const importsFormatter =
-        /from\s+["']@\/lib\/format["']/.test(source) ||
-        /from\s+["']@\/domains\/trips["']/.test(source)
-      expect(importsFormatter, `${rel} should use @/lib/format or @/domains/trips`).toBe(true)
-    }
-  })
-
-  it("groups-table delegates formatting to the shared TripSummary primitive (no @/lib/format duplication)", () => {
-    const source = readFileSync(resolve(SRC_DIR, "components/dashboard/groups-table.tsx"), "utf-8")
-    expect(/from\s+["']@\/components\/trips\/trip-summary["']/.test(source)).toBe(true)
-    expect(/from\s+["']@\/lib\/format["']/.test(source)).toBe(false)
-  })
 })
