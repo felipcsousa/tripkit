@@ -194,4 +194,21 @@ describe("FormBuilderFieldEditor", () => {
     expect(concluido.className).toMatch(/h-11/)
     expect(concluido.className).not.toMatch(/h-7/)
   })
+
+  // --- Task D2: archive confirmation when responseCount > 0 ---
+
+  it("opens ArchiveConfirm when responseCount > 0 and Arquivar is clicked", () => {
+    const onArchive = vi.fn()
+    render(<FormBuilderFieldEditor field={{ ...field, responseCount: 5 }} onPatch={() => {}} onDone={() => {}} onArchive={onArchive} />)
+    fireEvent.click(screen.getByText("Arquivar"))
+    expect(screen.getByText(/5/)).toBeInTheDocument()
+    expect(onArchive).not.toHaveBeenCalled()
+  })
+
+  it("archives directly when responseCount === 0", () => {
+    const onArchive = vi.fn()
+    render(<FormBuilderFieldEditor field={{ ...field, responseCount: 0 }} onPatch={() => {}} onDone={() => {}} onArchive={onArchive} />)
+    fireEvent.click(screen.getByText("Arquivar"))
+    expect(onArchive).toHaveBeenCalledOnce()
+  })
 })
