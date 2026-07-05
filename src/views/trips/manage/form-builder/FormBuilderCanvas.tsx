@@ -64,7 +64,7 @@ export function FormBuilderCanvas({
           <FormBuilderFixedCard key={f.id} field={f} />
         ))}
 
-        <div className="border-t border-border-hairline my-6" />
+        <div className="my-6" aria-hidden="true" />
 
         {active.length === 0 ? (
           <FormBuilderEmpty />

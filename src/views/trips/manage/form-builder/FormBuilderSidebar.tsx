@@ -75,7 +75,7 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
   }, [query])
 
   return (
-    <aside className="hidden w-full md:sticky md:top-16 md:z-20 md:max-h-[100dvh] md:self-start md:block md:w-[300px] md:shrink-0 md:overflow-y-auto md:border-l md:border-border md:bg-card" data-testid="form-builder-sidebar">
+    <aside className="hidden w-full md:sticky md:top-16 md:z-20 md:max-h-[100dvh] md:self-start md:block md:w-[300px] md:shrink-0 md:overflow-y-auto md:border-l md:border-border-hairline md:bg-background" data-testid="form-builder-sidebar">
       <div className="hidden md:block space-y-1.5 border-b border-border p-4 pb-4">
         <p className="text-sm font-semibold">Adicionar campo</p>
         <p className="text-xs text-muted-foreground">Toque ou arraste para o canvas.</p>

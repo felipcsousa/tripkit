@@ -64,8 +64,8 @@ export function FormBuilderFieldCard({
       aria-expanded={expanded}
       aria-controls={editorId}
       className={cn(
-        "group rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40 cursor-pointer",
-        sortable.isDragging && "opacity-50 rotate-1 scale-[1.02] ring-1 ring-foreground/15"
+        "group border-t border-border-hairline py-3 transition-colors hover:bg-muted/30 cursor-pointer",
+        sortable.isDragging && "opacity-60"
       )}
       onClick={onClick}
       {...sortable.attributes}
