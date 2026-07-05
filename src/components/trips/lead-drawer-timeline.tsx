@@ -1,4 +1,3 @@
-import { Panel } from "@/components/ui/panel"
 import {
   statusLabel,
   CONTACT_METHOD_VALUES,
@@ -22,12 +21,19 @@ const VALID_LOSS_REASONS = new Set(LOSS_REASON_VALUES as readonly string[])
 
 interface Props {
   history: HistoryEntry[]
-  flush?: boolean
 }
 
-export function LeadDrawerTimeline({ history, flush }: Props) {
+export function LeadDrawerTimeline({ history }: Props) {
   return (
-    <Panel title="Histórico" counter={history.length > 0 ? history.length : undefined} flush={flush}>
+    <section className="border-t border-border-hairline pt-4">
+      <div className="flex items-baseline gap-2 mb-4">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Histórico
+        </h3>
+        {history.length > 0 && (
+          <span className="text-xs tabular-nums text-muted-foreground">{history.length}</span>
+        )}
+      </div>
       {history.length === 0 ? null : (
         <ol className="space-y-4">
           {history.map((h, idx) => {
@@ -79,6 +85,6 @@ export function LeadDrawerTimeline({ history, flush }: Props) {
           })}
         </ol>
       )}
-    </Panel>
+    </section>
   )
 }

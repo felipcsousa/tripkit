@@ -18,7 +18,11 @@ import {
 import { updateFormField as repoUpdateFormField } from "./repositories/form-fields"
 import { parseFormFieldOptions } from "./schemas/form-field"
 
-type ActionState = { error?: string; values?: Record<string, string> } | null
+type ActionState = {
+  error?: string
+  values?: Record<string, string>
+  fieldErrors?: Record<string, string>
+} | null
 
 const TRIP_FORM_KEYS = [
   "name",
@@ -36,6 +40,23 @@ function extractFormValues(formData: FormData, keys: readonly string[]): Record<
     if (typeof v === "string") values[key] = v
   }
   return values
+}
+
+/**
+ * Map ZodError issues to a `{ fieldName: message }` record so the form
+ * can render per-field errors inline. The first issue per field wins
+ * (subsequent issues on the same field are usually cascading). Paths
+ * like `["returnDate"]` become `"returnDate"`; nested paths join with `.`.
+ */
+function zodIssuesToFieldErrors(err: ZodError): Record<string, string> {
+  const fieldErrors: Record<string, string> = {}
+  for (const issue of err.issues) {
+    const key = issue.path.join(".") || "_"
+    if (fieldErrors[key] === undefined) {
+      fieldErrors[key] = issue.message
+    }
+  }
+  return fieldErrors
 }
 
 export async function createTripGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -61,7 +82,7 @@ export async function createTripGroupAction(_prev: ActionState, formData: FormDa
     if (err instanceof Error && err.message === "NEXT_REDIRECT") throw err
     if (err instanceof ZodError) {
       console.error("createTripGroupAction validation failed:", err.issues)
-      return { error: "Confira os campos obrigatórios.", values }
+      return { error: "Confira os campos obrigatórios.", values, fieldErrors: zodIssuesToFieldErrors(err) }
     }
     if (err instanceof Error && err.message === "slug_collision") {
       return { error: "Já existe uma viagem com esse nome." }
@@ -99,7 +120,7 @@ export async function updateTripGroupAction(tripId: string, _prev: ActionState, 
   } catch (err) {
     if (err instanceof ZodError) {
       console.error("updateTripGroupAction validation failed:", err.issues)
-      return { error: "Confira os campos obrigatórios.", values }
+      return { error: "Confira os campos obrigatórios.", values, fieldErrors: zodIssuesToFieldErrors(err) }
     }
     console.error("updateTripGroupAction failed:", err)
     return { error: "Erro ao salvar as alterações. Tente novamente.", values }

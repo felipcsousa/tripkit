@@ -45,7 +45,7 @@ function Input({ className, compact, variant = "default", ...props }: InputProps
     <input
       data-slot="input"
       data-variant={variant}
-      className={cn(base, compact ? "h-9 px-3" : variant === "editorial" ? "h-10" : "h-10 px-3", className)}
+      className={cn(base, compact ? "h-9 px-3" : variant === "editorial" ? "h-11" : "h-10 px-3", className)}
       {...props}
     />
   )

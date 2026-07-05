@@ -12,11 +12,16 @@ interface Props {
 }
 
 export function CustomFieldValuesSection({ fields, values, onChange, errors, disabled }: Props) {
-  if (fields.length === 0) return null
+  // Filter out fields without a label — the form-builder shouldn't let them
+  // reach this surface, but if a label-less field slips through, hide it
+  // rather than render an empty heading. Implementation language never
+  // leaks to the operator.
+  const visibleFields = fields.filter((f) => f.label?.trim())
+  if (visibleFields.length === 0) return null
   return (
     <section className="space-y-4 border-t border-border pt-4">
       <h3 className="text-sm font-semibold text-foreground">Restante do formulário</h3>
-      {fields.map((field) => (
+      {visibleFields.map((field) => (
         <FormFieldInput
           key={field.id}
           field={field}

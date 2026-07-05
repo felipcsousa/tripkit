@@ -351,6 +351,12 @@ If a screen violates one of these, it's wrong, even if it looks fine.
   divider. Status and source are different concerns.
 - **Do** use real-voice empty states. If a number is zero, the
   sub-line explains why or what to do — never a placeholder `—`.
+- **Do** reserve `border-t border-border-hairline` for content sections
+  only. Action footers (save rows), sticky bars, and destructive zones
+  should use **margin-based separation** (`mt-8` / `mt-12`) instead of
+  hairlines. When every element has the same separator, hierarchy flattens
+  and inputs (themselves bottom-bordered) visually merge with section
+  breaks.
 
 ### Don't:
 
@@ -378,3 +384,9 @@ If a screen violates one of these, it's wrong, even if it looks fine.
   terracota for problems, the mono for numbers — these are the
   difference. Lose them and the product becomes indistinguishable
   from any AI-generated admin panel.
+- **Don't** put hairlines on action footers or destructive zones. The
+  separator pattern (`border-t border-border-hairline py-8 md:py-10`)
+  is for content sections. Forms end with a margin-gapped save bar;
+  danger areas are separated by generous whitespace (`mt-12`), not
+  another hairline. Hairline overuse creates "fatigue" — the visual
+  language becomes flat and every element reads as equally important.

@@ -162,6 +162,9 @@ describe("createTripGroupAction", () => {
         totalSpots: "20",
         pricePerPerson: "50,00",
       },
+      fieldErrors: {
+        name: "String must contain at least 2 character(s)",
+      },
     })
   })
 

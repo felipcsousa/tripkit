@@ -70,7 +70,7 @@ describe("<SettingsTab />", () => {
   it("reveals the confirm + cancel buttons after the first click on 'Excluir viagem'", () => {
     render(<SettingsTab trip={baseTrip} />)
     fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
-    expect(screen.getByRole("button", { name: /confirmar exclusão/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /excluir esta viagem/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /cancelar/i })).toBeInTheDocument()
   })
 
@@ -78,7 +78,7 @@ describe("<SettingsTab />", () => {
     softDeleteMock.mockResolvedValue(undefined)
     render(<SettingsTab trip={baseTrip} />)
     fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
-    fireEvent.click(screen.getByRole("button", { name: /confirmar exclusão/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
     await waitFor(() =>
       expect(softDeleteMock).toHaveBeenCalledWith(baseTrip.id)
     )
@@ -97,5 +97,17 @@ describe("<SettingsTab />", () => {
     // The danger-zone copy is unchanged; the isPublished flag is forwarded
     // to TripSettingsForm for downstream gating.
     expect(screen.getByTestId("trip-settings-form")).toBeInTheDocument()
+  })
+
+  it("uses honest copy in the danger zone (lead accessibility truth)", () => {
+    render(<SettingsTab trip={baseTrip} />)
+    // softDeleteTripGroup only sets deleted_at; the trip disappears from the
+    // list, but leads remain accessible via the customer 360 view.
+    // Copy must reflect this — it must NOT promise "histórico fica salvo"
+    // in a way that implies the operator can browse the deleted trip's leads.
+    expect(screen.getByText(/desaparece da sua lista/i)).toBeInTheDocument()
+    expect(screen.getByText(/cadastro do cliente/i)).toBeInTheDocument()
+    // Negative assertion: the old misleading copy must be gone.
+    expect(screen.queryByText(/histórico de interessados fica salvo/i)).not.toBeInTheDocument()
   })
 })

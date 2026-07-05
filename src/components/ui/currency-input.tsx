@@ -17,6 +17,7 @@ interface Props {
   inputClassName?: string
   wrapperClassName?: string
   "aria-describedby"?: string
+  "aria-invalid"?: boolean
   variant?: "default" | "editorial"
 }
 
@@ -32,6 +33,7 @@ export function CurrencyInput({
   inputClassName,
   wrapperClassName,
   "aria-describedby": ariaDescribedby,
+  "aria-invalid": ariaInvalid,
   variant = "default",
 }: Props) {
   const autoId = useId()
@@ -81,6 +83,7 @@ export function CurrencyInput({
         value={display}
         variant={variant}
         aria-describedby={ariaDescribedby}
+        aria-invalid={ariaInvalid}
         onChange={(e) => {
           const next = e.target.value
           setRawText(next)

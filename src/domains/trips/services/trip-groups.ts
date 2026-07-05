@@ -75,7 +75,7 @@ export async function createTripGroupDraft(input: {
  * same row; without `cache()` we'd fire N identical queries per render.
  */
 export const getTripGroup = cache(
-  async (tripId: string): Promise<TripGroupRow & { agencies: { slug: string } }> => {
+  async (tripId: string): Promise<(TripGroupRow & { agencies: { slug: string } }) | null> => {
     return await selectTripGroupById(tripId)
   }
 )

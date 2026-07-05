@@ -9,6 +9,10 @@ vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn(),
 }))
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
 const archivePlanMock = vi.fn()
 vi.mock("@/domains/payments/actions", () => ({
   archiveActivePaymentPlanForSubmissionAction: (...args: unknown[]) =>
@@ -78,7 +82,7 @@ describe("SubmissionsDrawer — no debug leak", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Maria Silva", level: 1 })
+        screen.getByRole("heading", { name: "Maria Silva", level: 2 })
       ).toBeInTheDocument()
     })
 
@@ -175,7 +179,7 @@ describe("SubmissionsDrawer — history and others", () => {
     render(<SubmissionsDrawer tripId="t-2" submissionId="s-2" onClose={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "João", level: 1 })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "João", level: 2 })).toBeInTheDocument()
     })
     expect(screen.getByText(/Histórico/i)).toBeInTheDocument()
     expect(screen.getByText(/R\$ 1000/)).toBeInTheDocument()
@@ -205,7 +209,7 @@ describe("SubmissionsDrawer — history and others", () => {
     render(<SubmissionsDrawer tripId="t-2" submissionId="s-2" onClose={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "João", level: 1 })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "João", level: 2 })).toBeInTheDocument()
     })
     expect(screen.getByText("Outro pacote")).toBeInTheDocument()
     const otherLink = screen.getByRole("link", { name: /outro pacote/i })
@@ -263,14 +267,14 @@ describe("SubmissionsDrawer — history and others", () => {
     render(<SubmissionsDrawer tripId="t-2" submissionId="s-2" onClose={vi.fn()} />)
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "João", level: 1 })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "João", level: 2 })).toBeInTheDocument()
     })
     expect(screen.queryByText(/^Histórico$/i)).not.toBeInTheDocument()
   })
 })
 
-describe("SubmissionsDrawer — status update robustness", () => {
-  it("applies a 44px mobile touch target to status buttons", async () => {
+describe("SubmissionsDrawer — status update via Mudar status dropdown", () => {
+  it("renders a Mudar status button in the Status panel header", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       json: async () => fetchedResponse,
@@ -286,98 +290,12 @@ describe("SubmissionsDrawer — status update robustness", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Maria Silva", level: 1 })
+        screen.getByRole("heading", { name: "Maria Silva", level: 2 })
       ).toBeInTheDocument()
     })
 
-    const novoButton = screen.getByRole("button", { name: /novo/i })
-    expect(novoButton).toHaveClass("min-h-11")
-    expect(novoButton).toHaveClass("min-w-11")
-    expect(novoButton).toHaveClass("md:min-h-9")
-  })
-
-  it("disables every status button while a status update is in flight", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      json: async () => fetchedResponse,
-    } as Response)
-
-    let resolveAction: (value: unknown) => void
-    const actionPromise = new Promise<unknown>((r) => {
-      resolveAction = r
-    })
-    mockUpdate.mockReturnValueOnce(actionPromise as unknown as ReturnType<typeof updateSubmissionStatusAction>)
-
-    const user = userEvent.setup()
-    render(
-      <SubmissionsDrawer
-        tripId="trip-uuid-1234567890abcdef"
-        submissionId="sub-1"
-        onClose={vi.fn()}
-      />
-    )
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { name: "Maria Silva", level: 1 })
-      ).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByRole("button", { name: /novo/i }))
-
-    await waitFor(() => {
-      const all = screen.getAllByRole("button", {
-          name: /novo|contactado|negociação|ganho|perdido/i,
-      })
-      all.forEach((b) => expect(b).toBeDisabled())
-    })
-
-    resolveAction!({ ok: true, data: undefined })
-
-    await waitFor(() => {
-      const all = screen.getAllByRole("button", {
-          name: /novo|contactado|negociação|ganho|perdido/i,
-      })
-      const disabledCount = all.filter((b) => b.hasAttribute("disabled")).length
-      expect(disabledCount).toBe(1)
-    })
-  })
-
-  it("surfaces a localized error via showError and does not collapse the form when the action returns { ok: false }", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      json: async () => fetchedResponse,
-    } as Response)
-
-    mockUpdate.mockResolvedValueOnce({
-      ok: false,
-      error: "Não foi possível atualizar o status.",
-    })
-
-    const user = userEvent.setup()
-    render(
-      <SubmissionsDrawer
-        tripId="trip-uuid-1234567890abcdef"
-        submissionId="sub-1"
-        onClose={vi.fn()}
-      />
-    )
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { name: "Maria Silva", level: 1 })
-      ).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByRole("button", { name: /novo/i }))
-
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível atualizar o status.")
-    })
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /novo/i })).not.toBeDisabled()
-    })
-    expect(mockUpdate).toHaveBeenCalledTimes(1)
+    const mudarBtn = screen.getByRole("button", { name: /mudar status/i })
+    expect(mudarBtn).toBeInTheDocument()
   })
 })
 
@@ -441,13 +359,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     expect(
       screen.getByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
@@ -462,13 +379,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     archivePlanMock.mockResolvedValue({ ok: true, data: undefined })
     mockUpdate.mockResolvedValue({ ok: true, data: undefined })
@@ -497,13 +413,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     archivePlanMock.mockResolvedValueOnce({
       ok: false,
@@ -529,13 +444,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     await user.click(screen.getByRole("button", { name: /cancelar/i }))
 
@@ -561,13 +475,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     expect(
       screen.queryByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
@@ -584,13 +497,12 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ganha Costa", level: 1 })
+        screen.getByRole("heading", { name: "Ganha Costa", level: 2 })
       ).toBeInTheDocument()
     })
 
-    await user.click(
-      screen.getByRole("button", { name: /mudar status para em negociação/i })
-    )
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
     mockUpdate.mockResolvedValueOnce({
       ok: false,
@@ -656,13 +568,14 @@ describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ref Tester", level: 1 })
+        screen.getByRole("heading", { name: "Ref Tester", level: 2 })
       ).toBeInTheDocument()
     })
 
     mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
 
-    await user.click(screen.getByRole("button", { name: /novo/i }))
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para novo/i }))
 
     await waitFor(() => {
       expect(showErrorMock).toHaveBeenCalledWith(

@@ -117,27 +117,34 @@ describe("updateTripGroupAction", () => {
     )
   })
 
-  it("returns a localized error when the schema throws ZodError", async () => {
+  it("returns a localized error and per-field errors when the schema throws ZodError", async () => {
     mocks.updateTripGroupSettings.mockRejectedValueOnce(
-      new ZodError([{ path: ["name"], message: "required", code: "custom", origin: "string" } as never])
+      new ZodError([
+        { path: ["name"], message: "String must contain at least 2 character(s)", code: "too_small", origin: "string" },
+        { path: ["returnDate"], message: "Data de volta deve ser igual ou posterior à data de ida.", code: "custom", origin: "string" },
+      ] as never)
     )
 
     const fd = makeFormData({
       name: "X",
       destination: "Y",
       departureDate: "2026-10-01",
-      returnDate: "2026-10-10",
+      returnDate: "2026-09-01",
       totalSpots: "5",
       pricePerPerson: "100",
     })
 
     const result = await updateTripGroupAction(TRIP_ID, null, fd)
     expect(result?.error).toMatch(/confira os campos/i)
+    expect(result?.fieldErrors).toEqual({
+      name: "String must contain at least 2 character(s)",
+      returnDate: "Data de volta deve ser igual ou posterior à data de ida.",
+    })
     expect(result?.values).toEqual({
       name: "X",
       destination: "Y",
       departureDate: "2026-10-01",
-      returnDate: "2026-10-10",
+      returnDate: "2026-09-01",
       totalSpots: "5",
       pricePerPerson: "100",
     })

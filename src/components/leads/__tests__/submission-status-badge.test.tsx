@@ -35,9 +35,9 @@ describe("<SubmissionStatusBadge />", () => {
   it("renders won and negotiating with distinct variants (single primary highlight)", () => {
     // docs/design.md single-primary rule: only one lead stage may carry
     // the highlighted/primary treatment at a time. `won` is the terminal
-    // success state, so it owns the primary highlight; `negotiating` is an
-    // intermediate state and must render with a different (muted) treatment
-    // so the two never read as the same "active" color.
+    // success state and renders green (success), not yellow (primary);
+    // `negotiating` is an intermediate state and must render with a
+    // different (muted) treatment so the two never read as the same color.
     const { container: wonRoot } = render(<SubmissionStatusBadge status="won" />)
     const wonBadge = wonRoot.querySelector("span")!
     const { container: negotiatingRoot } = render(<SubmissionStatusBadge status="negotiating" />)
@@ -46,6 +46,16 @@ describe("<SubmissionStatusBadge />", () => {
     expect(wonBadge).not.toBeNull()
     expect(negotiatingBadge).not.toBeNull()
     expect(wonBadge.className).not.toBe(negotiatingBadge.className)
+  })
+
+  it("renders won with success (green) variant, not primary (yellow)", () => {
+    // DESIGN.md §2 Passport Yellow Rule: Passport Yellow is reserved for
+    // the single primary CTA on a screen. `won` is a terminal success
+    // state, so it must use the green success treatment — never bg-primary.
+    const { container } = render(<SubmissionStatusBadge status="won" />)
+    const badge = container.querySelector("span")!
+    expect(badge.className).toContain("bg-success")
+    expect(badge.className).not.toContain("bg-primary")
   })
 
   it("renders a neutral badge instead of crashing for a status outside the variant map", () => {

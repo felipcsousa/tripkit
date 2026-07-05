@@ -9,7 +9,7 @@ vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => createClientMock(),
 }))
 
-import { selectTripGroupsByAgency } from "../trip-groups"
+import { selectTripGroupById, selectTripGroupsByAgency } from "../trip-groups"
 
 interface Chain {
   from: ReturnType<typeof vi.fn>
@@ -89,5 +89,25 @@ describe("selectTripGroupsByAgency (regression: ASC ordering + cursor direction)
       })
     ).rejects.toBeInstanceOf(ZodError)
     expect(chain.or).not.toHaveBeenCalled()
+  })
+})
+
+describe("selectTripGroupById", () => {
+  beforeEach(() => {
+    createClientMock.mockReset()
+  })
+
+  it("returns null when Supabase reports no rows instead of throwing into the route error boundary", async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" },
+    })
+    const is = vi.fn().mockReturnValue({ single })
+    const eq = vi.fn().mockReturnValue({ is })
+    const select = vi.fn().mockReturnValue({ eq })
+    const from = vi.fn().mockReturnValue({ select })
+    createClientMock.mockResolvedValue({ from })
+
+    await expect(selectTripGroupById("missing-trip")).resolves.toBeNull()
   })
 })

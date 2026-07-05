@@ -4,12 +4,18 @@ import { motion, useReducedMotion } from "motion/react"
 import { Badge } from "@/components/ui/badge"
 import { tripGroupStatusLabel, type TripGroupStatus } from "@/domains/trips"
 
-const variants: Record<TripGroupStatus, "default" | "secondary" | "outline" | "destructive"> = {
+const variants: Record<TripGroupStatus, "default" | "secondary" | "outline" | "destructive" | "success"> = {
   draft: "outline",
   capturing: "default",
   negotiating: "secondary",
   attention: "destructive",
-  confirmed: "default",
+  // DESIGN.md §2 Passport Yellow Rule: Passport Yellow (the `default`
+  // variant) is reserved for the single primary CTA on a screen.
+  // `capturing` keeps it because the pulse-animated yellow IS the
+  // canonical "active recruitment" state. `confirmed` is a terminal
+  // success state, not a creation CTA, so it uses the green `success`
+  // treatment — keeping yellow scarce.
+  confirmed: "success",
   closed: "secondary",
 }
 

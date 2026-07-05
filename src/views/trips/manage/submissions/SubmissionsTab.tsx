@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Inbox, Share2, UserPlus } from "lucide-react"
+import { Inbox, Share2, UserPlus, X } from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { SubmissionRow } from "@/components/trips/submission-row"
 import { SubmissionsBulkActionBar } from "@/components/trips/submissions-bulk-action-bar"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
@@ -64,12 +65,14 @@ function countBySource(submissions: SubmissionWithTraveler[]): Record<SourceFilt
 
 export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual, formFields }: Props) {
   const router = useRouter()
+  const reduceMotion = useReducedMotion()
   const [openId, setOpenId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(null)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [query, setQuery] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
 
   const filtered = useMemo(
     () => filterSubmissions(initialSubmissions, { status: statusFilter, source: sourceFilter, query }),
@@ -117,63 +120,141 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
     router.refresh()
   }
 
+  function clearAllFilters() {
+    setStatusFilter(null)
+    setSourceFilter("all")
+    setQuery("")
+  }
+
+  const hasActiveFilter = statusFilter !== null || sourceFilter !== "all" || query.trim() !== ""
+  const hasMultipleSources = sourceCounts.public_form > 0 && sourceCounts.manual > 0
+  const showSourceRow = hasMultipleSources && (showMoreFilters || sourceFilter !== "all")
+
   return (
-    <section className="border-t border-border-hairline pt-8 md:pt-10">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {filtered.length > 0 && (
-          <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
-            Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
-          </Button>
-        )}
-        {showCreateButton && (
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <UserPlus className="size-4" aria-hidden strokeWidth={2} />
-            Adicionar interessado
-          </Button>
-        )}
+    <section className="pt-4 md:pt-5">
+      {/* Toolbar: search + primary actions on the same row to kill the
+          gap the user reported. Primary CTA first (reading order),
+          "Selecionar todos" second. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative w-full max-w-sm md:w-auto">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por nome ou email…"
+            aria-label="Buscar interessados por nome ou email"
+            className="h-11 w-full rounded-lg border border-input bg-card px-3.5 pr-9 text-sm"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Limpar busca"
+              className="absolute right-2.5 top-1/2 flex min-h-8 min-w-8 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {showCreateButton && (
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <UserPlus className="size-4" aria-hidden strokeWidth={2} />
+              Adicionar interessado
+            </Button>
+          )}
+          {!showCreateButton && tripStatus === "closed" && (
+            <span className="text-xs text-muted-foreground">
+              Viagem encerrada — sem novos interessados.
+            </span>
+          )}
+          {filtered.length > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={selectAllVisible}>
+              Selecionar todos (<span className="font-mono">{Math.min(filtered.length, BULK_SELECTION_MAX)}</span>)
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="mt-8 space-y-3">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por nome ou email…"
-          aria-label="Buscar interessados por nome ou email"
-          className="h-9 w-full max-w-sm rounded-md border border-input bg-card px-3 text-sm"
-        />
-
+      <div className="mt-3">
+        {/* Status group — always visible (primary triage axis) */}
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
           <FilterPill active={!statusFilter} onClick={() => setStatusFilter(null)}>
             Todos <span className="font-mono">({initialSubmissions.length})</span>
           </FilterPill>
-          {LEAD_STAGES.map((s) => (
+          {LEAD_STAGES.filter((s) => (counts[s.key] ?? 0) > 0).map((s) => (
             <FilterPill key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)}>
               {statusLabel(s.key)} <span className="font-mono">({counts[s.key] ?? 0})</span>
             </FilterPill>
           ))}
+
+          {/* Progressive disclosure for source filters. Only appears
+              when there's a mix of sources — one source = no filter
+              value. Active source filter keeps the row visible even
+              after collapsing so the filter is never invisible. */}
+          {hasMultipleSources && (
+            <button
+              type="button"
+              onClick={() => setShowMoreFilters((prev) => !prev)}
+              className="ml-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {showMoreFilters ? "Menos filtros" : "Mais filtros"}
+            </button>
+          )}
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              Limpar
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Fonte dos interessados">
-          <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Fonte
-          </span>
-          <FilterPill active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
-            Todos <span className="font-mono">({initialSubmissions.length})</span>
-          </FilterPill>
-          <FilterPill active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
-            Público <span className="font-mono">({sourceCounts.public_form})</span>
-          </FilterPill>
-          <FilterPill active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
-            Manual <span className="font-mono">({sourceCounts.manual})</span>
-          </FilterPill>
-        </div>
+        {/* Source group — behind "Mais filtros". Uses "Todas" (fem) to
+            disambiguate from status "Todos" (masc). Animated with height +
+            opacity: 200ms enter (ease-out-quart), 150ms exit (~75%). */}
+        <AnimatePresence initial={false}>
+          {showSourceRow && (
+            <motion.div
+              key="source-filters"
+              initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              animate={
+                reduceMotion
+                  ? { opacity: 1 }
+                  : { height: "auto", opacity: 1, transition: { duration: 0.2, ease: [0.25, 1, 0.5, 1] } }
+              }
+              exit={
+                reduceMotion
+                  ? { opacity: 0 }
+                  : { height: 0, opacity: 0, transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] } }
+              }
+              style={{ overflow: "hidden" }}
+            >
+              <div className="flex flex-wrap items-center gap-1.5 pt-2" role="group" aria-label="Fonte dos interessados">
+                <FilterPill active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
+                  Todas <span className="font-mono">({initialSubmissions.length})</span>
+                </FilterPill>
+                <FilterPill active={sourceFilter === "public_form"} onClick={() => setSourceFilter("public_form")}>
+                  Público <span className="font-mono">({sourceCounts.public_form})</span>
+                </FilterPill>
+                <FilterPill active={sourceFilter === "manual"} onClick={() => setSourceFilter("manual")}>
+                  Manual <span className="font-mono">({sourceCounts.manual})</span>
+                </FilterPill>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {filtered.length > BULK_SELECTION_MAX && (
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Seleção limitada a {BULK_SELECTION_MAX} interessados por lote.
           </p>
         )}
       </div>
+
+      <h2 className="sr-only">Lista de interessados</h2>
 
       {filtered.length === 0 ? (
         initialSubmissions.length === 0 ? (
@@ -189,11 +270,21 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             <EmptyState
               icon={<Inbox className="size-4" />}
               title="Nenhum interessado corresponde ao filtro"
+              action={
+                hasActiveFilter ? (
+                  <Button type="button" variant="outline" size="sm" onClick={clearAllFilters}>
+                    Limpar filtros
+                  </Button>
+                ) : undefined
+              }
             />
           </div>
         )
       ) : (
-        <div className="mt-8 overflow-hidden rounded-lg border border-border bg-card">
+        <div
+          data-submission-list
+          className={"mt-4 border-t border-border-hairline" + (visibleSelectedIds.size > 0 ? " pb-24 md:pb-20" : "")}
+        >
           {filtered.map((s) => (
             <SubmissionRow
               key={s.id}
@@ -207,13 +298,20 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
         </div>
       )}
 
-      <SubmissionsBulkActionBar
-        selectedCount={visibleSelectedIds.size}
-        hiddenByFilter={Math.max(0, selectedIds.size - visibleSelectedIds.size)}
-        tripId={tripId}
-        submissionIds={visibleSelectionIds}
-        onClear={() => setSelectedIds(new Set())}
-      />
+      {visibleSelectedIds.size > 0 && (
+        <div
+          data-sticky-wrapper
+          className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mt-4 md:bottom-3"
+        >
+          <SubmissionsBulkActionBar
+            selectedCount={visibleSelectedIds.size}
+            hiddenByFilter={Math.max(0, selectedIds.size - visibleSelectedIds.size)}
+            tripId={tripId}
+            submissionIds={visibleSelectionIds}
+            onClear={() => setSelectedIds(new Set())}
+          />
+        </div>
+      )}
 
       <SubmissionsDrawer
         tripId={tripId}

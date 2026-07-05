@@ -67,13 +67,16 @@ describe("TripLayout tab navigation (regression: dogfood bug #10 — tabs must u
     expect(screen.getByRole("link", { name: "Interessados" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Submissões" })).not.toBeInTheDocument()
 
-    // Info-architecture: the editor tab is labeled "Detalhes" (not "Configurações")
-    expect(screen.getByRole("link", { name: "Detalhes" })).toBeInTheDocument()
+    // Info-architecture: the editor tab is labeled "Editar" (not "Detalhes"
+    // or "Configurações") — the surface holds the editable schema, not a
+    // read-only details view, so the label should say what it does.
+    expect(screen.getByRole("link", { name: "Editar" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Detalhes" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Configurações" })).not.toBeInTheDocument()
 
-    // Info-architecture order reflects workflow: Resumo → Detalhes → Formulário → Interessados
+    // Info-architecture order reflects workflow: Resumo → Editar → Formulário → Interessados
     const labels = navLinks.map((a) => a.textContent)
-    expect(labels).toEqual(["Resumo", "Detalhes", "Formulário público", "Interessados"])
+    expect(labels).toEqual(["Resumo", "Editar", "Formulário público", "Interessados"])
 
     // Active state: the current pathname (/submissions) marks the Interessados tab as current
     const interessadosTab = screen.getByRole("link", { name: "Interessados" })

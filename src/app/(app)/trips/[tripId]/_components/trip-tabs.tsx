@@ -22,7 +22,7 @@ export function TripTabs({
 
   const items: TabItem[] = [
     { href: `/trips/${tripId}`, label: "Resumo", exact: true },
-    { href: `/trips/${tripId}/settings`, label: "Detalhes" },
+    { href: `/trips/${tripId}/settings`, label: "Editar" },
     { href: `/trips/${tripId}/form`, label: "Formulário público" },
     { href: `/trips/${tripId}/submissions`, label: "Interessados", count: interessadosCount },
   ]
