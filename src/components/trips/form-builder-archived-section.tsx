@@ -27,7 +27,7 @@ export function FormBuilderArchivedSection({
         aria-controls={listId}
       >
         <span className="flex items-center gap-2">
-          <Archive className="size-3.5" aria-hidden="true" /> Arquivados ({fields.length})
+          <Archive className="size-3.5" aria-hidden="true" /> Arquivados <span className="font-mono">({fields.length})</span>
         </span>
         <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
@@ -36,7 +36,7 @@ export function FormBuilderArchivedSection({
           <li key={f.id} className="flex items-center justify-between rounded-md border border-dashed border-border bg-background px-3 py-2 text-sm">
             <div>
               <span className="font-medium">{f.label}</span>
-              <span className="ml-2 text-xs text-muted-foreground">
+              <span className="ml-2 font-mono text-xs text-muted-foreground">
                 {f.responseCount} resposta{f.responseCount === 1 ? "" : "s"}
               </span>
             </div>
