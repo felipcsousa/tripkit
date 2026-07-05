@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef } from "react"
 
 import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -116,15 +116,6 @@ export function FormBuilderFieldEditor({
     labelRef.current?.focus()
     labelRef.current?.select()
   }, [field.id])
-  // One-shot auto-suggest: if the user blurs an empty label input, fill it
-  // with a generated name like "Resposta curta 1". The flag prevents a
-  // second suggestion when they clear and blur again. It resets when the
-  // field identity changes (new field) or when the user types a value.
-  const [autoLabeled, setAutoLabeled] = useState(false)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset one-shot flag when the editor switches fields
-    setAutoLabeled(false)
-  }, [field.id])
   const suggestedLabel = useMemo(() => {
     const typeKey = field.type as FormFieldType
     const typeLabel = TYPE_LABEL[typeKey] ?? typeKey
@@ -145,16 +136,8 @@ export function FormBuilderFieldEditor({
           ref={labelRef}
           defaultValue={field.label}
           maxLength={200}
-          onChange={(e) => {
-            onPatch({ label: e.target.value })
-            if (autoLabeled) setAutoLabeled(false)
-          }}
-          onBlur={(e) => {
-            if (e.target.value === "" && !autoLabeled) {
-              onPatch({ label: suggestedLabel })
-              setAutoLabeled(true)
-            }
-          }}
+          placeholder={suggestedLabel}
+          onChange={(e) => onPatch({ label: e.target.value })}
           className="mt-1 h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
