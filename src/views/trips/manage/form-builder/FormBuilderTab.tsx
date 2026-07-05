@@ -238,7 +238,7 @@ export function FormBuilderTab({
               onReinstate={onReinstate}
               onAddClick={() => setMobileAddOpen(true)}
             />
-            <div className="sticky bottom-16 -mx-4 border-t border-foreground/10 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div data-testid="add-field-mobile-bar" className="sticky bottom-16 -mx-4 border-t border-border-hairline bg-card px-4 py-3">
               <Button
                 onClick={() => setMobileAddOpen(true)}
                 className="w-full min-h-11 gap-2"
