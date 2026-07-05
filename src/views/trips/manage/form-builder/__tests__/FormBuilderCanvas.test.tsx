@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, fireEvent, cleanup } from "@testing-library/react"
+import { render, screen, cleanup } from "@testing-library/react"
 import { FormBuilderCanvas } from "@/views/trips/manage/form-builder/FormBuilderCanvas"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 
@@ -32,21 +32,17 @@ describe("FormBuilderCanvas", () => {
     expect(screen.getByText("Sem campos personalizados")).toBeInTheDocument()
   })
 
-  it("hides the add zone when there are no custom fields (empty state is the affordance)", () => {
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
-    expect(screen.queryByTestId("add-zone")).not.toBeInTheDocument()
-  })
-
-  it("renders the add zone at the bottom when there are custom fields", () => {
+  it("does not render the AddZone card", () => {
     render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
-    expect(screen.getByTestId("add-zone")).toBeInTheDocument()
+    expect(screen.queryByTestId("add-zone")).toBeNull()
   })
 
-  it("calls onAddClick when add zone is clicked", () => {
-    const onAddClick = vi.fn()
-    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} />)
-    fireEvent.click(screen.getByTestId("add-zone"))
-    expect(onAddClick).toHaveBeenCalled()
+  it("empty state is a hairline section, not a dashed card", () => {
+    const { container } = render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    const empty = container.querySelector("[data-testid='form-builder-empty']")
+    expect(empty?.className).toMatch(/border-border-hairline/)
+    expect(empty?.className).not.toMatch(/rounded-xl/)
+    expect(empty?.className).not.toMatch(/border-dashed/)
   })
 
   it("expands a card when expandedFieldId matches", () => {

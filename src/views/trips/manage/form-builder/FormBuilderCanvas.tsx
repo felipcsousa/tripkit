@@ -4,7 +4,6 @@ import { FIXED_FIELDS } from "@/lib/fixed-fields"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import { FormBuilderFixedCard } from "@/components/trips/form-builder-fixed-card"
 import { FormBuilderFieldCard } from "@/components/trips/form-builder-field-card"
-import { FormBuilderAddZone } from "@/components/trips/form-builder-add-zone"
 import { FormBuilderEmpty } from "@/components/trips/form-builder-empty"
 import { FormBuilderArchivedSection } from "@/components/trips/form-builder-archived-section"
 import { AutoSaveIndicator, type AutoSaveStatus } from "@/components/trips/auto-save-indicator"
@@ -67,7 +66,7 @@ export function FormBuilderCanvas({
         <div className="my-6" aria-hidden="true" />
 
         {active.length === 0 ? (
-          <FormBuilderEmpty />
+          <FormBuilderEmpty onAddClick={onAddClick} />
         ) : (
           <>
             <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
@@ -90,7 +89,6 @@ export function FormBuilderCanvas({
                 ))}
               </div>
             </SortableContext>
-            <FormBuilderAddZone onClick={onAddClick} />
           </>
         )}
 
