@@ -171,8 +171,21 @@ yellow element, one of them is decorative and should be removed.
 
 **The One Voice Rule.** Status colors carry semantic load, not visual
 decoration. Yellow = create. Dark = react. Terracota = problem to
-investigate. Destructive red = delete. Each color does one thing; a
+investigate. Destructive red = delete. Success green = operation
+confirmed. Info blue = operation in progress. Each color does one thing; a
 color doing two things is a color that does nothing well.
+
+**The Success Rule.** Success green (`#16A34A`) marks an asynchronous
+operation that completed as expected — the "Salvo" pill in
+AutoSaveIndicator, a confirmed payment. Reserved for confirming an action
+the user just took landed. Never on idle surfaces, never on CTAs, never
+decorative. Success is a moment, not a state.
+
+**The Info Rule.** Info blue (`#2563EB`) marks an asynchronous operation
+in progress — the "Salvando…" pill with spinner in AutoSaveIndicator, a
+sync running. Reserved for transient "something is happening" feedback.
+Never on idle surfaces, never on CTAs. Info ends when the operation ends;
+an info indicator that never disappears is a bug.
 
 ## 3. Typography
 
