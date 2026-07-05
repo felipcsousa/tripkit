@@ -239,7 +239,8 @@ list items.
 - **`shadow-sm`** (`0 1px 2px rgba(0,0,0,0.04)`): reserved for floating
   menus and popovers. Never on cards or panels in product UI.
 - **`shadow-md`** (`0 4px 12px rgba(0,0,0,0.06)`): reserved for drag
-  affordances and modal backdrops.
+  affordances, modal backdrops and Sheet/Dialog content (the modal-class
+  overlays).
 
 ### Named Rules
 

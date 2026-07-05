@@ -17,4 +17,15 @@ describe("SheetTitle typography", () => {
     const title = screen.getByText("Título do modal")
     expect(title.className).not.toMatch(/font-heading/)
   })
+
+  it("uses shadow-md (not shadow-lg) on content", () => {
+    render(
+      <Sheet open>
+        <SheetContent data-testid="sheet-content" />
+      </Sheet>
+    )
+    const content = screen.getByTestId("sheet-content")
+    expect(content.className).toMatch(/shadow-md/)
+    expect(content.className).not.toMatch(/shadow-lg/)
+  })
 })
