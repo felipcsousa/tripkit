@@ -7,6 +7,7 @@ import { TYPE_LABEL, type FormFieldType } from "@/domains/trips"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import { FormBuilderFieldEditor, type FormBuilderFieldPatch } from "./form-builder-field-editor"
 import { RequiredIndicator } from "@/components/ui/required-indicator"
+import { GripHandle } from "@/components/ui/grip-handle"
 
 export function FormBuilderFieldCard({
   field,
@@ -68,7 +69,6 @@ export function FormBuilderFieldCard({
         sortable.isDragging && "opacity-60"
       )}
       onClick={onClick}
-      {...sortable.attributes}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -77,9 +77,9 @@ export function FormBuilderFieldCard({
           onClick()
         }
       }}
-      {...sortable.listeners}
     >
       <div className="flex items-center gap-2">
+        <GripHandle listeners={sortable.listeners} attributes={sortable.attributes} />
         {field.label && field.label !== "Sem rótulo" ? (
           <span className="truncate text-sm font-medium">{field.label}</span>
         ) : (
