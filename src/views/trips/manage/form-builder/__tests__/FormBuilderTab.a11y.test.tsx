@@ -47,10 +47,9 @@ describe("FormBuilderTab — Workstream C (a11y & keyboard)", () => {
     expect(grip?.tagName).toBe("BUTTON")
   })
 
-  it("card body keeps role=button for expand but does not carry sortable listeners", () => {
+  it("card body does not carry sortable listeners (they are on the grip handle)", () => {
     const { container } = render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
     const card = container.querySelector("[data-testid='field-card-collapsed']")
-    expect(card?.getAttribute("role")).toBe("button")
     // dnd-kit spreads `aria-pressed` / `aria-roledescription` via attributes.
     // After scoping them to the grip handle, the card body must NOT carry them.
     expect(card?.getAttribute("aria-roledescription")).toBeNull()

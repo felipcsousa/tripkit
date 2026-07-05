@@ -62,15 +62,13 @@ export function FormBuilderFieldCard({
       data-sort-order={field.sort_order}
       data-sortable-id={field.id}
       data-dragging={sortable.isDragging || undefined}
-      aria-expanded={expanded}
-      aria-controls={editorId}
       className={cn(
         "group border-t border-border-hairline py-3 transition-colors hover:bg-muted/30 cursor-pointer",
         sortable.isDragging && "opacity-60"
       )}
       onClick={onClick}
-      role="button"
       tabIndex={0}
+      aria-label={`Expandir campo ${field.label || "sem rótulo"}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault()
@@ -79,7 +77,7 @@ export function FormBuilderFieldCard({
       }}
     >
       <div className="flex items-center gap-2">
-        <GripHandle listeners={sortable.listeners} attributes={sortable.attributes} />
+        <GripHandle listeners={sortable.listeners} />
         {field.label && field.label !== "Sem rótulo" ? (
           <span className="truncate text-sm font-medium">{field.label}</span>
         ) : (

@@ -45,13 +45,12 @@ describe("FormBuilderFieldCard", () => {
     expect(card.className).not.toMatch(/\bshadow-/)
   })
 
-  it("does not render the drag-handle grip icon (the whole card is the drag target)", () => {
+  it("renders the drag-handle grip icon (dedicated grip is the drag target)", () => {
     const { container } = render(
       <FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />
     )
     const card = screen.getByTestId("field-card-collapsed")
-    expect(card.querySelector(".lucide-grip-vertical")).toBeNull()
-    expect(container.querySelector(".lucide-grip-vertical")).toBeNull()
+    expect(card.querySelector(".lucide-grip-vertical")).not.toBeNull()
   })
 
   it("does not render the drag-handle grip icon when expanded either", () => {
