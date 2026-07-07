@@ -60,6 +60,18 @@ describe("updateSession (proxy / middleware)", () => {
     expectedHeadersContain(response.headers)
   })
 
+  it("passes the blog list route /blog through with security headers (no auth check)", async () => {
+    const response = await updateSession(makeRequest("/blog"))
+    expect(createServerClientMock).not.toHaveBeenCalled()
+    expectedHeadersContain(response.headers)
+  })
+
+  it("passes a blog post route /blog/* through with security headers (no auth check)", async () => {
+    const response = await updateSession(makeRequest("/blog/ferramentas-organizar-viagens-em-grupo"))
+    expect(createServerClientMock).not.toHaveBeenCalled()
+    expectedHeadersContain(response.headers)
+  })
+
   it("redirects unauthenticated users from a protected route to /login (with security headers)", async () => {
     getClaimsMock.mockResolvedValue({ data: null })
     createServerClientMock.mockReturnValue({ auth: { getClaims: getClaimsMock } })

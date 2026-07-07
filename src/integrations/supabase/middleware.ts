@@ -67,15 +67,17 @@ export function withSecurityHeaders(response: NextResponse): NextResponse {
  *   `/`         — marketing landing; `app/page.tsx` redirects authenticated
  *                 users to `/dashboard` so the gate still works for them.
  *   `/f/[a]/[t]` — public trip interest form (consumed by travelers, no auth).
+ *   `/blog`     — public blog index (SEO content, no auth required).
+ *   `/blog/*`   — public blog post pages (covered by the `/blog/` prefix).
  *
  * Note: `/login` is NOT in this list. The auth guard owns `/login` so
  * authenticated visitors are bounced to `/dashboard` rather than seeing
  * the login form again.
  */
-const PUBLIC_PREFIXES = ["/f/"] as const
+const PUBLIC_PREFIXES = ["/f/", "/blog/"] as const
 
 function isPublicPath(pathname: string): boolean {
-  if (pathname === "/") return true
+  if (pathname === "/" || pathname === "/blog") return true
   return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 }
 
