@@ -222,8 +222,12 @@ export async function getSubmissionStats(
   if (error) throw error
   const rows = data ?? []
   const total = rows.length
-  const won = rows.filter((r) => r.status === "won").length
-  const partySizeSum = rows.reduce((acc, r) => acc + r.party_size, 0)
+  let won = 0
+  let partySizeSum = 0
+  for (const r of rows) {
+    if (r.status === "won") won++
+    partySizeSum += r.party_size
+  }
   return {
     total,
     won,

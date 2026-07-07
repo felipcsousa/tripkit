@@ -71,15 +71,24 @@ export async function getAgencyMetrics(
   const lossCounts = new Map<LossReason, number>()
   let wonLast30d = 0
   let totalLast30d = 0
+  let totalLeadsLast7d = 0
 
   const now = nowProvider()
   const nowMs = now.getTime()
   const thirtyDaysAgoISO = new Date(nowMs - THIRTY_DAYS_MS).toISOString()
+  const sevenDaysAgoISO = new Date(nowMs - SEVEN_DAYS_MS).toISOString()
 
   for (const r of rows) {
     if (r.status === "negotiating") {
       pipelineValueCents += readNumber(r.metadata, "quoted_value_cents")
     }
+
+    // totalLeadsLast7d counts by CREATION date (submitted_at), not by
+    // last transition — a 30-day-old lead touched today is not a "new lead".
+    if (r.submitted_at >= sevenDaysAgoISO) {
+      totalLeadsLast7d += 1
+    }
+
     // Fall back to submitted_at when last_transition_at is null (legacy
     // data or orphan rows without status history).
     const transitionDate = r.last_transition_at ?? r.submitted_at
@@ -99,11 +108,6 @@ export async function getAgencyMetrics(
   const lossBreakdown = Array.from(lossCounts.entries())
     .map(([reason, count]) => ({ reason, count }))
     .sort((a, b) => b.count - a.count)
-
-  // totalLeadsLast7d counts by CREATION date (submitted_at), not by
-  // last transition — a 30-day-old lead touched today is not a "new lead".
-  const sevenDaysAgo = new Date(nowMs - SEVEN_DAYS_MS).toISOString()
-  const totalLeadsLast7d = rows.filter((r) => r.submitted_at >= sevenDaysAgo).length
 
   return {
     pipelineValueCents,
