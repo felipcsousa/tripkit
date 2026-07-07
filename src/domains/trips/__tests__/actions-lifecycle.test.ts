@@ -100,10 +100,11 @@ describe("softDeleteTripGroupAction", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/trips")
   })
 
-  it("propagates the softDeleteTrip error if it fails (does not redirect)", async () => {
+  it("returns a localized error if softDeleteTrip fails (does not redirect)", async () => {
     mocks.softDeleteTrip.mockRejectedValue(new Error("db down"))
 
-    await expect(softDeleteTripGroupAction(TRIP_ID)).rejects.toThrow("db down")
+    const result = await softDeleteTripGroupAction(TRIP_ID)
+    expect(result).toEqual({ ok: false, error: "Não foi possível excluir a viagem." })
     expect(mocks.redirect).not.toHaveBeenCalled()
   })
 })

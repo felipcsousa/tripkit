@@ -1,15 +1,17 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
-import { Trash2 } from "lucide-react"
+import { useCallback, useEffect, useRef, useState, useTransition } from "react"
+import { Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TripSettingsForm } from "@/components/trips/trip-settings-form"
 import { softDeleteTripGroupAction, updateTripGroupAction } from "@/domains/trips/actions"
+import { showError } from "@/lib/feedback"
 import type { TripGroupRow } from "@/domains/trips/repositories/trip-groups"
 
 export function SettingsTab({ trip }: { trip: TripGroupRow }) {
   const isPublished = trip.status !== "draft"
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [isDeleting, startTransition] = useTransition()
   const confirmRef = useRef<HTMLButtonElement>(null)
   const updateAction = useCallback(
     (prev: Parameters<typeof updateTripGroupAction>[1], formData: FormData) =>
@@ -41,11 +43,17 @@ export function SettingsTab({ trip }: { trip: TripGroupRow }) {
             <Button
               ref={confirmRef}
               variant="destructive-solid"
-              onClick={async () => { await softDeleteTripGroupAction(trip.id) }}
+              aria-busy={isDeleting}
+              disabled={isDeleting}
+              onClick={() => startTransition(async () => {
+                const res = await softDeleteTripGroupAction(trip.id)
+                if (!res?.ok) showError(res?.error ?? "Não foi possível excluir a viagem.")
+              })}
             >
-              Excluir esta viagem
+              {isDeleting ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              {isDeleting ? "Excluindo..." : "Excluir esta viagem"}
             </Button>
-            <Button variant="outline" onClick={() => setConfirmingDelete(false)}>
+            <Button variant="outline" onClick={() => setConfirmingDelete(false)} disabled={isDeleting}>
               Cancelar
             </Button>
           </div>

@@ -159,8 +159,15 @@ export async function unpublishTripGroupAction(tripId: string): Promise<void> {
   }
 }
 
-export async function softDeleteTripGroupAction(tripId: string): Promise<void> {
-  await softDeleteTrip(tripId)
+export type SoftDeleteResult = { ok: true } | { ok: false; error: string }
+
+export async function softDeleteTripGroupAction(tripId: string): Promise<SoftDeleteResult> {
+  try {
+    await softDeleteTrip(tripId)
+  } catch (err) {
+    console.error("softDeleteTripGroupAction failed:", err)
+    return { ok: false, error: "Não foi possível excluir a viagem." }
+  }
   redirect("/trips")
 }
 

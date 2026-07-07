@@ -5,10 +5,15 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 
 const softDeleteMock = vi.fn()
 const updateMock = vi.fn()
+const showErrorMock = vi.fn()
 
 vi.mock("@/domains/trips/actions", () => ({
   softDeleteTripGroupAction: (...args: unknown[]) => softDeleteMock(...args),
   updateTripGroupAction: (...args: unknown[]) => updateMock(...args),
+}))
+
+vi.mock("@/lib/feedback", () => ({
+  showError: (...args: unknown[]) => showErrorMock(...args),
 }))
 
 vi.mock("@/components/trips/trip-settings-form", () => ({
@@ -75,7 +80,7 @@ describe("<SettingsTab />", () => {
   })
 
   it("calls softDeleteTripGroupAction on confirm", async () => {
-    softDeleteMock.mockResolvedValue(undefined)
+    softDeleteMock.mockResolvedValue({ ok: true })
     render(<SettingsTab trip={baseTrip} />)
     fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
     fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
@@ -109,5 +114,54 @@ describe("<SettingsTab />", () => {
     expect(screen.getByText(/cadastro do cliente/i)).toBeInTheDocument()
     // Negative assertion: the old misleading copy must be gone.
     expect(screen.queryByText(/histórico de interessados fica salvo/i)).not.toBeInTheDocument()
+  })
+
+  it("disables both confirm and cancel buttons while deleting", async () => {
+    softDeleteMock.mockReturnValue(new Promise(() => {}))
+    render(<SettingsTab trip={baseTrip} />)
+    fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /excluindo/i })).toBeDisabled()
+      expect(screen.getByRole("button", { name: /cancelar/i })).toBeDisabled()
+    })
+  })
+
+  it("shows spinner and 'Excluindo...' text during pending state", async () => {
+    softDeleteMock.mockReturnValue(new Promise(() => {}))
+    render(<SettingsTab trip={baseTrip} />)
+    fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
+    await waitFor(() => {
+      expect(screen.getByText(/excluindo/i)).toBeInTheDocument()
+    })
+  })
+
+  it("calls showError when delete fails", async () => {
+    softDeleteMock.mockResolvedValue({ ok: false, error: "Não foi possível excluir a viagem." })
+    render(<SettingsTab trip={baseTrip} />)
+    fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível excluir a viagem.")
+    })
+  })
+
+  it("calls showError with fallback when error string is missing", async () => {
+    softDeleteMock.mockResolvedValue({ ok: false })
+    render(<SettingsTab trip={baseTrip} />)
+    fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível excluir a viagem.")
+    })
+  })
+
+  it("invokes the action exactly once per click", async () => {
+    softDeleteMock.mockResolvedValue({ ok: true })
+    render(<SettingsTab trip={baseTrip} />)
+    fireEvent.click(screen.getByRole("button", { name: /excluir viagem/i }))
+    fireEvent.click(screen.getByRole("button", { name: /excluir esta viagem/i }))
+    await waitFor(() => expect(softDeleteMock).toHaveBeenCalledTimes(1))
   })
 })
