@@ -37,6 +37,30 @@ with the Skill tool before starting the relevant work.
   `executing-plans` — load when the task matches their triggers
   (parallel independent tasks, current-session plan execution, or
   separate-session plan execution respectively).
+- `domain-modeling` — load when designing a feature that touches a
+  domain's vocabulary. Maintains `CONTEXT.md` glossaries per domain
+  (see `CONTEXT-MAP.md` at repo root) and creates ADRs in `docs/adr/`
+  (system-wide) or `src/domains/<domain>/docs/adr/` (domain-specific).
+- `codebase-design` — load when designing or restructuring a module's
+  interface. Provides the deep-module vocabulary (module, interface,
+  depth, seam, adapter, leverage, locality) used by TDD, code review,
+  and architecture audits.
+- `code-review` — load when reviewing a branch, PR, or diff since a
+  fixed point. Two-axis review: **Standards** (AGENTS.md + Fowler
+  smell baseline) and **Spec** (does it match the originating
+  issue/PRD?). Runs both axes as parallel sub-agents.
+- `prototype` — load when a design question needs executable code to
+  answer it (state model validation or UI exploration). Throwaway from
+  day one; capture the answer in the cycle's execution journal or an
+  ADR.
+- `research` — load when a topic needs investigation against primary
+  sources. Delegates to a background agent; saves findings to
+  `feature-work/<cycle>/research-<slug>.md`.
+- `handoff` — load when context is getting full or branching into a
+  separate session. Compacts the conversation into
+  `feature-work/<cycle>/handoff-<date>.md`.
+- `to-issues` — load when decomposing a design spec or plan into
+  trackable vertical-slice issues on GitHub Issues.
 
 Worktree policy:
 - Default to working in the primary worktree
@@ -396,6 +420,18 @@ creating one, you are about to accumulate cruft — stop and use Tier 2.
   Phases 1–5 and the audit doc is referenced from the plan.
 - **Ad-hoc investigations** (no PR follows): `feature-work/<cycle>/notes.md`
   inside the worktree. Deleted with the worktree.
+- **ADRs** (architecture decision records): `docs/adr/` (system-wide)
+  or `src/domains/<domain>/docs/adr/` (domain-specific). Immutable once
+  accepted; supersede, never edit. See `docs/adr/README.md` for format.
+- **Domain glossaries** (`CONTEXT.md`): living documents, one per
+  domain at `src/domains/<domain>/CONTEXT.md`. NOT part of the docs
+  lifecycle — they are glossaries, updated inline as terms are resolved.
+  See `CONTEXT-MAP.md` at repo root for the full list.
+- **Handoff docs**: `feature-work/<cycle>/handoff-<date>.md`. Scratch
+  space for crossing sessions; archives with the cycle.
+- **Research**: `feature-work/<cycle>/research-<slug>.md` (when in a
+  cycle) or `docs/research/<slug>.md` (general). Archives with the
+  cycle if cycle-scoped.
 
 ### Map
 
@@ -409,6 +445,12 @@ creating one, you are about to accumulate cruft — stop and use Tier 2.
 | Active cycle pointer  | `CURRENT.md` (root)                              | (line removed)                       |
 | Audit                 | `docs/audits/<date>-<slug>.md`                   | (immutable)                          |
 | Design source-of-truth| `docs/design.md`, `docs/design-motion-spec.md`   | (always canonical)                   |
+| ADR                   | `docs/adr/` or `src/domains/<d>/docs/adr/`       | (immutable; supersede, never edit)   |
+| Domain glossary       | `src/domains/<domain>/CONTEXT.md`                | (living; always canonical)           |
+| Context map           | `CONTEXT-MAP.md` (root)                          | (living; always canonical)           |
+| Handoff               | `feature-work/<cycle>/handoff-<date>.md`         | `docs/archive/<cycle>/handoff-<date>.md` |
+| Research (cycle)      | `feature-work/<cycle>/research-<slug>.md`        | `docs/archive/<cycle>/research-<slug>.md` |
+| Research (general)    | `docs/research/<slug>.md`                        | (stays until stale)                  |
 
 ## Anti-Patterns: What NOT to Do
 

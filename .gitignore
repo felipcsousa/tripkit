@@ -51,3 +51,6 @@ next-env.d.ts
 # impeccable design system context (project-level metadata, not source)
 /.impeccable/
 /.opencode/
+
+# jules AI agent config
+/.jules/

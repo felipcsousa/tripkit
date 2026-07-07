@@ -1,9 +1,19 @@
 import { z } from "zod"
-import { STATUS_EXTRAS } from "./status-extras"
+import { STATUS_EXTRAS, type LossReason, type StatusExtrasKey } from "./status-extras"
 
 const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
 
 export type SubmissionStatus = z.infer<typeof submissionStatusEnum>
+
+export type WonTransitionMetadata = {
+  closed_value_cents: number
+}
+
+export type LostTransitionMetadata = {
+  loss_reason: LossReason
+}
+
+export type TerminalTransitionMetadata = WonTransitionMetadata | LostTransitionMetadata
 
 const publicSubmissionSchema = z.object({
   full_name: z.string().min(2).max(120),
@@ -63,13 +73,28 @@ export const bulkUpdateSubmissionStatusSchema = z.object({
  * schema is `.strict()`). Returns the parsed metadata or throws ZodError
  * on a shape mismatch / missing required field.
  */
+function isStatusExtrasKey(key: string): key is StatusExtrasKey {
+  return key in STATUS_EXTRAS
+}
+
+export function validateStatusMetadata(
+  toStatus: "won",
+  metadata: unknown
+): WonTransitionMetadata
+export function validateStatusMetadata(
+  toStatus: "lost",
+  metadata: unknown
+): LostTransitionMetadata
+export function validateStatusMetadata(
+  toStatus: string,
+  metadata: unknown
+): Record<string, unknown>
 export function validateStatusMetadata(
   toStatus: string,
   metadata: unknown
 ): Record<string, unknown> {
-  const schema = (STATUS_EXTRAS as Record<string, z.ZodType>)[toStatus]
-  if (!schema) throw new Error(`Unknown status: ${toStatus}`)
-  return schema.parse(metadata) as Record<string, unknown>
+  if (!isStatusExtrasKey(toStatus)) throw new Error(`Unknown status: ${toStatus}`)
+  return STATUS_EXTRAS[toStatus].parse(metadata) as Record<string, unknown>
 }
 
 export const SubmissionListItemSchema = z.object({

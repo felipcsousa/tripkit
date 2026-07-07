@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react"
+import { render, screen, cleanup, waitFor, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  terminalSheetMock.mockReset()
+  terminalSheetProps = null
 })
 
 const { updateAction, showErrorMock, showSuccessMock, refreshMock } = vi.hoisted(() => ({
@@ -16,8 +18,26 @@ const { updateAction, showErrorMock, showSuccessMock, refreshMock } = vi.hoisted
   refreshMock: vi.fn(),
 }))
 
+type TerminalTransitionSheetProps = {
+  open: boolean
+  targetStatus: "won" | "lost"
+  subjectLabel: string
+  onOpenChange: (open: boolean) => void
+  onConfirm: (metadata: import("@/domains/leads").TerminalTransitionMetadata) => void | Promise<void>
+}
+
+let terminalSheetProps: TerminalTransitionSheetProps | null = null
+const terminalSheetMock = vi.fn((props: TerminalTransitionSheetProps) => {
+  terminalSheetProps = props
+  return props.open ? <div data-testid="terminal-transition-sheet" /> : null
+})
+
 vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: (...args: unknown[]) => updateAction(...args),
+}))
+
+vi.mock("@/components/leads/terminal-transition-confirmation-sheet", () => ({
+  TerminalTransitionConfirmationSheet: (props: TerminalTransitionSheetProps) => terminalSheetMock(props),
 }))
 
 vi.mock("@/lib/feedback", () => ({
@@ -50,7 +70,7 @@ const baseSubmission = {
 describe("SubmissionRow", () => {
   it("renders the traveler's name, status badge, contact info, and party size", () => {
     render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByText("maria@example.com")).toBeInTheDocument()
@@ -62,7 +82,6 @@ describe("SubmissionRow", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, party_size: 1 }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -73,7 +92,7 @@ describe("SubmissionRow", () => {
     const onOpen = vi.fn()
     const user = userEvent.setup()
     render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={onOpen} />,
+      <SubmissionRow submission={baseSubmission} onOpen={onOpen} />,
     )
     await user.click(screen.getByText("Maria Silva"))
     expect(onOpen).toHaveBeenCalledWith("sub-1")
@@ -81,7 +100,7 @@ describe("SubmissionRow", () => {
 
   it("shows a WhatsApp link with the proper wa.me URL", () => {
     render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     const waLink = screen.getByLabelText(/abrir conversa no whatsapp/i)
     expect(waLink).toHaveAttribute("href")
@@ -89,14 +108,15 @@ describe("SubmissionRow", () => {
     expect(waLink).toHaveAttribute("target", "_blank")
   })
 
-  it("renders custom field count as an editorial mono detail (· N respostas)", () => {
+  it("renders custom field count as an editorial mono detail (↳ N respostas)", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, custom_field_values: { a: 1, b: 2 } }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
+    // DESIGN.md voice: "custom" is implementation language; the editorial
+    // detail is "↳ N respostas" in mono italic.
     const detail = screen.getByText(/2 respostas/)
     expect(detail).toBeInTheDocument()
     expect(detail.className).toMatch(/font-mono/)
@@ -106,7 +126,7 @@ describe("SubmissionRow", () => {
     updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
     const user = userEvent.setup()
     render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     await user.click(screen.getByRole("button", { name: /mais ações/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
@@ -123,7 +143,7 @@ describe("SubmissionRow", () => {
     })
     const user = userEvent.setup()
     render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     await user.click(screen.getByRole("button", { name: /mais ações/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
@@ -137,7 +157,6 @@ describe("SubmissionRow", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "won" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -149,7 +168,6 @@ describe("SubmissionRow", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "new" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -162,36 +180,85 @@ describe("SubmissionRow", () => {
     expect(await screen.findByRole("menuitem", { name: /mover para perdido/i })).toBeInTheDocument()
   })
 
-  it("dropdown terminal 'Mover para Perdido' abre dialog de confirmação com select de motivo", async () => {
+  it("dropdown terminal 'Mover para Perdido' abre o shared sheet e confirma com loss_reason", async () => {
     const user = userEvent.setup()
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "contacted" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
     await user.click(screen.getByRole("button", { name: /mais ações/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para perdido/i }))
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
-    expect(screen.getByRole("combobox", { name: /motivo da perda/i })).toBeInTheDocument()
-    expect(updateAction).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
+      expect(terminalSheetProps).toMatchObject({
+        open: true,
+        targetStatus: "lost",
+        subjectLabel: "Maria Silva",
+      })
+    })
+    await act(async () => {
+      await terminalSheetProps!.onConfirm({ loss_reason: "price" })
+    })
+    await waitFor(() => {
+      const fd = updateAction.mock.calls[0][1] as FormData
+      expect(fd.get("toStatus")).toBe("lost")
+      expect(JSON.parse(fd.get("metadata") as string)).toEqual({ loss_reason: "price" })
+    })
   })
 
-  it("dropdown terminal 'Mover para Ganho' abre dialog de confirmação com input BRL", async () => {
+  it("dropdown terminal 'Mover para Ganho' abre o shared sheet e confirma com closed_value_cents", async () => {
     const user = userEvent.setup()
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "negotiating" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
     await user.click(screen.getByRole("button", { name: /mais ações/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para ganho/i }))
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/ex: 1\.500,00/i)).toBeInTheDocument()
-    expect(updateAction).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
+      expect(terminalSheetProps).toMatchObject({
+        open: true,
+        targetStatus: "won",
+        subjectLabel: "Maria Silva",
+      })
+    })
+    await act(async () => {
+      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
+    })
+    await waitFor(() => {
+      const fd = updateAction.mock.calls[0][1] as FormData
+      expect(fd.get("toStatus")).toBe("won")
+      expect(JSON.parse(fd.get("metadata") as string)).toEqual({ closed_value_cents: 150000 })
+    })
+  })
+
+  it("regression: FormData enviado para updateSubmissionStatusAction inclui chave `metadata` com JSON válido para won", async () => {
+    const user = userEvent.setup()
+    render(
+      <SubmissionRow
+        submission={{ ...baseSubmission, status: "negotiating" }}
+        onOpen={() => {}}
+      />,
+    )
+    await user.click(screen.getByRole("button", { name: /mais ações/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para ganho/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
+    })
+    await act(async () => {
+      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
+    })
+    await waitFor(() => {
+      expect(updateAction).toHaveBeenCalledWith("sub-1", expect.any(FormData))
+    })
+    const fd = updateAction.mock.calls[0][1] as FormData
+    expect(fd.has("metadata")).toBe(true)
+    const parsed = JSON.parse(fd.get("metadata") as string)
+    expect(parsed).toEqual({ closed_value_cents: 150000 })
   })
 
   it("dropdown 'Mover para Contactado' (não-terminal) dispara a action diretamente", async () => {
@@ -200,7 +267,6 @@ describe("SubmissionRow", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "new" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -211,65 +277,21 @@ describe("SubmissionRow", () => {
     await waitFor(() => expect(updateAction).toHaveBeenCalledWith("sub-1", expect.any(FormData)))
   })
 
-  it("dropdown confirma Perdido no dialog e dispara a action com loss_reason", async () => {
+  it("fechar o shared sheet sem confirmar não dispara a action", async () => {
     updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
     const user = userEvent.setup()
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "contacted" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
     await user.click(screen.getByRole("button", { name: /mais ações/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para perdido/i }))
-    fireEvent.change(screen.getByRole("combobox", { name: /motivo da perda/i }), {
-      target: { value: "price" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: /^marcar como perdido$/i }))
-    await waitFor(() => {
-      const fd = updateAction.mock.calls[0][1] as FormData
-      expect(fd.get("toStatus")).toBe("lost")
-      const metadata = JSON.parse(fd.get("metadata") as string)
-      expect(metadata.loss_reason).toBe("price")
-    })
-  })
-
-  it("dropdown confirma Ganho no dialog com valor BRL e dispara closed_value_cents", async () => {
-    updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "negotiating" }}
-        tripId="trip-1"
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para ganho/i }))
-    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), { target: { value: "1500" } })
-    fireEvent.click(screen.getByRole("button", { name: /^marcar como ganho$/i }))
-    await waitFor(() => {
-      const fd = updateAction.mock.calls[0][1] as FormData
-      expect(fd.get("toStatus")).toBe("won")
-      const metadata = JSON.parse(fd.get("metadata") as string)
-      expect(metadata.closed_value_cents).toBe(150000)
-    })
-  })
-
-  it("dropdown cancelar dialog NÃO dispara a action", async () => {
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "contacted" }}
-        tripId="trip-1"
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para perdido/i }))
-    fireEvent.click(screen.getByRole("button", { name: /cancelar/i }))
+    await waitFor(() => expect(terminalSheetProps).not.toBeNull())
+    terminalSheetProps!.onOpenChange(false)
     expect(updateAction).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByTestId("terminal-transition-sheet")).toBeNull())
   })
 
   it("applies a soft terracota tint WITHOUT a side-stripe for lost leads", () => {
@@ -279,7 +301,6 @@ describe("SubmissionRow", () => {
     const { container } = render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "lost" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -296,7 +317,6 @@ describe("SubmissionRow", () => {
     const { container } = render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "new" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
@@ -306,17 +326,15 @@ describe("SubmissionRow", () => {
     expect(row.className).not.toMatch(/\bpl-3\.5\b/)
   })
 
-  it("recedes won leads with muted foreground instead of opacity", () => {
+  it("recedes won leads with reduced opacity", () => {
     const { container } = render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "won" }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
     const row = container.querySelector('[data-status="won"]') as HTMLElement
-    expect(row.className).toMatch(/text-muted-foreground/)
-    expect(row.className).not.toMatch(/opacity-70/)
+    expect(row.className).toMatch(/opacity-70/)
   })
 
   it("renders phone and email in mono per the design system Mono rule", () => {
@@ -324,7 +342,7 @@ describe("SubmissionRow", () => {
     // …currency, count, percentage, date, ID, phone." Both phone and email
     // are copy-paste targets and stable identifiers → mono.
     const { container } = render(
-      <SubmissionRow submission={baseSubmission} tripId="trip-1" onOpen={() => {}} />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     const phone = screen.getByText("11999998888")
     const email = screen.getByText("maria@example.com")
@@ -337,7 +355,6 @@ describe("SubmissionRow", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, custom_field_values: { a: 1 } }}
-        tripId="trip-1"
         onOpen={() => {}}
       />,
     )
