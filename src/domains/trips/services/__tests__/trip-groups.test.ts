@@ -206,12 +206,18 @@ describe("trip-groups service", () => {
   })
 
   describe("getTripGroupForAgency", () => {
-    it("returns not_found when the repo returns null (or throws)", async () => {
-      selectTripGroupByIdMock.mockRejectedValue(new Error("PGRST116"))
+    it("returns not_found when the repo returns null", async () => {
+      selectTripGroupByIdMock.mockResolvedValue(null)
 
       const result = await getTripGroupForAgency(TRIP_ID, AGENCY_ID)
 
       expect(result).toEqual({ ok: false, reason: "not_found" })
+    })
+
+    it("propagates unexpected repository errors", async () => {
+      selectTripGroupByIdMock.mockRejectedValue(new Error("db down"))
+
+      await expect(getTripGroupForAgency(TRIP_ID, AGENCY_ID)).rejects.toThrow("db down")
     })
 
     it("returns cross_agency when the trip belongs to another agency", async () => {

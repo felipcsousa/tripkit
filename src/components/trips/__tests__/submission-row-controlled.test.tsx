@@ -60,7 +60,6 @@ describe("SubmissionRow — selection checkbox", () => {
     const { container, rerender } = render(
       <SubmissionRow
         submission={submission}
-        tripId="tg-1"
         onOpen={() => {}}
         selected={false}
         onToggleSelect={() => {}}
@@ -73,7 +72,6 @@ describe("SubmissionRow — selection checkbox", () => {
     rerender(
       <SubmissionRow
         submission={submission}
-        tripId="tg-1"
         onOpen={() => {}}
         selected={true}
         onToggleSelect={() => {}}
@@ -86,7 +84,6 @@ describe("SubmissionRow — selection checkbox", () => {
     const { container } = render(
       <SubmissionRow
         submission={makeSubmission()}
-        tripId="tg-1"
         onOpen={() => {}}
         selected={false}
         onToggleSelect={() => {}}
@@ -103,7 +100,6 @@ describe("SubmissionRow — selection checkbox", () => {
     render(
       <SubmissionRow
         submission={makeSubmission({ id: "s1" })}
-        tripId="tg-1"
         onOpen={() => {}}
         selected={false}
         onToggleSelect={() => {}}

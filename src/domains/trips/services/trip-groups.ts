@@ -84,7 +84,7 @@ export async function getTripGroupForAgency(
   tripId: string,
   agencyId: string
 ): Promise<TripGroupAccessResult> {
-  const trip = await selectTripGroupById(tripId).catch(() => null)
+  const trip = await selectTripGroupById(tripId)
   if (!trip) return { ok: false, reason: "not_found" }
   if (trip.agency_id !== agencyId) return { ok: false, reason: "cross_agency" }
   if (!isManualLeadAllowed(trip.status)) return { ok: false, reason: "closed" }

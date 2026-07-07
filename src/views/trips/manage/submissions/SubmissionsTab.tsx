@@ -289,7 +289,6 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             <SubmissionRow
               key={s.id}
               submission={s}
-              tripId={tripId}
               onOpen={setOpenId}
               selected={visibleSelectedIds.has(s.id)}
               onToggleSelect={toggleSelect}
