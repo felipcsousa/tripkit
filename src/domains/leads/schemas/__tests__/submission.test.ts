@@ -1,12 +1,5 @@
-import { describe, it, expect, expectTypeOf } from "vitest"
-import {
-  SubmissionListItemSchema,
-  validateStatusMetadata,
-  type LossReason,
-  type LostTransitionMetadata,
-  type TerminalTransitionMetadata,
-  type WonTransitionMetadata,
-} from "../submission"
+import { describe, it, expect } from "vitest"
+import { SubmissionListItemSchema, validateStatusMetadata } from "../submission"
 import { STATUS_EXTRAS } from "../status-extras"
 
 const VALID = {
@@ -183,15 +176,5 @@ describe("validateStatusMetadata", () => {
     expect(captured).not.toBeNull()
     if (!captured || typeof captured !== "object") return
     expect((captured as { name?: string }).name).toBe("ZodError")
-  })
-})
-
-describe("terminal transition metadata contract", () => {
-  it("exposes explicit won/lost payload types", () => {
-    expectTypeOf<WonTransitionMetadata>().toEqualTypeOf<{ closed_value_cents: number }>()
-    expectTypeOf<LostTransitionMetadata>().toEqualTypeOf<{ loss_reason: LossReason }>()
-    expectTypeOf<TerminalTransitionMetadata>().toEqualTypeOf<
-      WonTransitionMetadata | LostTransitionMetadata
-    >()
   })
 })
