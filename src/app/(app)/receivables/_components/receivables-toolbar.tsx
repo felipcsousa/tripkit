@@ -18,24 +18,29 @@ export const RECEIVABLE_STATUS_LABELS: Record<ReceivableStatusFilter, string> = 
   paid: "Pagos",
 }
 
+export type ReceivableStatusCounts = Record<ReceivableStatusFilter, number>
+
 interface ToolbarProps {
   query: string
   onQueryChange: (next: string) => void
   statusFilter: ReceivableStatusFilter
   onStatusFilterChange: (next: ReceivableStatusFilter) => void
-  totalCount: number
+  counts: ReceivableStatusCounts
 }
 
 /**
  * Search input + status chips for the receivables list. Rendered once on
  * desktop; on mobile, callers compose their own controls (drawer, etc).
+ *
+ * The active chip is `bg-foreground text-background`; inactive chips are
+ * outline. Every count renders in Geist Mono (console numerals).
  */
 export function ReceivablesToolbar({
   query,
   onQueryChange,
   statusFilter,
   onStatusFilterChange,
-  totalCount,
+  counts,
 }: ToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -48,23 +53,25 @@ export function ReceivablesToolbar({
         className="md:w-64"
       />
       <div className="flex flex-wrap items-center gap-2">
-        {RECEIVABLE_STATUS_FILTERS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => onStatusFilterChange(s)}
-            className={`min-h-11 rounded-full px-4 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:px-3 md:py-1 ${
-              statusFilter === s
-                ? "bg-foreground text-background"
-                : "bg-muted text-muted-foreground hover:bg-muted/70"
-            }`}
-            aria-pressed={statusFilter === s}
-          >
-            {s === "all"
-              ? `${RECEIVABLE_STATUS_LABELS[s]} (${totalCount})`
-              : RECEIVABLE_STATUS_LABELS[s]}
-          </button>
-        ))}
+        {RECEIVABLE_STATUS_FILTERS.map((s) => {
+          const isActive = statusFilter === s
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => onStatusFilterChange(s)}
+              className={`min-h-11 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:px-3 md:py-1 ${
+                isActive
+                  ? "bg-foreground text-background"
+                  : "border border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/40"
+              }`}
+              aria-pressed={isActive}
+            >
+              {RECEIVABLE_STATUS_LABELS[s]}
+              <span className="font-mono tabular-nums">{counts[s] ?? 0}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

@@ -15,9 +15,9 @@ const baseEntry = {
 }
 
 describe("LeadDrawerTimeline", () => {
-  it("renders the Panel title 'Histórico' with a counter", () => {
+  it("renders the section title 'Histórico' with a counter", () => {
     render(<LeadDrawerTimeline history={[baseEntry]} />)
-    expect(screen.getByRole("heading", { level: 2, name: /histórico/i })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 3, name: /histórico/i })).toBeInTheDocument()
     expect(screen.getByText("1")).toBeInTheDocument()
   })
 
@@ -53,9 +53,9 @@ describe("LeadDrawerTimeline", () => {
     expect(screen.getByText(/novo/i)).toBeInTheDocument()
   })
 
-  it("renders nothing in the body when history is empty (but still shows the Panel header)", () => {
+  it("renders nothing in the body when history is empty (but still shows the section header)", () => {
     const { container } = render(<LeadDrawerTimeline history={[]} />)
-    expect(container.querySelector("h2")).toBeInTheDocument()
+    expect(container.querySelector("h3")).toBeInTheDocument()
     expect(container.querySelector("ol")).not.toBeInTheDocument()
   })
 })

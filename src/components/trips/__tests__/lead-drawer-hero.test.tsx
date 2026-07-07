@@ -22,9 +22,9 @@ describe("LeadDrawerHero", () => {
     expect(screen.getByText("F")).toBeInTheDocument()
   })
 
-  it("renders the full name as h1", () => {
+  it("renders the full name as h2", () => {
     render(<LeadDrawerHero {...baseProps} />)
-    expect(screen.getByRole("heading", { level: 1, name: "Felipe de Castro Sousa" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: "Felipe de Castro Sousa" })).toBeInTheDocument()
   })
 
   it("renders the email as muted meta", () => {

@@ -8,6 +8,7 @@ import {
 import { LOSS_REASON_VALUES } from "@/domains/leads/schemas/status-extras"
 import type { LossReason } from "@/domains/leads/schemas/status-extras"
 import { selectInstallmentsForAgency } from "@/domains/payments/repositories/payment-installments"
+import { selectWonSubmissionsWithoutActivePlan } from "@/domains/payments/repositories/payment-plans"
 import type { ReceivableView } from "@/domains/payments/types"
 import { isSameMonthAsInstant } from "@/lib/format"
 
@@ -41,6 +42,7 @@ export interface DashboardData {
   trips: DashboardTrip[]
   metrics: DashboardMetrics
   upcomingInstallments: ReceivableView[]
+  wonWithoutPlanCount: number
   isFirstRun: boolean
 }
 
@@ -209,7 +211,7 @@ export async function loadDashboardData(
     return emptyDashboard()
   }
 
-  const [tripRows, allSubmissions, upcomingInstallments] = await Promise.all([
+  const [tripRows, allSubmissions, upcomingInstallments, wonWithoutPlan] = await Promise.all([
     listTripGroups(agencyId, undefined).catch((err) => {
       console.warn("[dashboard] listTripGroups failed", err)
       return []
@@ -221,6 +223,10 @@ export async function loadDashboardData(
     selectInstallmentsForAgency(agencyId, { status: "pending" }).catch((err) => {
       console.warn("[dashboard] selectInstallmentsForAgency failed", err)
       return [] as ReceivableView[]
+    }),
+    selectWonSubmissionsWithoutActivePlan(agencyId, { limit: 50 }).catch((err) => {
+      console.warn("[dashboard] selectWonSubmissionsWithoutActivePlan failed", err)
+      return []
     }),
   ])
 
@@ -274,6 +280,7 @@ export async function loadDashboardData(
       lossBreakdown: agg.lossBreakdown,
     },
     upcomingInstallments,
+    wonWithoutPlanCount: wonWithoutPlan.length,
     isFirstRun: pipelineCount === 0 && agg.newLeads === 0 && agg.pendingFollowUps === 0 && agg.closedPax === 0,
   }
 }
@@ -294,6 +301,7 @@ function emptyDashboard(): DashboardData {
       lossBreakdown: [],
     },
     upcomingInstallments: [],
+    wonWithoutPlanCount: 0,
     isFirstRun: true,
   }
 }

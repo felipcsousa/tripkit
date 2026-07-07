@@ -40,7 +40,7 @@ describe("<WonWithoutPlanPanel />", () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it("renders rows when pendingLeads has items", () => {
+  it("renders rows inside the terracota insight callout when pendingLeads has items", () => {
     render(
       <WonWithoutPlanPanel
         pendingLeads={[
@@ -55,12 +55,29 @@ describe("<WonWithoutPlanPanel />", () => {
         ]}
       />
     )
-    expect(screen.getByText("Ganhos sem plano")).toBeInTheDocument()
+    expect(screen.getByText("Atenção · ganhos sem plano")).toBeInTheDocument()
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByText(/Jalapão/)).toBeInTheDocument()
     expect(screen.getByText("João Costa")).toBeInTheDocument()
     expect(screen.getAllByText(/criar plano/i).length).toBe(2)
     expect(screen.getAllByText(/sem plano/i).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("renders 'Criar plano' CTAs with the dark variant", () => {
+    render(<WonWithoutPlanPanel pendingLeads={[mkLead(1), mkLead(2)]} />)
+    const criar = screen.getAllByText(/criar plano/i)
+    expect(criar).toHaveLength(2)
+    for (const node of criar) {
+      const cta = node.closest("[data-slot='button']") ?? node
+      expect(cta.className).toContain("bg-foreground")
+    }
+  })
+
+  it("uses the terracota callout surface", () => {
+    const { container } = render(<WonWithoutPlanPanel pendingLeads={[mkLead(1)]} />)
+    const callout = container.querySelector("aside")
+    expect(callout?.className).toContain("bg-accent-terracota-soft")
+    expect(callout?.className).toContain("border-accent-terracota-line")
   })
 
   it("shows 'Ver todos' when more than 5 items and expands on click", () => {

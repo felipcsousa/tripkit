@@ -31,25 +31,25 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
   })
 
   return (
-    <div className="py-5 md:py-6">
+    <div className="pb-5 pt-4 md:pt-5">
       <div className="flex items-start gap-3 pr-10">
         <div
           aria-hidden="true"
-          className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold ${avatarColor(fullName)}`}
+          className={`flex size-11 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${avatarColor(fullName)}`}
         >
           {fullName.charAt(0).toUpperCase()}
         </div>
 
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-tight truncate">{fullName}</h1>
+          <h2 className="text-xl font-semibold tracking-tight truncate text-balance">{fullName}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground truncate">{email}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
             <span className={`font-medium ${isStale ? "text-destructive" : "text-muted-foreground"}`}>
-              {statusLabel(currentStatus)} há {formatRelativeTime(statusSince)}
+              {statusLabel(currentStatus)} {formatRelativeTime(statusSince)}
             </span>
             <span className="text-border-subtle">·</span>
             <span className="text-muted-foreground">
-              manifestou há {formatRelativeTime(submittedAt)}
+              manifestou {formatRelativeTime(submittedAt)}
             </span>
             {source === "manual" && (
               <>
@@ -65,7 +65,7 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
 
       <Button
         size="default"
-        variant="default"
+        variant="dark"
         render={
           <a
             href={waHref ?? undefined}
@@ -73,7 +73,7 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
             rel="noopener noreferrer"
           />
         }
-        className="mt-4 w-full min-h-11 md:min-h-10"
+        className="mt-5 w-full min-h-11 md:min-h-10"
       >
         <MessageCircle className="size-4" />
         Abrir conversa no WhatsApp

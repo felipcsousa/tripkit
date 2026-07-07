@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ExternalLink } from "lucide-react"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { buttonVariants } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import {
   isRevenueStatus,
@@ -14,7 +15,7 @@ import {
 } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
 import { archiveActivePaymentPlanForSubmissionAction } from "@/domains/payments/actions"
-import type { PaymentPlanBundle, PaymentPlanFormFieldsInput } from "@/domains/payments"
+import type { PaymentPlanBundle } from "@/domains/payments"
 import { isActionError } from "@/domains/_shared/action-result"
 import { showError, showSuccess } from "@/lib/feedback"
 import { LeadDrawerHero } from "./lead-drawer-hero"
@@ -22,7 +23,7 @@ import { ContactSection } from "./contact-section"
 import { FormAnswersList } from "./form-answers-list"
 import { LeadDrawerStatusStepper } from "./lead-drawer-status-stepper"
 import { LeadDrawerTimeline } from "./lead-drawer-timeline"
-import { StatusExpansionForm } from "./status-expansion-form"
+import { LeadStatusChangeDropdown } from "./lead-status-change-dropdown"
 import { LeadPaymentPlanSection } from "./lead-payment-plan-section"
 import { RevenueExitConfirmDialog } from "./revenue-exit-confirm-dialog"
 
@@ -73,7 +74,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [history, setHistory] = useState<StatusHistoryRow[]>([])
   const [formFields, setFormFields] = useState<FormFieldRef[]>([])
   const [paymentPlanBundle, setPaymentPlanBundle] = useState<PaymentPlanBundle | null>(null)
-  const [expandedStatus, setExpandedStatus] = useState<SubmissionStatus | null>(null)
   const [pendingExit, setPendingExit] = useState<SubmissionStatus | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -113,7 +113,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
       setHistory([])
       setFormFields([])
       setPaymentPlanBundle(null)
-      setExpandedStatus(null)
       setPendingExit(null)
     }
   }, [submissionId])
@@ -128,9 +127,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
         setHistory(data.history)
         setPaymentPlanBundle(data.paymentPlan ?? null)
       } else {
-        // Non-2xx is a real failure the user must see — a stale
-        // drawer would let them re-submit a transition the server
-        // already rejected, compounding the bug.
         showError("Não foi possível atualizar os dados do lead.")
       }
     } catch (err) {
@@ -139,122 +135,54 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     }
   }
 
-  /**
-   * Shared status-transition flow used by both the status-expansion
-   * form (`applyStatusChange`) and the revenue-exit confirmation
-   * (`confirmRevenueExit`). Centralizes the guard / FormData wiring /
-   * error-surfacing / refetch dance so the two call sites can stay
-   * tiny and the saving state can never desync between them.
-   *
-   * Order of operations:
-   *   1. updateSubmissionStatusAction runs (the actual transition).
-   *   2. On success, the optional `onSuccess` runs (revenue exit
-   *      uses this to archive the active payment plan; errors are
-   *      surfaced via showError but do NOT abort the refetch).
-   *   3. The refetch runs inside `finally` so a failed refetch —
-   *      OR an exception inside `onSuccess` — still resets the
-   *      saving state and re-pulls the server snapshot.
-   *   4. After refetch, the success toast fires only when the
-   *      transition itself succeeded (a failed onSuccess shows its
-   *      own error toast and skips the success path).
-   *   5. The expanded form + pending-exit state clear on success.
-   */
-  async function runStatusTransition(
-    target: SubmissionStatus,
-    fd: FormData,
-    onSuccess?: () => Promise<void> | void,
-    successMessage?: string,
-  ) {
-    if (!submission || saving) return
+  async function confirmRevenueExit() {
+    if (!submission || !pendingExit) return
+    const target = pendingExit
     setSaving(true)
-    let succeeded = false
     try {
+      const fd = new FormData()
+      fd.set("toStatus", target)
+      fd.set("metadata", "{}")
       const result = await updateSubmissionStatusAction(submission.id, fd)
       if (isActionError(result)) {
         showError(result.error)
         return
       }
-      succeeded = true
-      if (onSuccess) {
-        await onSuccess()
-      }
-    } finally {
-      await refetch()
-      if (succeeded) {
-        setExpandedStatus(null)
-        setPendingExit(null)
-        if (successMessage) showSuccess(successMessage)
-      }
-      setSaving(false)
-    }
-  }
-
-  async function applyStatusChange(
-    target: SubmissionStatus,
-    metadata?: Record<string, unknown>,
-    paymentPlan?: PaymentPlanFormFieldsInput,
-  ) {
-    const fd = new FormData()
-    fd.set("toStatus", target)
-    if (metadata) fd.set("metadata", JSON.stringify(metadata))
-    if (paymentPlan) fd.set("paymentPlan", JSON.stringify(paymentPlan))
-
-    const successMessage =
-      target === "won"
-        ? paymentPlan
-          ? "Lead marcado como ganho. O plano de pagamento foi criado."
-          : "Lead marcado como ganho. Crie um plano de pagamento para acompanhar recebíveis."
-        : undefined
-
-    await runStatusTransition(target, fd, undefined, successMessage)
-  }
-
-  function handleStepperSelect(target: SubmissionStatus) {
-    if (!submission || target === submission.status) return
-    if (saving) return
-    if (
-      isRevenueStatus(submission.status) &&
-      !isRevenueStatus(target) &&
-      paymentPlanBundle?.activePlan
-    ) {
-      setExpandedStatus(null)
-      setPendingExit(target)
-      return
-    }
-    if (target === "new") {
-      applyStatusChange(target)
-      return
-    }
-    setExpandedStatus(target)
-  }
-
-  async function confirmRevenueExit() {
-    if (!submission || !pendingExit) return
-    const target = pendingExit
-
-    const fd = new FormData()
-    fd.set("toStatus", target)
-
-    // Transition first; if it fails, plan is untouched (recoverable).
-    // If transition succeeds but archive fails, the plan stays active on
-    // a non-won lead — annoying but not data loss. Surface the error
-    // and still refetch so the UI reflects the partial state.
-    await runStatusTransition(target, fd, async () => {
       const archiveResult = await archiveActivePaymentPlanForSubmissionAction({
         submissionId: submission.id,
       })
       if (isActionError(archiveResult)) {
         showError(archiveResult.error)
       }
-    })
+      await refetch()
+      setPendingExit(null)
+      const label = target
+      showSuccess(
+        `${submission.travelers.full_name.split(" ")[0] ?? submission.travelers.full_name} movido para ${label}`
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleBeforeChange(target: SubmissionStatus): Promise<boolean> {
+    if (!submission) return false
+    if (
+      isRevenueStatus(submission.status) &&
+      !isRevenueStatus(target) &&
+      paymentPlanBundle?.activePlan
+    ) {
+      setPendingExit(target)
+      return false
+    }
+    return true
   }
 
   const open = !!submissionId
   const loading = open && (!submission || submission.id !== submissionId)
   const currentStatus = submission?.status as SubmissionStatus | undefined
-  const targetStatus = expandedStatus ?? null
-
   const statusSince = findStatusSince(history, currentStatus, submission?.submitted_at ?? null)
+  const firstName = submission?.travelers.full_name.split(" ")[0] ?? ""
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
@@ -294,12 +222,34 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
               source={submission.source}
             />
 
-            <LeadDrawerStatusStepper
-              currentStatus={currentStatus}
-              statusSince={statusSince ?? undefined}
-              onSelect={handleStepperSelect}
-              disabled={saving}
+            <Panel
+              title="Status"
               flush
+              action={
+                <LeadStatusChangeDropdown
+                  submissionId={submission.id}
+                  travelerName={firstName}
+                  currentStatus={currentStatus}
+                  triggerClassName={buttonVariants({ variant: "dark", size: "sm" })}
+                  triggerAriaLabel="Mudar status"
+                  triggerContent="Mudar status"
+                  align="end"
+                  onComplete={refetch}
+                  onBeforeChange={handleBeforeChange}
+                />
+              }
+            >
+              <LeadDrawerStatusStepper
+                currentStatus={currentStatus}
+                statusSince={statusSince ?? undefined}
+              />
+            </Panel>
+
+            <LeadPaymentPlanSection
+              status={currentStatus}
+              paymentPlanBundle={paymentPlanBundle}
+              flush
+              onRefresh={refetch}
             />
 
             {pendingExit && (
@@ -310,52 +260,39 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
               />
             )}
 
-            {targetStatus && targetStatus !== "new" && !pendingExit && (
-              <StatusExpansionForm
-                targetStatus={targetStatus}
-                onCancel={() => setExpandedStatus(null)}
-                onSave={(payload) =>
-                  applyStatusChange(targetStatus, payload.metadata, payload.paymentPlan)
-                }
-                saving={saving}
-              />
-            )}
-
-            <LeadPaymentPlanSection
-              status={currentStatus}
-              paymentPlanBundle={paymentPlanBundle}
-              flush
-              onRefresh={refetch}
-            />
-
             <ContactSection
               email={submission.travelers.email}
               phone={submission.travelers.phone}
-              flush
             />
 
             {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
-              <Panel title="Respostas" flush>
+              <section className="border-t border-border-hairline pt-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                  Respostas
+                </h3>
                 <FormAnswersList
                   answers={submission.custom_field_values ?? {}}
                   fields={formFields}
                 />
-              </Panel>
+              </section>
             )}
 
-            {history.length > 0 && <LeadDrawerTimeline history={history} flush />}
+            {history.length > 0 && <LeadDrawerTimeline history={history} />}
 
             {others.length > 0 && (
-              <Panel title="Outras viagens" counter={others.length} flush>
-                <ul className="space-y-2">
+              <section className="border-t border-border-hairline pt-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                  Outras viagens
+                </h3>
+                <ul className="divide-y divide-border">
                   {others.map((o) => (
                     <li key={o.id}>
                       <Link
                         href={`/trips/${o.trip_group_id}/submissions`}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-background p-3 text-sm transition-colors hover:bg-muted"
+                        className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-foreground/80"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium truncate">{o.trip_groups.name}</p>
+                          <p className="font-medium truncate text-foreground">{o.trip_groups.name}</p>
                           <p className="text-xs text-muted-foreground">
                             manifestou {new Date(o.submitted_at).toLocaleDateString("pt-BR")}
                           </p>
@@ -367,7 +304,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                     </li>
                   ))}
                 </ul>
-              </Panel>
+              </section>
             )}
           </div>
         )}

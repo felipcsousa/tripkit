@@ -1,66 +1,68 @@
 import { Check } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { statusLabel, type SubmissionStatus } from "@/domains/leads"
 import { formatRelativeTime } from "@/lib/format"
 
-const PIPELINE_ORDER: SubmissionStatus[] = ["new", "contacted", "negotiating", "won", "lost"]
+const ACTIVE_STAGES: SubmissionStatus[] = ["new", "contacted", "negotiating"]
+const TERMINAL_STAGES: SubmissionStatus[] = ["won", "lost"]
 
 interface Props {
   currentStatus: SubmissionStatus
   statusSince?: string
-  onSelect: (key: SubmissionStatus) => void
-  disabled?: boolean
-  flush?: boolean
 }
 
 function isDone(current: SubmissionStatus, stage: SubmissionStatus): boolean {
-  const activeStages: SubmissionStatus[] = ["new", "contacted", "negotiating"]
   if (stage === "won" || stage === "lost") return false
-  const currentIdx = activeStages.indexOf(current)
-  const stageIdx = activeStages.indexOf(stage)
+  if (current === "won" || current === "lost") return true
+  const currentIdx = ACTIVE_STAGES.indexOf(current)
+  const stageIdx = ACTIVE_STAGES.indexOf(stage)
   if (currentIdx === -1) return false
   return stageIdx < currentIdx
 }
 
-export function LeadDrawerStatusStepper({ currentStatus, statusSince, onSelect, disabled = false, flush }: Props) {
+/**
+ * Returns true if the connector to the RIGHT of the dot at `idx`
+ * should be filled (dark). The connector is filled when the dot
+ * at `idx` is done OR current (the path has reached this far).
+ */
+function isConnectorFilled(
+  idx: number,
+  current: SubmissionStatus,
+): boolean {
+  if (current === "won" || current === "lost") return true
+  const currentIdx = ACTIVE_STAGES.indexOf(current)
+  return idx < currentIdx
+}
+
+export function LeadDrawerStatusStepper({ currentStatus, statusSince }: Props) {
   return (
-    <Panel title="Status" flush={flush}>
+    <div className="space-y-4">
       <ol className="flex items-start gap-1" role="list">
-        {PIPELINE_ORDER.map((stage, idx) => {
+        {ACTIVE_STAGES.map((stage, idx) => {
           const current = currentStatus === stage
           const done = isDone(currentStatus, stage)
-          const isLast = idx === PIPELINE_ORDER.length - 1
-          const dotClasses = current
-            ? "bg-card text-foreground border-foreground ring-2 ring-primary"
-            : done
-              ? "bg-foreground text-background border-foreground"
-              : "bg-card text-muted-foreground border-border"
+          const isLast = idx === ACTIVE_STAGES.length - 1
+          const dotClasses = done || current
+            ? "bg-foreground text-background"
+            : "border-2 border-border bg-card"
           const labelClasses = current
             ? "text-xs font-semibold text-foreground"
             : "text-xs font-medium text-muted-foreground"
+          const filled = isConnectorFilled(idx, currentStatus)
           return (
             <li key={stage} className="flex-1 min-w-0 flex flex-col items-center">
               <div className="flex items-center w-full">
-                <div className="flex-1 h-0.5 bg-border rounded-full" aria-hidden="true" />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  aria-label={`Mudar status para ${statusLabel(stage)}`}
-                  aria-current={current ? "step" : undefined}
-                  disabled={disabled || current}
-                  onClick={() => onSelect(stage)}
-                  className={`size-7 rounded-full border-2 shrink-0 min-h-11 min-w-11 md:min-h-9 md:min-w-9 ${dotClasses}`}
-                >
-                  {done ? (
-                    <Check className="size-3.5" />
-                  ) : (
-                    <span className="text-[10px] font-semibold tabular-nums">{idx + 1}</span>
-                  )}
-                </Button>
                 <div
-                  className={`flex-1 h-0.5 rounded-full ${isLast ? "bg-transparent" : "bg-border"}`}
+                  className={`flex-1 h-0.5 rounded-full ${idx === 0 ? "bg-transparent" : filled ? "bg-foreground" : "bg-border"}`}
+                  aria-hidden="true"
+                />
+                <div
+                  aria-current={current ? "step" : undefined}
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full ${dotClasses}`}
+                >
+                  {done && !current ? <Check className="size-3.5" /> : null}
+                </div>
+                <div
+                  className={`flex-1 h-0.5 rounded-full ${isLast ? "bg-transparent" : filled ? "bg-foreground" : "bg-border"}`}
                   aria-hidden="true"
                 />
               </div>
@@ -69,13 +71,40 @@ export function LeadDrawerStatusStepper({ currentStatus, statusSince, onSelect, 
               </span>
               {current && statusSince && (
                 <span className="text-[10px] text-muted-foreground tabular-nums">
-                  há {formatRelativeTime(statusSince)}
+                  {formatRelativeTime(statusSince)}
                 </span>
               )}
             </li>
           )
         })}
       </ol>
-    </Panel>
+
+      <div className="flex items-start gap-3 pt-3 border-t border-border-hairline">
+        {TERMINAL_STAGES.map((stage) => {
+          const current = currentStatus === stage
+          const pillClasses = current
+            ? stage === "won"
+              ? "bg-foreground text-background"
+              : "bg-accent-terracota-soft text-accent-terracota"
+            : "border border-border text-muted-foreground"
+          return (
+            <div key={stage} className="flex-1 flex flex-col items-center gap-1">
+              <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${pillClasses}`}>
+                <span
+                  className={`size-[6px] shrink-0 rounded-full ${current ? (stage === "won" ? "bg-background" : "bg-accent-terracota") : "bg-muted-foreground"}`}
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-medium leading-none">{statusLabel(stage)}</span>
+              </div>
+              {current && statusSince && (
+                <span className="text-[10px] text-muted-foreground tabular-nums">
+                  {formatRelativeTime(statusSince)}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }

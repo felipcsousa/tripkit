@@ -36,4 +36,27 @@ describe("FormBuilderTab — Workstream C (a11y & keyboard)", () => {
     expect(document.activeElement?.tagName).toBe("INPUT")
     expect((document.activeElement as HTMLInputElement).id).toBe(input.id)
   })
+
+  // Task C1: a dedicated grip handle scopes dnd-kit listeners so Space on
+  // the card body only expands (onKeyDown) and Space on the grip only
+  // starts a drag. No more double-activation.
+  it("renders a grip handle with aria-label for drag", () => {
+    const { container } = render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
+    const grip = container.querySelector("[aria-label='Arrastar para reordenar']")
+    expect(grip).toBeInTheDocument()
+    expect(grip?.tagName).toBe("BUTTON")
+  })
+
+  it("card body does not carry sortable listeners (they are on the grip handle)", () => {
+    const { container } = render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
+    const card = container.querySelector("[data-testid='field-card-collapsed']")
+    // dnd-kit spreads `aria-pressed` / `aria-roledescription` via attributes.
+    // After scoping them to the grip handle, the card body must NOT carry them.
+    expect(card?.getAttribute("aria-roledescription")).toBeNull()
+    expect(card?.getAttribute("aria-pressed")).toBeNull()
+    // The grip handle is the drag target.
+    const grip = container.querySelector("[aria-label='Arrastar para reordenar']")
+    expect(grip).toBeInTheDocument()
+    expect(grip).not.toBe(card)
+  })
 })

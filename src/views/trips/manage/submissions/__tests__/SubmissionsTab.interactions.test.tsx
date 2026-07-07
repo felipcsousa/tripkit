@@ -122,6 +122,11 @@ describe("<SubmissionsTab />", () => {
     expect(screen.queryByRole("button", { name: /adicionar interessado/i })).not.toBeInTheDocument()
   })
 
+  it("shows an explanatory note when the trip is closed (why the CTA is gone)", () => {
+    render(<SubmissionsTab {...baseProps} tripStatus="closed" />)
+    expect(screen.getByText(/viagem encerrada/i)).toBeInTheDocument()
+  })
+
   it("renders the empty-state when no submissions", () => {
     render(<SubmissionsTab {...baseProps} />)
     expect(screen.getByText(/nenhum interesse registrado/i)).toBeInTheDocument()
@@ -142,7 +147,7 @@ describe("<SubmissionsTab />", () => {
     expect(screen.getByText(/nenhum interessado corresponde ao filtro/i)).toBeInTheDocument()
   })
 
-  it("filters by source: only 'manual' submissions are shown after clicking Manual chip", () => {
+  it("filters by source: only 'manual' submissions are shown after expanding Mais filtros + clicking Manual chip", () => {
     render(
       <SubmissionsTab
         {...baseProps}
@@ -152,6 +157,8 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
+    // Source filters are behind "Mais filtros" progressive disclosure
+    fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
     fireEvent.click(screen.getByRole("button", { name: /manual \(1\)/i }))
     expect(screen.getByText(/open sub-man/)).toBeInTheDocument()
     expect(screen.queryByText(/open sub-pub/)).not.toBeInTheDocument()
@@ -208,7 +215,7 @@ describe("<SubmissionsTab />", () => {
     expect(lastCall?.submissionId).toBe("sub-x")
   })
 
-  it("renders the 'Origem' counts in the source chips", () => {
+  it("renders the source chip counts (Todas, Público, Manual) after expanding Mais filtros", () => {
     render(
       <SubmissionsTab
         {...baseProps}
@@ -219,29 +226,11 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    expect(screen.getByRole("button", { name: /origem \(3\)/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
-  })
-
-  it("renders the submission count headline (singular vs plural)", () => {
-    const { rerender } = render(
-      <SubmissionsTab
-        {...baseProps}
-        initialSubmissions={[makeSubmission({ id: "sub-1" })]}
-      />
-    )
-    expect(screen.getByText(/1 interessado · 0 manuais · 1 do formulário público/i)).toBeInTheDocument()
-    rerender(
-      <SubmissionsTab
-        {...baseProps}
-        initialSubmissions={[
-          makeSubmission({ id: "sub-1" }),
-          makeSubmission({ id: "sub-2" }),
-        ]}
-      />
-    )
-    expect(screen.getByText(/2 interessados · 0 manuais · 2 do formulário público/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+    const sourceRow = screen.getByRole("group", { name: /fonte dos interessados/i })
+    expect(within(sourceRow).getByRole("button", { name: /^todas \(3\)/i })).toBeInTheDocument()
+    expect(within(sourceRow).getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
+    expect(within(sourceRow).getByRole("button", { name: /manual \(1\)/i })).toBeInTheDocument()
   })
 
   it("mounts the ManualLeadDrawer with formFields when 'Adicionar interessado' is clicked", async () => {
@@ -252,17 +241,22 @@ describe("<SubmissionsTab />", () => {
     expect(last?.formFields).toBe(baseProps.formFields)
   })
 
-  it("filters list root has role='group' for accessibility", () => {
-    const { container } = render(
+  it("renders role='group' landmarks for status (always) and source (after Mais filtros)", () => {
+    render(
       <SubmissionsTab
         {...baseProps}
-        initialSubmissions={[makeSubmission({ id: "sub-1" })]}
+        initialSubmissions={[
+          makeSubmission({ id: "sub-1", source: "public_form" }),
+          makeSubmission({ id: "sub-2", source: "manual" }),
+        ]}
       />
     )
-    const statusGroup = container.querySelector('[role="group"][aria-label="Status"]')
-    const sourceGroup = container.querySelector('[role="group"][aria-label="Origem dos interessados"]')
-    expect(statusGroup).not.toBeNull()
-    expect(sourceGroup).not.toBeNull()
+    // Status group is always visible
+    expect(screen.getByRole("group", { name: /status/i })).toBeInTheDocument()
+    // Source group is behind "Mais filtros"
+    expect(screen.queryByRole("group", { name: /fonte dos interessados/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+    expect(screen.getByRole("group", { name: /fonte dos interessados/i })).toBeInTheDocument()
   })
 
   it("'Todos' status chip shows the total count and clears status filter", () => {
@@ -278,17 +272,15 @@ describe("<SubmissionsTab />", () => {
     // Click a status chip to filter (won → "Ganho")
     fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
     expect(screen.queryByText(/open sub-1/)).not.toBeInTheDocument()
-    // 'Todos' restores
-    fireEvent.click(screen.getByRole("button", { name: /^todos \(2\)/i }))
+    // 'Todos' restores — scoped to the status group because both filter
+    // rows carry a "Todos" chip after the restructure.
+    const statusGroup = screen.getByRole("group", { name: /status/i })
+    fireEvent.click(within(statusGroup).getByRole("button", { name: /^todos \(2\)/i }))
     expect(screen.getByText(/open sub-1/)).toBeInTheDocument()
     expect(screen.getByText(/open sub-2/)).toBeInTheDocument()
   })
 
-  it("counts submissions by source via countBySource (only known sources counted)", () => {
-    // Source filter only counts public_form and manual; any other source
-    // would be ignored by the reducer. We can't easily inject a third
-    // source via the typed SubmissionWithTraveler, but the render still
-    // works because the reducer ignores unknown ones.
+  it("does not show 'Mais filtros' or source group when only one source exists", () => {
     render(
       <SubmissionsTab
         {...baseProps}
@@ -298,8 +290,8 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    const sourceRow = screen.getByRole("group", { name: /origem dos interessados/i })
-    expect(within(sourceRow).getByRole("button", { name: /público \(2\)/i })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /mais filtros/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: /fonte dos interessados/i })).not.toBeInTheDocument()
   })
 
   it("drawer's onClose callback triggers router.refresh", () => {
@@ -377,7 +369,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/3 selecionados/i)).toBeInTheDocument()
     const checkboxes = screen.getAllByRole("checkbox")
     expect(checkboxes).toHaveLength(3)
@@ -402,7 +394,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/2 selecionados/i)).toBeInTheDocument()
     fireEvent.input(screen.getByPlaceholderText(/buscar por nome ou email/i), {
       target: { value: "alice" },
@@ -424,7 +416,7 @@ describe("<SubmissionsTab />", () => {
         ]}
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/2 selecionados/i)).toBeInTheDocument()
     // statusLabel("won") renderiza como "Ganho". Escopo ao grupo "Status"
     // para não colidir com o botão "Marcar como Ganho" da action bar.
@@ -440,10 +432,10 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "s1" })]}
       />
     )
-    expect(screen.getByRole("button", { name: /selecionar todos visíveis/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /selecionar todos/i })).toBeInTheDocument()
     rerender(<SubmissionsTab {...baseProps} />)
     expect(
-      screen.queryByRole("button", { name: /selecionar todos visíveis/i })
+      screen.queryByRole("button", { name: /selecionar todos/i })
     ).not.toBeInTheDocument()
   })
 
@@ -471,7 +463,7 @@ describe("<SubmissionsTab />", () => {
       }),
     )
     render(<SubmissionsTab {...baseProps} initialSubmissions={many} />)
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     expect(screen.getByText(/200 selecionados/i)).toBeInTheDocument()
   })
 
@@ -484,8 +476,100 @@ describe("<SubmissionsTab />", () => {
     )
     render(<SubmissionsTab {...baseProps} initialSubmissions={many} />)
     expect(
-      screen.getByRole("button", { name: /selecionar todos visíveis \(200\)/i }),
+      screen.getByRole("button", { name: /selecionar todos \(200\)/i }),
     ).toBeInTheDocument()
+  })
+
+  it("hides status filter pills with zero count (visual noise reduction)", () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[
+          makeSubmission({ id: "s1", status: "won" }),
+          makeSubmission({ id: "s2", status: "won" }),
+        ]}
+      />
+    )
+    const statusGroup = screen.getByRole("group", { name: /status/i })
+    // "Ganho (2)" is visible (count > 0)
+    expect(within(statusGroup).getByRole("button", { name: /ganho/i })).toBeInTheDocument()
+    // "Novo (0)", "Contactado (0)", "Em negociação (0)" are hidden
+    expect(within(statusGroup).queryByRole("button", { name: /novo/i })).not.toBeInTheDocument()
+    expect(within(statusGroup).queryByRole("button", { name: /contactado/i })).not.toBeInTheDocument()
+    expect(within(statusGroup).queryByRole("button", { name: /negociação/i })).not.toBeInTheDocument()
+    // "Perdido (0)" hidden too
+    expect(within(statusGroup).queryByRole("button", { name: /perdido/i })).not.toBeInTheDocument()
+  })
+
+  it("always shows 'Todos' status pill even when all counts are zero except total", () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[makeSubmission({ id: "s1", status: "new" })]}
+      />
+    )
+    const statusGroup = screen.getByRole("group", { name: /status/i })
+    expect(within(statusGroup).getByRole("button", { name: /todos/i })).toBeInTheDocument()
+  })
+
+  it("does not render a tracked uppercase eyebrow above the Fonte group", () => {
+    const { container } = render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[makeSubmission({ id: "s1" })]}
+      />
+    )
+    // DESIGN.md §6: one eyebrow per screen max. The page header already
+    // carries one; the "Fonte" eyebrow is the banned second.
+    const eyebrows = container.querySelectorAll(".tracking-\\[0\\.2em\\]")
+    eyebrows.forEach((el) => {
+      expect(el.textContent?.toLowerCase()).not.toContain("fonte")
+    })
+  })
+
+  it("renders a visually-hidden h2 as a section landmark for the list", () => {
+    const { container } = render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[makeSubmission({ id: "s1" })]}
+      />
+    )
+    const h2 = container.querySelector("h2.sr-only")
+    expect(h2).not.toBeNull()
+  })
+
+  it("filtered empty state offers a 'Limpar filtros' action", () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[
+          makeSubmission({ id: "sub-1", travelers: { id: "trav-1", full_name: "Maria", email: "m@x.com", phone: "11" } }),
+        ]}
+      />
+    )
+    fireEvent.input(screen.getByPlaceholderText(/buscar por nome ou email/i), {
+      target: { value: "no-such-name" },
+    })
+    const clearBtn = screen.getByRole("button", { name: /limpar filtros/i })
+    expect(clearBtn).toBeInTheDocument()
+    fireEvent.click(clearBtn)
+    // After clearing, the row is visible again
+    expect(screen.getByText(/open sub-1/)).toBeInTheDocument()
+  })
+
+  it("places 'Adicionar interessado' before 'Selecionar todos' in DOM order (primary first)", () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialSubmissions={[makeSubmission({ id: "s1" })]}
+      />
+    )
+    const addBtn = screen.getByRole("button", { name: /adicionar interessado/i })
+    const selectBtn = screen.getByRole("button", { name: /selecionar todos/i })
+    // compareNodePosition: addBtn should come before selectBtn
+    expect(addBtn.compareDocumentPosition(selectBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
   })
 
   it("renderiza a SubmissionsBulkActionBar quando a seleção não está vazia", () => {
@@ -495,7 +579,7 @@ describe("<SubmissionsTab />", () => {
         initialSubmissions={[makeSubmission({ id: "s1" }), makeSubmission({ id: "s2" })]}
       />,
     )
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     const bar = screen.getByRole("region", { name: /ações em massa/i })
     expect(within(bar).getByText(/2 selecionados/i)).toBeInTheDocument()
   })
@@ -514,7 +598,7 @@ describe("<SubmissionsTab />", () => {
     // "Selecionar todos visíveis" lives in the toolbar (outside the
     // action bar). Click via a generic selector to stay decoupled from
     // the count-as-label phrasing.
-    fireEvent.click(screen.getByRole("button", { name: /selecionar todos visíveis/i }))
+    fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
     // The action bar's buttons live inside a `role="region"`; scoping
     // prevents matching the toolbar's status chips.
     fireEvent.click(
@@ -537,5 +621,174 @@ describe("<SubmissionsTab />", () => {
     })
     // O contador "N selecionados" não aparece mais.
     expect(screen.queryByText(/selecionado/i)).not.toBeInTheDocument()
+  })
+
+  describe("Mais filtros disclosure", () => {
+    it("source pills are hidden by default; 'Mais filtros' toggle reveals them", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", source: "public_form" }),
+            makeSubmission({ id: "s2", source: "manual" }),
+          ]}
+        />,
+      )
+      // Source group hidden by default
+      expect(screen.queryByRole("group", { name: /fonte/i })).not.toBeInTheDocument()
+      // Toggle
+      fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+      expect(screen.getByRole("group", { name: /fonte dos interessados/i })).toBeInTheDocument()
+    })
+
+    it("toggle label switches to 'Menos filtros' when expanded", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", source: "public_form" }),
+            makeSubmission({ id: "s2", source: "manual" }),
+          ]}
+        />,
+      )
+      fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+      expect(screen.getByRole("button", { name: /menos filtros/i })).toBeInTheDocument()
+    })
+
+    it("source group stays visible when a source filter is active even after collapsing", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", source: "public_form" }),
+            makeSubmission({ id: "s2", source: "manual" }),
+          ]}
+        />,
+      )
+      // Expand, select Manual
+      fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+      fireEvent.click(screen.getByRole("button", { name: /manual \(1\)/i }))
+      // Collapse toggle — but active source filter keeps the row visible
+      fireEvent.click(screen.getByRole("button", { name: /menos filtros/i }))
+      expect(screen.getByRole("group", { name: /fonte dos interessados/i })).toBeInTheDocument()
+      // Manual pill still active
+      expect(screen.getByRole("button", { name: /manual/i })).toHaveAttribute("aria-pressed", "true")
+    })
+
+    it("source 'Todas' label is feminine (disambiguation from status 'Todos')", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", source: "public_form" }),
+            makeSubmission({ id: "s2", source: "manual" }),
+          ]}
+        />,
+      )
+      fireEvent.click(screen.getByRole("button", { name: /mais filtros/i }))
+      const sourceRow = screen.getByRole("group", { name: /fonte dos interessados/i })
+      // "Todas" (fem) not "Todos" (masc) — disambiguates from status group
+      expect(within(sourceRow).getByText(/^todas/i)).toBeInTheDocument()
+    })
+  })
+
+  describe("persistent Limpar", () => {
+    it("shows 'Limpar' link when a status filter is active", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", status: "new" }),
+            makeSubmission({ id: "s2", status: "won" }),
+          ]}
+        />,
+      )
+      fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
+      expect(screen.getByRole("button", { name: /^limpar$/i })).toBeInTheDocument()
+    })
+
+    it("shows 'Limpar' link when search query is non-empty", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[makeSubmission({ id: "s1" })]}
+        />,
+      )
+      fireEvent.input(screen.getByPlaceholderText(/buscar/i), { target: { value: "maria" } })
+      expect(screen.getByRole("button", { name: /^limpar$/i })).toBeInTheDocument()
+    })
+
+    it("does not show 'Limpar' when no filters are active", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[makeSubmission({ id: "s1" })]}
+        />,
+      )
+      expect(screen.queryByRole("button", { name: /^limpar$/i })).not.toBeInTheDocument()
+    })
+
+    it("clicking 'Limpar' resets status, source, and search", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", status: "new", travelers: { id: "t1", full_name: "Alice", email: "a@x.com", phone: "11" } }),
+            makeSubmission({ id: "s2", status: "won", travelers: { id: "t2", full_name: "Bob", email: "b@x.com", phone: "22" } }),
+          ]}
+        />,
+      )
+      // Activate multiple filters
+      fireEvent.click(screen.getByRole("button", { name: /ganho/i }))
+      fireEvent.input(screen.getByPlaceholderText(/buscar/i), { target: { value: "bob" } })
+      // Only s2 should be visible
+      expect(screen.getByText(/open s2/)).toBeInTheDocument()
+      expect(screen.queryByText(/open s1/)).not.toBeInTheDocument()
+      // Clear all
+      fireEvent.click(screen.getByRole("button", { name: /^limpar$/i }))
+      // Both visible again
+      expect(screen.getByText(/open s1/)).toBeInTheDocument()
+      expect(screen.getByText(/open s2/)).toBeInTheDocument()
+    })
+  })
+
+  describe("search clear button", () => {
+    it("shows a clear button in the search input when query is non-empty", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[makeSubmission({ id: "s1" })]}
+        />,
+      )
+      fireEvent.input(screen.getByPlaceholderText(/buscar/i), { target: { value: "maria" } })
+      expect(screen.getByRole("button", { name: /limpar busca/i })).toBeInTheDocument()
+    })
+
+    it("does not show clear button when search is empty", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[makeSubmission({ id: "s1" })]}
+        />,
+      )
+      expect(screen.queryByRole("button", { name: /limpar busca/i })).not.toBeInTheDocument()
+    })
+
+    it("clicking the clear button empties the query", () => {
+      render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1", travelers: { id: "t1", full_name: "Alice", email: "a@x.com", phone: "11" } }),
+            makeSubmission({ id: "s2", travelers: { id: "t2", full_name: "Bob", email: "b@x.com", phone: "22" } }),
+          ]}
+        />,
+      )
+      fireEvent.input(screen.getByPlaceholderText(/buscar/i), { target: { value: "alice" } })
+      expect(screen.queryByText(/open s2/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: /limpar busca/i }))
+      expect((screen.getByPlaceholderText(/buscar/i) as HTMLInputElement).value).toBe("")
+      expect(screen.getByText(/open s2/)).toBeInTheDocument()
+    })
   })
 })

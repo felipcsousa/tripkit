@@ -72,9 +72,11 @@ describe("toCustomerDetailViewModel", () => {
   it("reads departureDate/returnDate from submission.trip_group, not hardcoded empty strings", () => {
     // Regression for B2: the adapter used to hardcode `departureDate: ""`,
     // `returnDate: ""`, which made `TripSummary → formatDateRange("","")`
-    // render "Invalid Date → Invalid Date" on the Viagens panel. The select
-    // already returns the joined trip_group; the adapter just has to
-    // forward its date columns instead of inventing empty strings.
+    // render an em-dash placeholder on the Viagens panel (and used to
+    // render "Invalid Date → Invalid Date" before the helper grew its
+    // em-dash fallback). The select already returns the joined
+    // trip_group; the adapter just has to forward its date columns
+    // instead of inventing empty strings.
     const submissions = [
       makeSubmission({
         id: "00000000-0000-4000-8000-000000000001",

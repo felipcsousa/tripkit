@@ -16,7 +16,7 @@ export function ReceivablesTable({ receivables }: TableProps) {
       >
         <div
           role="row"
-          className="grid grid-cols-[1fr_1fr_1fr_auto_auto] items-center gap-4 border-b border-border-subtle px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+          className="grid grid-cols-[1fr_1fr_1fr_auto_auto] items-center gap-4 border-b border-border-subtle px-4 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground"
         >
           <div role="columnheader">Vencimento</div>
           <div role="columnheader">Cliente</div>

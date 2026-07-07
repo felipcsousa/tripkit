@@ -131,6 +131,28 @@ describe("FormBuilderTab", () => {
     expect(screen.getByRole("dialog", { name: /Editar: Inicial/i })).toBeInTheDocument()
   })
 
+  it("mobile sticky add bar is flat (no backdrop-blur, no opacity)", () => {
+    // Force mobile viewport via matchMedia override (same pattern as the
+    // "clicking a card opens the sheet" test above). Restored in afterEach.
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }))
+
+    const { container } = render(<FormBuilderTab tripId="t-1" active={fields} archived={[]} />)
+    const sticky = container.querySelector("[data-testid='add-field-mobile-bar']")
+    expect(sticky?.className).not.toMatch(/backdrop-blur/)
+    expect(sticky?.className).not.toMatch(/bg-background/)
+    expect(sticky?.className).toMatch(/bg-card/)
+    expect(sticky?.className).toMatch(/border-border-hairline/)
+  })
+
   // Polish 3.5: on desktop, the edit sheet is mobile-only. Clicking a
   // card expands the inline editor; the sheet must NOT mount.
   it("desktop: clicking a card expands the inline editor and does NOT mount the edit sheet", () => {

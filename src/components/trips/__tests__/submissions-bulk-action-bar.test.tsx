@@ -123,32 +123,62 @@ describe("<SubmissionsBulkActionBar />", () => {
   it("clicar em 'Marcar como Ganho' abre sub-form com input de valor fechado", () => {
     renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    expect(screen.getByPlaceholderText(/valor fechado/i)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/ex: 1\.500,00/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /confirmar/i })).toBeInTheDocument()
   })
 
-  it("confirmar Won chama a action com closed_value_cents no metadata", async () => {
-    renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+  it("Won: input '1500' (BRL reais) é convertido para 150000 cents após confirmar no dialog", async () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    fireEvent.input(screen.getByPlaceholderText(/valor fechado/i), {
-      target: { value: "150000" },
+    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+      target: { value: "1500" },
     })
     fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+    // Terminal transitions ALWAYS confirm — even with selectedCount === 1
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /^marcar como ganho$/i }))
     await waitFor(() => {
-      expect(bulkActionMock).toHaveBeenCalledWith(["s1", "s2"], "won", "tg-1", {
+      expect(bulkActionMock).toHaveBeenCalledWith(["s1"], "won", "tg-1", {
         closed_value_cents: 150000,
       })
     })
   })
 
-  it("Won acima do MAX_CLOSED_CENTS: Confirmar fica disabled (mirror do HTML max)", () => {
-    renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+  it("Won: input '1.500,00' (pt-BR format) é convertido para 150000 cents após confirmar no dialog", async () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    // Pasting a value above the HTML max via devtools would skip the
-    // browser clamp; the validity check (`<= MAX_CLOSED_CENTS`) keeps
-    // the action from firing with garbage anyway.
-    fireEvent.input(screen.getByPlaceholderText(/valor fechado/i), {
-      target: { value: "999999999999" },
+    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+      target: { value: "1.500,00" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^marcar como ganho$/i }))
+    await waitFor(() => {
+      expect(bulkActionMock).toHaveBeenCalledWith(["s1"], "won", "tg-1", {
+        closed_value_cents: 150000,
+      })
+    })
+  })
+
+  it("Won: mostra preview ao vivo do valor em BRL enquanto digita", () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+    fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+      target: { value: "1500" },
+    })
+    expect(screen.getByText(/R\$ 1\.500,00/)).toBeInTheDocument()
+  })
+
+  it("Won: mostra helper visível 'Valor fechado (R$)', não apenas placeholder", () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+    fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+    expect(screen.getByText(/valor fechado/i)).toBeInTheDocument()
+  })
+
+  it("Won acima do MAX_CLOSED_CENTS (R$ 1.000.000,00): Confirmar fica disabled", () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+    fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+      target: { value: "1000001" },
     })
     const confirmar = screen.getByRole("button", { name: /confirmar/i })
     expect(confirmar).toBeDisabled()
@@ -161,17 +191,137 @@ describe("<SubmissionsBulkActionBar />", () => {
     expect(screen.getByRole("button", { name: /confirmar/i })).toBeInTheDocument()
   })
 
-  it("confirmar Lost chama a action com loss_reason no metadata", async () => {
-    renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+  it("confirmar Lost (selectedCount=1) abre dialog de confirmação e dispara a action após confirmar", async () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
     fireEvent.change(screen.getByRole("combobox", { name: /motivo da perda/i }), {
       target: { value: "price" },
     })
     fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+    // Terminal transitions ALWAYS confirm — even with selectedCount === 1
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /^marcar como perdido$/i }))
     await waitFor(() => {
-      expect(bulkActionMock).toHaveBeenCalledWith(["s1", "s2"], "lost", "tg-1", {
+      expect(bulkActionMock).toHaveBeenCalledWith(["s1"], "lost", "tg-1", {
         loss_reason: "price",
       })
+    })
+  })
+
+  describe("confirmation dialog for terminal transitions (always)", () => {
+    it("mostra dialog de confirmação antes de aplicar Won em lote (selectedCount > 1)", () => {
+      renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+      fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+        target: { value: "1500" },
+      })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+      expect(screen.getByText(/não pode ser desfeita/i)).toBeInTheDocument()
+    })
+
+    it("confirmar no dialog dispara a action de Won para selectedCount > 1", async () => {
+      renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+      fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+        target: { value: "1500" },
+      })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      fireEvent.click(screen.getByRole("button", { name: /^marcar como ganho$/i }))
+      await waitFor(() => {
+        expect(bulkActionMock).toHaveBeenCalledWith(["s1", "s2"], "won", "tg-1", {
+          closed_value_cents: 150000,
+        })
+      })
+    })
+
+    it("confirmar no dialog dispara a action de Lost para selectedCount > 1", async () => {
+      renderBar({ selectedCount: 3, submissionIds: ["s1", "s2", "s3"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
+      fireEvent.change(screen.getByRole("combobox", { name: /motivo da perda/i }), {
+        target: { value: "price" },
+      })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      fireEvent.click(screen.getByRole("button", { name: /^marcar como perdido$/i }))
+      await waitFor(() => {
+        expect(bulkActionMock).toHaveBeenCalledWith(["s1", "s2", "s3"], "lost", "tg-1", {
+          loss_reason: "price",
+        })
+      })
+    })
+
+    it("cancelar o dialog NÃO dispara a action", () => {
+      renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
+      fireEvent.change(screen.getByRole("combobox", { name: /motivo da perda/i }), {
+        target: { value: "price" },
+      })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      fireEvent.click(screen.getByRole("button", { name: /cancelar/i }))
+      expect(bulkActionMock).not.toHaveBeenCalled()
+    })
+
+    it("Won dialog CTA uses success variant (green), not yellow", () => {
+      // DESIGN.md §6 Passport Yellow Rule: yellow is reserved for the
+      // single primary CTA on a screen. The confirmation dialog CTA is
+      // a state transition, not a creation action → green success.
+      renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+      fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), { target: { value: "1500" } })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      const dialogCta = screen.getByRole("button", { name: /^marcar como ganho$/i })
+      expect(dialogCta.className).toContain("bg-success")
+      expect(dialogCta.className).not.toContain("bg-primary")
+    })
+
+    it("Lost dialog CTA uses destructive variant", () => {
+      renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
+      fireEvent.change(screen.getByRole("combobox", { name: /motivo da perda/i }), { target: { value: "price" } })
+      fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+      const dialogCta = screen.getByRole("button", { name: /^marcar como perdido$/i })
+      expect(dialogCta.className).toContain("bg-destructive")
+    })
+  })
+
+  describe("Passport Yellow Rule on bulk bar", () => {
+    // DESIGN.md §6: "Don't put yellow on anything other than a primary CTA."
+    // The bulk bar is not about creation; it's about batch state
+    // transitions. No button in the bar should wear bg-primary.
+    it("Contactado no bulk bar não usa amarelo", () => {
+      const { container } = renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /marcar como contactado/i })
+      expect(btn.className).not.toContain("bg-primary")
+    })
+
+    it("Em negociação no bulk bar não usa amarelo", () => {
+      const { container } = renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /em negociação/i })
+      expect(btn.className).not.toContain("bg-primary")
+    })
+
+    it("Contactado e Em negociação vivem dentro de um segmented control", () => {
+      // The two direct pipeline transitions share a single container to
+      // reduce visual noise and free horizontal space.
+      const { container } = renderBar({ selectedCount: 3 })
+      const segmented = container.querySelector('[data-segmented="pipeline"]')
+      expect(segmented).not.toBeNull()
+      const segmentedButtons = segmented!.querySelectorAll('button')
+      expect(segmentedButtons).toHaveLength(2)
+      expect(segmentedButtons[0]).toHaveTextContent(/contactado/i)
+      expect(segmentedButtons[1]).toHaveTextContent(/negociação/i)
+    })
+
+    it("Ganho no bulk bar usa success (verde)", () => {
+      const { container } = renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /marcar como ganho/i })
+      expect(btn.className).toContain("bg-success")
+    })
+
+    it("Perdido no bulk bar usa destructive (vermelho)", () => {
+      const { container } = renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /marcar como perdido/i })
+      expect(btn.className).toContain("bg-destructive")
     })
   })
 
@@ -199,34 +349,65 @@ describe("<SubmissionsBulkActionBar />", () => {
   })
 
   it("reseta o estado do sub-form após sucesso no Won (não persiste valor stale)", async () => {
-    renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    fireEvent.input(screen.getByPlaceholderText(/valor fechado/i), {
-      target: { value: "150000" },
+    fireEvent.input(screen.getByPlaceholderText(/ex: 1\.500,00/i), {
+      target: { value: "1500" },
     })
     fireEvent.click(screen.getByRole("button", { name: /confirmar/i }))
+    // ALWAYS confirm: dialog opens, then confirm there
+    fireEvent.click(screen.getByRole("button", { name: /^marcar como ganho$/i }))
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalled())
     // após sucesso o sub-form fecha (expandedStatus resetado)
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText(/valor fechado/i)).toBeNull(),
+      expect(screen.queryByPlaceholderText(/ex: 1\.500,00/i)).toBeNull(),
     )
     // reabre o sub-form de Won: o input deve estar vazio (sem valor stale)
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    const reopened = screen.getByPlaceholderText(/valor fechado/i)
+    const reopened = screen.getByPlaceholderText(/ex: 1\.500,00/i)
     expect((reopened as HTMLInputElement).value).toBe("")
   })
 
-  it("desabilita 'Confirmar' do Won quando closed_value_cents não é inteiro positivo", () => {
-    renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
+  it("desabilita 'Confirmar' do Won quando o valor é zero ou vazio", () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    const input = screen.getByPlaceholderText(/valor fechado/i)
+    const input = screen.getByPlaceholderText(/ex: 1\.500,00/i)
     const confirmar = screen.getByRole("button", { name: /confirmar/i })
 
-    fireEvent.input(input, { target: { value: "1500.5" } })
+    // Empty → disabled
     expect(confirmar).toBeDisabled()
 
+    // Zero → disabled
+    fireEvent.input(input, { target: { value: "0" } })
+    expect(confirmar).toBeDisabled()
+
+    // Positive → enabled
     fireEvent.input(input, { target: { value: "1500" } })
     expect(confirmar).not.toBeDisabled()
+  })
+
+  describe("inline error feedback via aria-describedby", () => {
+    it("Won: mostra erro inline quando o valor é inválido e o input é focado/tocado", () => {
+      renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+      const input = screen.getByPlaceholderText(/ex: 1\.500,00/i)
+      // Touch the field then leave it empty → inline error appears
+      fireEvent.focus(input)
+      fireEvent.blur(input)
+      expect(screen.getByText(/informe um valor/i)).toBeInTheDocument()
+      // The input is wired to the error via aria-describedby
+      expect(input).toHaveAttribute("aria-describedby")
+    })
+
+    it("Lost: mostra erro inline quando nenhum motivo está selecionado", () => {
+      renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+      fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
+      const select = screen.getByRole("combobox", { name: /motivo da perda/i })
+      fireEvent.focus(select)
+      fireEvent.blur(select)
+      expect(screen.getByText(/selecione um motivo/i)).toBeInTheDocument()
+      expect(select).toHaveAttribute("aria-describedby")
+    })
   })
 
   it("desabilita 'Confirmar' do Lost quando nenhum motivo está selecionado", () => {

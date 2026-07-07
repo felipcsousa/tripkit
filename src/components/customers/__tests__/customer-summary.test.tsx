@@ -88,9 +88,11 @@ describe("<CustomerSummary />", () => {
     // Base has lastActivityAt="2026-06-10T00:00:00.000Z" — the date format
     // helper should produce a localized BR date, NOT the em-dash fallback.
     expect(screen.queryByText("—")).not.toBeInTheDocument()
-    // formatDate("2026-06-10") renders "10 de jun." in pt-BR. Assert the
-    // day + month fragments are both present, so the assertion fails
-    // loudly if formatDate is ever swapped for an ISO-only renderer.
+    // formatDate("2026-06-10") renders "10 jun" in pt-BR (canonical
+    // chrome format: zero-padded day + short month, no "de", no period).
+    // Assert the day + month fragments are both present, so the
+    // assertion fails loudly if formatDate is ever swapped for an
+    // ISO-only renderer.
     expect(screen.getByText(/10.*jun/i)).toBeInTheDocument()
   })
 

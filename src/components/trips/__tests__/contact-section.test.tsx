@@ -14,9 +14,9 @@ vi.mock("@/components/ui/copy-button", () => ({
 import { ContactSection } from "../contact-section"
 
 describe("ContactSection", () => {
-  it("renders Panel title 'Contato' as h2", () => {
+  it("renders section title 'Contato' as h3", () => {
     render(<ContactSection email="f@x.com" phone="34999999999" />)
-    expect(screen.getByRole("heading", { level: 2, name: /contato/i })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 3, name: /contato/i })).toBeInTheDocument()
   })
 
   it("renders email and phone with copy buttons", () => {

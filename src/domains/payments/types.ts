@@ -50,4 +50,6 @@ export interface ReceivablesKpis {
   overdueCents: number
   receivedThisMonthCents: number
   totalContractedCents: number
+  pendingCount: number
+  overdueCount: number
 }

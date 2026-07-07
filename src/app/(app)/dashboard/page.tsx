@@ -2,7 +2,6 @@ import Link from "next/link"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/layouts/page-header"
-import { OnboardingChecklist } from "@/components/dashboard/onboarding-checklist"
 import { buildOnboardingSteps } from "@/domains/dashboard"
 import { loadDashboardData } from "@/domains/dashboard/server"
 import { DashboardEmptyState } from "./_components/dashboard-empty-state"
@@ -15,8 +14,9 @@ export default async function DashboardPage() {
     return (
       <div className="space-y-6 md:space-y-8">
         <PageHeader
-          title="Visão geral"
+          title="Bom dia."
           description="Comece criando sua primeira viagem para captar viajantes."
+          editorial
           hidePrimaryAction
         />
         <DashboardEmptyState />
@@ -24,9 +24,15 @@ export default async function DashboardPage() {
     )
   }
 
-  const headerDescription = `${data.metrics.publishedCount} ${
-    data.metrics.publishedCount === 1 ? "viagem ativa" : "viagens ativas"
-  } no momento.`
+  const pendingActions = buildOnboardingSteps(data).filter((s) => !s.done).length
+  const headerDescription = (
+    <>
+      <span className="font-mono">{data.metrics.publishedCount}</span>{" "}
+      {data.metrics.publishedCount === 1 ? "viagem ativa" : "viagens ativas"} ·{" "}
+      <span className="font-mono">{pendingActions}</span>{" "}
+      {pendingActions === 1 ? "ação pendente" : "ações pendentes"}
+    </>
+  )
 
   const primaryAction = (
     <Button render={<Link href="/trips/new" />}>
@@ -38,11 +44,11 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6 md:space-y-8">
       <PageHeader
-        title="Visão geral"
+        title="Bom dia."
         description={headerDescription}
         primaryAction={primaryAction}
+        editorial
       />
-      <OnboardingChecklist steps={buildOnboardingSteps(data)} />
       <DashboardActiveContent data={data} />
     </div>
   )

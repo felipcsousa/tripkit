@@ -17,6 +17,8 @@ interface Props {
   inputClassName?: string
   wrapperClassName?: string
   "aria-describedby"?: string
+  "aria-invalid"?: boolean
+  variant?: "default" | "editorial"
 }
 
 export function CurrencyInput({
@@ -31,9 +33,12 @@ export function CurrencyInput({
   inputClassName,
   wrapperClassName,
   "aria-describedby": ariaDescribedby,
+  "aria-invalid": ariaInvalid,
+  variant = "default",
 }: Props) {
   const autoId = useId()
   const inputId = id ?? autoId
+  const isEditorial = variant === "editorial"
 
   // rawText is the literal text the user is editing. null means "no
   // in-flight edit; use the formatted value derived from `value`".
@@ -57,7 +62,12 @@ export function CurrencyInput({
   return (
     <div className={cn("relative", wrapperClassName)}>
       {prefix ? (
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+        <span
+          className={cn(
+            "pointer-events-none absolute top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono",
+            isEditorial ? "left-0" : "left-3"
+          )}
+        >
           {prefix}
         </span>
       ) : null}
@@ -71,7 +81,9 @@ export function CurrencyInput({
         disabled={disabled}
         placeholder={placeholder}
         value={display}
+        variant={variant}
         aria-describedby={ariaDescribedby}
+        aria-invalid={ariaInvalid}
         onChange={(e) => {
           const next = e.target.value
           setRawText(next)
@@ -88,8 +100,8 @@ export function CurrencyInput({
           setRawText(null)
         }}
         // Currency fields need left padding for the "R$" prefix overlay.
-        // All other styling comes from the shared Input primitive.
-        className={cn("pl-10", inputClassName)}
+        // Editorial: prefix sits at left-0 (borderless input), default: left-3 (boxed).
+        className={cn(isEditorial ? "pl-8" : "pl-10", inputClassName)}
       />
     </div>
   )

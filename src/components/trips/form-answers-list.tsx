@@ -46,31 +46,32 @@ export function FormAnswersList({ answers, fields }: Props) {
 
   return (
     <dl className="space-y-4">
-      {entries.map(([id, raw]) => {
-        const field = fieldById.get(id)
-        const label = field?.label?.trim() || ""
-        const display = resolveValue(field, raw)
-        const isEmpty = display === "—"
-
-        return (
-          <div key={id} className="flex items-start justify-between gap-3">
-            <dt className="min-w-0 flex-1">
-              {label ? (
+      {entries
+        .map(([id, raw]) => {
+          const field = fieldById.get(id)
+          // DESIGN.md voice: don't leak implementation labels. A field
+          // without a label shouldn't render its answer at all — the
+          // form-builder must enforce labels before reaching this surface.
+          const label = field?.label?.trim() || ""
+          if (!label) return null
+          const display = resolveValue(field, raw)
+          const isEmpty = display === "—"
+          return (
+            <div key={id} className="flex items-start justify-between gap-3">
+              <dt className="min-w-0 flex-1">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-              ) : (
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground italic">Sem rótulo</p>
-              )}
-            </dt>
-            <dd
-              className={`text-sm font-medium text-right max-w-[60%] tabular-nums ${
-                isEmpty ? "text-muted-foreground font-normal" : "text-foreground"
-              }`}
-            >
-              {display}
-            </dd>
-          </div>
-        )
-      })}
+              </dt>
+              <dd
+                className={`text-sm font-medium text-right max-w-[60%] tabular-nums ${
+                  isEmpty ? "text-muted-foreground font-normal" : "text-foreground"
+                }`}
+              >
+                {display}
+              </dd>
+            </div>
+          )
+        })
+        .filter(Boolean)}
     </dl>
   )
 }

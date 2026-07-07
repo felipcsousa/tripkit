@@ -9,6 +9,10 @@ vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
 }))
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
 const baseSubmission = {
   id: "s-1",
   trip_group_id: "t-1",

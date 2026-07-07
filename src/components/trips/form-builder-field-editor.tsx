@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TYPE_LABEL, type FormFieldType } from "@/domains/trips"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
+import { ArchiveConfirm } from "./form-builder-archive-confirm"
 
 export type FormBuilderFieldPatch = Partial<{
   label: string
@@ -101,7 +102,7 @@ export function FormBuilderFieldEditor({
   onDone,
   onArchive,
 }: {
-  field: FormFieldRow
+  field: FormFieldRow & { responseCount?: number }
   editorId?: string
   onPatch: (patch: FormBuilderFieldPatch) => void
   onDone: () => void
@@ -109,27 +110,17 @@ export function FormBuilderFieldEditor({
 }) {
   const showOptions = isChoiceType(field.type)
   const labelRef = useRef<HTMLInputElement>(null)
-  // Move focus to the label input when the editor mounts. Keyboard users
-  // who expand a card should land on the first editable field without an
-  // extra Tab. (Workstream C, issue #2.)
   useEffect(() => {
     labelRef.current?.focus()
     labelRef.current?.select()
-  }, [field.id])
-  // One-shot auto-suggest: if the user blurs an empty label input, fill it
-  // with a generated name like "Resposta curta 1". The flag prevents a
-  // second suggestion when they clear and blur again. It resets when the
-  // field identity changes (new field) or when the user types a value.
-  const [autoLabeled, setAutoLabeled] = useState(false)
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset one-shot flag when the editor switches fields
-    setAutoLabeled(false)
   }, [field.id])
   const suggestedLabel = useMemo(() => {
     const typeKey = field.type as FormFieldType
     const typeLabel = TYPE_LABEL[typeKey] ?? typeKey
     return `${typeLabel} ${field.sort_order + 1}`
   }, [field.type, field.sort_order])
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const count = field.responseCount ?? 0
   return (
     <section
       role="region"
@@ -145,16 +136,8 @@ export function FormBuilderFieldEditor({
           ref={labelRef}
           defaultValue={field.label}
           maxLength={200}
-          onChange={(e) => {
-            onPatch({ label: e.target.value })
-            if (autoLabeled) setAutoLabeled(false)
-          }}
-          onBlur={(e) => {
-            if (e.target.value === "" && !autoLabeled) {
-              onPatch({ label: suggestedLabel })
-              setAutoLabeled(true)
-            }
-          }}
+          placeholder={suggestedLabel}
+          onChange={(e) => onPatch({ label: e.target.value })}
           className="mt-1 h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
@@ -198,7 +181,10 @@ export function FormBuilderFieldEditor({
       <div className="flex items-center justify-between border-t border-border pt-4">
         <button
           type="button"
-          onClick={onArchive}
+          onClick={() => {
+            if (count > 0) setConfirmOpen(true)
+            else onArchive()
+          }}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-destructive"
         >
           <Trash2 className="size-3.5" />
@@ -206,6 +192,14 @@ export function FormBuilderFieldEditor({
         </button>
         <Button onClick={onDone}>Concluído</Button>
       </div>
+      {confirmOpen && (
+        <ArchiveConfirm
+          label={field.label?.trim() || suggestedLabel}
+          responseCount={count}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => { setConfirmOpen(false); onArchive() }}
+        />
+      )}
     </section>
   )
 }

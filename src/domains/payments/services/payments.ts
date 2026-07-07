@@ -8,6 +8,8 @@ export function computeKpis(
   let toReceiveThisMonthCents = 0
   let overdueCents = 0
   let receivedThisMonthCents = 0
+  let pendingCount = 0
+  let overdueCount = 0
 
   const contractedPlanIds = new Set<string>()
   let totalContractedCents = 0
@@ -22,11 +24,13 @@ export function computeKpis(
       }
     } else if (r.effective_status === "overdue") {
       overdueCents += amount
+      overdueCount++
     } else if (
       r.effective_status === "pending" &&
       isSameMonthAs(r.due_date, today)
     ) {
       toReceiveThisMonthCents += amount
+      pendingCount++
     }
 
     if (r.position === 1 && r.payment_plans) {
@@ -43,5 +47,7 @@ export function computeKpis(
     overdueCents,
     receivedThisMonthCents,
     totalContractedCents,
+    pendingCount,
+    overdueCount,
   }
 }

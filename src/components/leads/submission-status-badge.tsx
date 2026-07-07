@@ -1,20 +1,18 @@
 import { Badge } from "@/components/ui/badge"
 import { statusLabel, type LeadStageKey } from "@/domains/leads"
 
-type BadgeVariant = "default" | "secondary" | "outline" | "destructive"
+type BadgeVariant = "default" | "secondary" | "outline" | "destructive" | "success"
 
 const VARIANT: Record<LeadStageKey, BadgeVariant> = {
   new: "secondary",
   contacted: "outline",
-  // docs/design.md single-primary rule: only one stage may carry the
-  // highlighted/primary treatment at a time. `won` is the terminal
-  // success state, so it owns the primary (default) highlight;
-  // `negotiating` is an intermediate state and uses the muted secondary
-  // treatment so the two never read as the same "active" color. The Badge
-  // component has no success/green variant, so secondary is the distinct
-  // non-primary option.
+  // docs/design.md Passport Yellow Rule: Passport Yellow (the `default`
+  // variant, bg-primary) is reserved for the single primary CTA on a
+  // screen. `won` is a terminal success state, not a creation action, so
+  // it uses the green `success` variant — keeping yellow scarce. The Badge
+  // component gained a `success` variant for this.
   negotiating: "secondary",
-  won: "default",
+  won: "success",
   lost: "destructive",
 }
 

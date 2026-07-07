@@ -60,7 +60,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
       className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-sm md:grid-cols-[1fr_1fr_1fr_auto_auto] md:gap-4"
     >
       <div role={isTable ? "cell" : undefined} className="md:order-1">
-        <p className="font-medium text-foreground">{formatDate(receivable.due_date)}</p>
+        <p className="font-mono font-medium text-foreground">{formatDate(receivable.due_date)}</p>
         <p className="text-[11px] text-muted-foreground md:hidden">
           {traveler?.full_name ?? "—"}
         </p>
@@ -76,10 +76,10 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
         </p>
       </div>
       <div role={isTable ? "cell" : undefined} className="md:order-4">
-        <p className="text-right text-sm font-semibold tabular-nums text-foreground">
+        <p className="font-mono text-right text-sm font-semibold text-foreground">
           {formatBRLFromCents(amount)}
         </p>
-        <p className="text-right text-[11px] text-muted-foreground md:hidden">
+        <p className="font-mono text-right text-[11px] text-muted-foreground md:hidden">
           {position}ª de {formatBRLFromCents(total)}
         </p>
       </div>

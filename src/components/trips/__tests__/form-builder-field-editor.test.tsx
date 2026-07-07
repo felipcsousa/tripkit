@@ -158,35 +158,23 @@ describe("FormBuilderFieldEditor", () => {
     expect(screen.getByText("Adicione ao menos uma opção para o viajante poder escolher.")).toBeInTheDocument()
   })
 
-  // --- Task 2.2: auto-suggest label on blur ---
+  // --- Task D1: ghost-placeholder label (no destructive onBlur write) ---
 
   const emptyLabelField: FormFieldRow = { ...field, label: "" }
 
-  it("auto-suggests a label on blur when the input is empty", () => {
-    const onPatch = vi.fn()
-    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
+  it("shows the suggested label as placeholder, not as value", () => {
+    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     const input = screen.getByLabelText("Rótulo") as HTMLInputElement
-    fireEvent.blur(input)
-    expect(onPatch).toHaveBeenCalledWith({ label: "Resposta curta 1" })
+    expect(input.value).toBe("")
+    expect(input.placeholder).toBe("Resposta curta 1")
   })
 
-  it("does not re-suggest if the user clears and blurs again", () => {
+  it("does NOT patch the label on blur when empty", () => {
     const onPatch = vi.fn()
     render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
-    const input = screen.getByLabelText("Rótulo") as HTMLInputElement
-    fireEvent.blur(input)  // first blur → suggests
-    fireEvent.blur(input)  // second blur → does NOT suggest again
-    expect(onPatch).toHaveBeenCalledTimes(1)
-  })
-
-  it("does not suggest if the user typed something", () => {
-    const onPatch = vi.fn()
-    render(<FormBuilderFieldEditor field={emptyLabelField} onPatch={onPatch} onDone={vi.fn()} onArchive={vi.fn()} />)
-    const input = screen.getByLabelText("Rótulo") as HTMLInputElement
-    fireEvent.change(input, { target: { value: "Como soube" } })
+    const input = screen.getByLabelText("Rótulo")
     fireEvent.blur(input)
-    // The auto-suggested label is "Resposta curta 1" — it must NOT be called.
-    expect(onPatch).not.toHaveBeenCalledWith({ label: "Resposta curta 1" })
+    expect(onPatch).not.toHaveBeenCalledWith(expect.objectContaining({ label: expect.any(String) }))
   })
 
   // --- Polish 3: action row button sizing ---
@@ -205,5 +193,22 @@ describe("FormBuilderFieldEditor", () => {
     // size="default" maps to h-11 in src/components/ui/button.tsx:24
     expect(concluido.className).toMatch(/h-11/)
     expect(concluido.className).not.toMatch(/h-7/)
+  })
+
+  // --- Task D2: archive confirmation when responseCount > 0 ---
+
+  it("opens ArchiveConfirm when responseCount > 0 and Arquivar is clicked", () => {
+    const onArchive = vi.fn()
+    render(<FormBuilderFieldEditor field={{ ...field, responseCount: 5 }} onPatch={() => {}} onDone={() => {}} onArchive={onArchive} />)
+    fireEvent.click(screen.getByText("Arquivar"))
+    expect(screen.getByText(/5/)).toBeInTheDocument()
+    expect(onArchive).not.toHaveBeenCalled()
+  })
+
+  it("archives directly when responseCount === 0", () => {
+    const onArchive = vi.fn()
+    render(<FormBuilderFieldEditor field={{ ...field, responseCount: 0 }} onPatch={() => {}} onDone={() => {}} onArchive={onArchive} />)
+    fireEvent.click(screen.getByText("Arquivar"))
+    expect(onArchive).toHaveBeenCalledOnce()
   })
 })

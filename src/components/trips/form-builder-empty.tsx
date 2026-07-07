@@ -1,17 +1,27 @@
+"use client"
+
 import { Plus } from "lucide-react"
 
-export function FormBuilderEmpty() {
+export function FormBuilderEmpty({ onAddClick }: { onAddClick?: () => void }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-dashed border-border bg-surface-secondary px-5 py-6">
-      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-background text-muted-foreground">
-        <Plus className="size-4" />
-      </span>
-      <div>
-        <p className="text-sm font-medium">Comece adicionando um campo</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Os 5 campos fixos já estão prontos. Use a barra lateral para pedir documentos, restrições alimentares, contato de emergência ou qualquer outra informação.
-        </p>
-      </div>
+    <div
+      data-testid="form-builder-empty"
+      className="border-t border-border-hairline py-6"
+    >
+      <p className="text-sm font-medium">Sem campos personalizados</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Os campos fixos (nome, email, telefone) já cobrem o básico. Use a barra
+        lateral à direita para adicionar perguntas específicas desta viagem.
+      </p>
+      {onAddClick && (
+        <button
+          type="button"
+          onClick={onAddClick}
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline md:hidden"
+        >
+          <Plus className="size-3.5" /> Adicionar campo
+        </button>
+      )}
     </div>
   )
 }

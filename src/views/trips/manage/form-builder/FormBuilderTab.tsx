@@ -4,7 +4,7 @@ import { useState, useTransition, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
-import { arrayMove } from "@dnd-kit/sortable"
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
 import { Button } from "@/components/ui/button"
 import { AutoSaveIndicator } from "@/components/trips/auto-save-indicator"
 import { useDebouncedAutoSave } from "@/hooks/use-debounced-auto-save"
@@ -18,8 +18,8 @@ import {
 } from "@/domains/trips/actions"
 import type { FormFieldType } from "@/domains/trips"
 import { FormBuilderCanvas } from "./FormBuilderCanvas"
-import { FormBuilderSidebar } from "./FormBuilderSidebar"
-import { FormBuilderAddDrawer } from "./FormBuilderAddDrawer"
+import { DesktopFieldRail } from "./DesktopFieldRail"
+import { FieldAddDrawer } from "./FieldAddDrawer"
 import { FormBuilderEditSheet } from "./FormBuilderEditSheet"
 import type { FormBuilderFieldPatch } from "@/components/trips/form-builder-field-editor"
 
@@ -71,7 +71,7 @@ export function FormBuilderTab({
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor)
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -238,7 +238,7 @@ export function FormBuilderTab({
               onReinstate={onReinstate}
               onAddClick={() => setMobileAddOpen(true)}
             />
-            <div className="sticky bottom-16 -mx-4 border-t border-foreground/10 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div data-testid="add-field-mobile-bar" className="sticky bottom-16 -mx-4 border-t border-border-hairline bg-card px-4 py-3">
               <Button
                 onClick={() => setMobileAddOpen(true)}
                 className="w-full min-h-11 gap-2"
@@ -273,11 +273,11 @@ export function FormBuilderTab({
                 onAddClick={() => setMobileAddOpen(true)}
               />
             </div>
-            <FormBuilderSidebar onAdd={onAdd} />
+            <DesktopFieldRail onAdd={onAdd} />
           </>
         )}
 
-        <FormBuilderAddDrawer open={mobileAddOpen} onOpenChange={setMobileAddOpen} onAdd={onAdd} />
+        <FieldAddDrawer open={mobileAddOpen} onOpenChange={setMobileAddOpen} onAdd={onAdd} />
       </div>
     </DndContext>
   )

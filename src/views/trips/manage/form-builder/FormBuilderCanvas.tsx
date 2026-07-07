@@ -4,7 +4,6 @@ import { FIXED_FIELDS } from "@/lib/fixed-fields"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 import { FormBuilderFixedCard } from "@/components/trips/form-builder-fixed-card"
 import { FormBuilderFieldCard } from "@/components/trips/form-builder-field-card"
-import { FormBuilderAddZone } from "@/components/trips/form-builder-add-zone"
 import { FormBuilderEmpty } from "@/components/trips/form-builder-empty"
 import { FormBuilderArchivedSection } from "@/components/trips/form-builder-archived-section"
 import { AutoSaveIndicator, type AutoSaveStatus } from "@/components/trips/auto-save-indicator"
@@ -23,7 +22,7 @@ function FormBuilderDropZone({ id }: { id: string }) {
       ref={setNodeRef}
       data-testid={`drop-zone-${id}`}
       className={`min-h-3 rounded-md border border-dashed transition-colors duration-150 ${
-        isOver ? "border-primary bg-primary/10" : "border-transparent"
+        isOver ? "border-foreground/30 bg-muted" : "border-transparent"
       }`}
     />
   )
@@ -55,43 +54,43 @@ export function FormBuilderCanvas({
   onAddClick: () => void
 }) {
   return (
-    <div className="flex-1 bg-dotted px-4 py-6 md:px-8" data-testid="form-builder-canvas">
+    <div className="flex-1 px-4 py-6 md:px-8" data-testid="form-builder-canvas">
       <div className="mx-auto max-w-2xl space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos fixos (inclusos automaticamente)</p>
+        <div className="flex justify-end">
           <AutoSaveIndicator status={autoSaveStatus ?? "idle"} error={autoSaveError ?? null} />
         </div>
         {FIXED_FIELDS.map((f, idx) => (
           <FormBuilderFixedCard key={f.id} field={f} />
         ))}
 
-        <p className="mt-8 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Campos personalizados</p>
-        {active.length === 0 ? (
-          <FormBuilderEmpty />
-        ) : (
-          <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-3">
-              {active.map((field, idx) => (
-                <div key={field.id}>
-                  <FormBuilderDropZone id={`drop-${field.id}`} />
-                  <FormBuilderFieldCard
-                    field={field}
-                    expanded={expandedFieldId === field.id}
-                    onClick={() => onCardClick(field.id)}
-                    onPatch={(patch) => onPatch(field.id, patch)}
-                    onDone={onDone}
-                    onArchive={() => onArchive(field.id)}
-                  />
-                  {idx === active.length - 1 && (
-                    <FormBuilderDropZone id="drop-end" />
-                  )}
-                </div>
-              ))}
-            </div>
-          </SortableContext>
-        )}
+        <div className="my-6" aria-hidden="true" />
 
-        <FormBuilderAddZone onClick={onAddClick} />
+        {active.length === 0 ? (
+          <FormBuilderEmpty onAddClick={onAddClick} />
+        ) : (
+          <>
+            <SortableContext items={active.map((f) => f.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {active.map((field, idx) => (
+                  <div key={field.id}>
+                    <FormBuilderDropZone id={`drop-${field.id}`} />
+                    <FormBuilderFieldCard
+                      field={field}
+                      expanded={expandedFieldId === field.id}
+                      onClick={() => onCardClick(field.id)}
+                      onPatch={(patch) => onPatch(field.id, patch)}
+                      onDone={onDone}
+                      onArchive={() => onArchive(field.id)}
+                    />
+                    {idx === active.length - 1 && (
+                      <FormBuilderDropZone id="drop-end" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </SortableContext>
+          </>
+        )}
 
         <FormBuilderArchivedSection fields={archived} onReinstate={onReinstate} />
       </div>

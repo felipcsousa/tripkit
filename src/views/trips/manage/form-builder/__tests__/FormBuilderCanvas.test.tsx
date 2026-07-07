@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, fireEvent, cleanup } from "@testing-library/react"
+import { render, screen, cleanup } from "@testing-library/react"
 import { FormBuilderCanvas } from "@/views/trips/manage/form-builder/FormBuilderCanvas"
 import type { FormFieldRow } from "@/domains/trips/repositories/form-fields"
 
@@ -29,19 +29,20 @@ describe("FormBuilderCanvas", () => {
 
   it("shows empty state when no custom fields", () => {
     render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
-    expect(screen.getByText(/Comece adicionando/)).toBeInTheDocument()
+    expect(screen.getByText("Sem campos personalizados")).toBeInTheDocument()
   })
 
-  it("renders the add zone at the bottom", () => {
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
-    expect(screen.getByTestId("add-zone")).toBeInTheDocument()
+  it("does not render the AddZone card", () => {
+    render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    expect(screen.queryByTestId("add-zone")).toBeNull()
   })
 
-  it("calls onAddClick when add zone is clicked", () => {
-    const onAddClick = vi.fn()
-    render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={onAddClick} />)
-    fireEvent.click(screen.getByTestId("add-zone"))
-    expect(onAddClick).toHaveBeenCalled()
+  it("empty state is a hairline section, not a dashed card", () => {
+    const { container } = render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    const empty = container.querySelector("[data-testid='form-builder-empty']")
+    expect(empty?.className).toMatch(/border-border-hairline/)
+    expect(empty?.className).not.toMatch(/rounded-xl/)
+    expect(empty?.className).not.toMatch(/border-dashed/)
   })
 
   it("expands a card when expandedFieldId matches", () => {

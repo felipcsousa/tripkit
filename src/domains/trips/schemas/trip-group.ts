@@ -29,7 +29,10 @@ export const updateTripGroupSchema = z.object({
   departureDate: z.coerce.date().optional(),
   returnDate: z.coerce.date().optional(),
   totalSpots: z.number().int().min(1).max(9999).optional(),
-  pricePerPersonCents: z.number().int().min(1).optional(),
+  // Pricing is optional on the form (operator can clear it), so the schema
+  // allows 0 here. The form label omits the required asterisk — keep them
+  // honest by accepting any non-negative integer.
+  pricePerPersonCents: z.number().int().min(0).optional(),
   coverImageUrl: z
     .string()
     .max(2000)
@@ -43,7 +46,7 @@ export const updateTripGroupSchema = z.object({
           return false
         }
       },
-      { message: "URL deve usar protocolo http ou https." }
+      { message: "A URL precisa começar com http:// ou https://." }
     )
     .nullable()
     .optional(),
@@ -55,7 +58,7 @@ export const updateTripGroupSchema = z.object({
     return d.returnDate >= d.departureDate
   },
   {
-    message: "Data de volta deve ser igual ou posterior à data de ida.",
+    message: "A volta precisa ser no mesmo dia ou depois da ida.",
     path: ["returnDate"],
   }
 )

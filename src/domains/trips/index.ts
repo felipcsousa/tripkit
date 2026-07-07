@@ -15,6 +15,8 @@ export type { PublicTripGroup } from "./services/public-form"
 // re-exported here.
 export {
   TRIP_STATUSES_ALLOWING_MANUAL_LEAD,
+  TRIP_STATUS_NEXT_STEPS,
+  TRIP_STATUS_SHOW_SHARE_LINK,
   isManualLeadAllowed,
   type AllowedManualLeadStatus,
   type TripGroupAccessResult,

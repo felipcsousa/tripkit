@@ -28,7 +28,7 @@ const CATEGORIES: { label: string; items: { type: FormFieldType; label: string; 
   ]},
 ]
 
-function SidebarButton({
+function PaletteButton({
   type,
   label,
   Icon,
@@ -64,7 +64,7 @@ function SidebarButton({
   )
 }
 
-export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => void }) {
+export function FieldPalette({ onAdd }: { onAdd: (type: FormFieldType) => void }) {
   const [query, setQuery] = useState("")
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -75,34 +75,28 @@ export function FormBuilderSidebar({ onAdd }: { onAdd: (type: FormFieldType) => 
   }, [query])
 
   return (
-    <aside className="hidden w-full md:sticky md:top-16 md:z-20 md:max-h-[100dvh] md:self-start md:block md:w-[300px] md:shrink-0 md:overflow-y-auto md:border-l md:border-border md:bg-card" data-testid="form-builder-sidebar">
-      <div className="hidden md:block space-y-1.5 border-b border-border p-4 pb-4">
-        <p className="text-sm font-semibold">Adicionar campo</p>
-        <p className="text-xs text-muted-foreground">Toque ou arraste para o canvas.</p>
+    <div className="space-y-1 px-2 py-3">
+      <div className="relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar"
+          aria-label="Buscar tipo de campo"
+          className="h-10 w-full rounded-md border border-input bg-background pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-sm"
+        />
       </div>
-      <div className="space-y-1 px-2 py-3">
-        <div className="relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar"
-            aria-label="Buscar tipo de campo"
-            className="h-10 w-full rounded-md border border-input bg-background pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:text-xs"
-          />
-        </div>
-        {filtered.map((cat, i) => (
-          <div key={cat.label} className={cn(i > 0 && "pt-3 mt-3 border-t border-border")}>
-            <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">{cat.label}</p>
-            <div className="grid grid-cols-1 gap-0.5">
-              {cat.items.map(({ type, label, Icon }) => (
-                <SidebarButton key={type} type={type} label={label} Icon={Icon} onAdd={onAdd} />
-              ))}
-            </div>
+      {filtered.map((cat, i) => (
+        <div key={cat.label} className={cn(i > 0 && "pt-3 mt-3 border-t border-border-hairline")}>
+          <p className="px-2 pb-1.5 text-xs font-medium text-muted-foreground">{cat.label}</p>
+          <div className="grid grid-cols-1 gap-0.5">
+            {cat.items.map(({ type, label, Icon }) => (
+              <PaletteButton key={type} type={type} label={label} Icon={Icon} onAdd={onAdd} />
+            ))}
           </div>
-        ))}
-      </div>
-    </aside>
+        </div>
+      ))}
+    </div>
   )
 }

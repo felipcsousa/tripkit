@@ -37,10 +37,67 @@ describe("FormBuilderFieldCard", () => {
     expect(screen.getByText("Email")).toBeInTheDocument()
   })
 
-  it("applies border-primary/50 and shadow-sm to the expanded (active) card", () => {
+  it("uses the default border on the expanded (active) card and stays flat at rest", () => {
     render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     const card = screen.getByTestId("field-card-expanded")
-    expect(card.className).toMatch(/\bborder-primary\/50\b/)
-    expect(card.className).toMatch(/\bshadow-sm\b/)
+    expect(card.className).toMatch(/\bborder-border\b/)
+    expect(card.className).not.toMatch(/\bborder-primary\b/)
+    expect(card.className).not.toMatch(/\bshadow-/)
+  })
+
+  it("renders the drag-handle grip icon (dedicated grip is the drag target)", () => {
+    const { container } = render(
+      <FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />
+    )
+    const card = screen.getByTestId("field-card-collapsed")
+    expect(card.querySelector(".lucide-grip-vertical")).not.toBeNull()
+  })
+
+  it("does not render the drag-handle grip icon when expanded either", () => {
+    const { container } = render(
+      <FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />
+    )
+    const card = screen.getByTestId("field-card-expanded")
+    expect(card.querySelector(".lucide-grip-vertical")).toBeNull()
+    expect(container.querySelector(".lucide-grip-vertical")).toBeNull()
+  })
+
+  it("uses bg-foreground/5 on the type pill for proper contrast", () => {
+    render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const pill = screen.getByText("Email")
+    expect(pill.className).toMatch(/\bbg-foreground\/5\b/)
+    expect(pill.className).toMatch(/\btext-foreground\/80\b/)
+  })
+
+  it("renders the response count in font-mono (Mono Rule)", () => {
+    const withResponses = { ...field, responseCount: 7 }
+    render(<FormBuilderFieldCard field={withResponses} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+    const count = screen.getByText(/7 respostas/)
+    expect(count.className).toMatch(/\bfont-mono\b/)
+    expect(count.className).not.toMatch(/\btabular-nums\b/)
+  })
+
+  describe("hairline row (DESIGN.md §1)", () => {
+    it("collapsed: uses hairline border, not a rounded card", () => {
+      render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+      const card = screen.getByTestId("field-card-collapsed")
+      expect(card.className).toMatch(/border-border-hairline/)
+      expect(card.className).not.toMatch(/rounded-xl/)
+      expect(card.className).not.toMatch(/bg-card/)
+    })
+
+    it("collapsed: uses muted hover, not primary border (Passport Yellow Rule)", () => {
+      render(<FormBuilderFieldCard field={field} expanded={false} onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+      const card = screen.getByTestId("field-card-collapsed")
+      expect(card.className).toMatch(/hover:bg-muted\/30/)
+      expect(card.className).not.toMatch(/hover:border-primary/)
+    })
+
+    it("expanded: uses a single Panel (rounded card with bg-card)", () => {
+      render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
+      const card = screen.getByTestId("field-card-expanded")
+      expect(card.className).toMatch(/rounded-xl/)
+      expect(card.className).toMatch(/bg-card/)
+    })
   })
 })

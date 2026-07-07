@@ -23,14 +23,44 @@ describe("FormAnswersList", () => {
     expect(screen.getByText("valor livre")).toBeInTheDocument()
   })
 
-  it("shows 'Sem rótulo' italic muted when the field has no label", () => {
+  it("filters out fields with empty labels instead of leaking 'Sem rótulo'", () => {
+    // DESIGN.md voice: never show implementation language. A field without
+    // a label shouldn't render its answer — the operator sees only data
+    // that has a clear semantic key. The form-builder must enforce labels
+    // before reaching this surface.
     render(
       <FormAnswersList
         answers={{ f1: "algum valor" }}
         fields={[{ id: "f1", label: "", type: "short_text" }]}
       />
     )
-    expect(screen.getByText("Sem rótulo")).toBeInTheDocument()
+    expect(screen.queryByText("Sem rótulo")).not.toBeInTheDocument()
+    expect(screen.queryByText("algum valor")).not.toBeInTheDocument()
+  })
+
+  it("filters out fields with whitespace-only labels", () => {
+    render(
+      <FormAnswersList
+        answers={{ f1: "algum valor" }}
+        fields={[{ id: "f1", label: "   ", type: "short_text" }]}
+      />
+    )
+    expect(screen.queryByText("algum valor")).not.toBeInTheDocument()
+  })
+
+  it("keeps fields with real labels and hides only the unlabeled ones", () => {
+    render(
+      <FormAnswersList
+        answers={{ f1: "vegano", f2: "sem rótulo aqui" }}
+        fields={[
+          { id: "f1", label: "Restrição alimentar", type: "short_text" },
+          { id: "f2", label: "", type: "short_text" },
+        ]}
+      />
+    )
+    expect(screen.getByText("Restrição alimentar")).toBeInTheDocument()
+    expect(screen.getByText("vegano")).toBeInTheDocument()
+    expect(screen.queryByText("sem rótulo aqui")).not.toBeInTheDocument()
   })
 
   it("shows '—' for null, undefined, or empty values", () => {

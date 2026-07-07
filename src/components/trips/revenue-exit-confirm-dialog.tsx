@@ -53,16 +53,16 @@ export function RevenueExitConfirmDialog({ onCancel, onConfirm, saving }: Props)
     >
       <SheetContent
         side="bottom"
-        className="md:max-w-md md:left-1/2 md:-translate-x-1/2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-2xl border border-destructive/30 bg-background"
+        className="gap-0 md:max-w-md md:!start-1/2 md:!end-auto md:!bottom-auto md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl border border-destructive/30 bg-background"
       >
-        <SheetHeader>
+        <SheetHeader className="p-5 pb-0">
           <SheetTitle>Confirmar saída de Ganho</SheetTitle>
           <SheetDescription>
             Ao sair de Ganho, parcelas pendentes serão canceladas e o plano
             será arquivado. Pagamentos já registrados serão mantidos.
           </SheetDescription>
         </SheetHeader>
-        <SheetFooter className="gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetFooter className="mt-0 md:flex-row gap-2 px-5 pb-5 pt-4">
           <Button
             variant="ghost"
             onClick={onCancel}

@@ -1,17 +1,18 @@
 import { Mail, Phone } from "lucide-react"
-import { Panel } from "@/components/ui/panel"
 import { CopyButton } from "@/components/ui/copy-button"
 import { formatPhone } from "@/lib/format"
 
 interface Props {
   email: string
   phone: string
-  flush?: boolean
 }
 
-export function ContactSection({ email, phone, flush }: Props) {
+export function ContactSection({ email, phone }: Props) {
   return (
-    <Panel title="Contato" flush={flush}>
+    <section className="border-t border-border-hairline pt-4">
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+        Contato
+      </h3>
       <div>
         <ContactRow
           icon={<Mail className="size-[18px]" />}
@@ -26,7 +27,7 @@ export function ContactSection({ email, phone, flush }: Props) {
           copyLabel="Copiar telefone"
         />
       </div>
-    </Panel>
+    </section>
   )
 }
 

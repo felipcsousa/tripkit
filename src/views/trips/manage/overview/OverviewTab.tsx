@@ -45,7 +45,7 @@ export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
         </Panel>
       </div>
 
-      {/* Status / progresso rail — replaces the old read-only "Detalhes" card that
+      {/* Status / progresso rail — replaces the old read-only "Editar" card that
           duplicated editable fields. Shows operational state, not editable data. */}
       <Panel title="Status da viagem" className="lg:sticky lg:top-20 lg:self-start">
         <div className="space-y-5">
