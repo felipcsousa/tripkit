@@ -59,7 +59,7 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
         render={<Link href="/trips" />}
         aria-label="Voltar"
       >
-        <ArrowLeft className="size-4" />
+        <ArrowLeft className="size-4" aria-hidden="true" />
       </Button>
 
       <div className="min-w-0 flex-1">
@@ -86,7 +86,7 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
             />
           }
         >
-          <ExternalLink className="size-3.5" />
+          <ExternalLink className="size-3.5" aria-hidden="true" />
           Ver formulário
         </Button>
       )}
@@ -110,7 +110,7 @@ export function TripHeader({ trip }: { trip: TripWithAgency }) {
             aria-label="Ações da viagem"
             render={
               <Button variant="outline" size="icon-lg" className="min-h-11 md:min-h-9">
-                <MoreHorizontal className="size-4" />
+                <MoreHorizontal className="size-4" aria-hidden="true" />
               </Button>
             }
           >

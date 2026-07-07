@@ -82,14 +82,14 @@ function OptionsEditor({
                 onClick={() => remove(idx)}
                 aria-label={`Remover opção ${idx + 1}`}
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
           ))}
         </div>
       )}
       <Button variant="outline" size="sm" onClick={add} type="button">
-        <Plus className="size-3.5" /> Adicionar opção
+        <Plus className="size-3.5" aria-hidden="true" /> Adicionar opção
       </Button>
     </div>
   )
@@ -187,7 +187,7 @@ export function FormBuilderFieldEditor({
           }}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-destructive"
         >
-          <Trash2 className="size-3.5" />
+          <Trash2 className="size-3.5" aria-hidden="true" />
           Arquivar
         </button>
         <Button onClick={onDone}>Concluído</Button>

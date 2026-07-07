@@ -42,7 +42,7 @@ export function FormBuilderArchivedSection({
               </span>
             </div>
             <Button variant="ghost" size="sm" onClick={() => onReinstate(f.id)}>
-              <RotateCcw className="size-3.5" /> Restaurar
+              <RotateCcw className="size-3.5" aria-hidden="true" /> Restaurar
             </Button>
           </li>
         ))}

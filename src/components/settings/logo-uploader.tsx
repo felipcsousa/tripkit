@@ -115,7 +115,7 @@ export function LogoUploader({
             onClick={() => fileInputRef.current?.click()}
             data-testid="logo-replace"
           >
-            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+            {pending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
             Trocar
           </Button>
           <Button
@@ -150,7 +150,7 @@ export function LogoUploader({
         data-testid="logo-drop-zone"
       >
         {pending ? (
-          <Loader2 className="size-9 animate-spin text-muted-foreground" />
+          <Loader2 className="size-9 animate-spin text-muted-foreground" aria-hidden="true" />
         ) : (
           <ImagePlus className="size-9 text-muted-foreground" aria-hidden="true" />
         )}

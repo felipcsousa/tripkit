@@ -86,7 +86,7 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
         className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
         aria-label="Abrir conversa no WhatsApp"
       >
-        <MessageCircle className="size-4" />
+        <MessageCircle className="size-4" aria-hidden="true" />
       </Button>
       <LeadStatusChangeDropdown
         submissionId={submission.id}
@@ -97,7 +97,7 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
           "min-h-11 min-w-11 md:min-h-9 md:min-w-9",
         )}
         triggerAriaLabel="Mais ações"
-        triggerContent={<MoreHorizontal className="size-4" />}
+        triggerContent={<MoreHorizontal className="size-4" aria-hidden="true" />}
       />
     </div>
   )
