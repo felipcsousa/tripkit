@@ -10,7 +10,7 @@ import type { LossReason } from "@/domains/leads/schemas/status-extras"
 import { selectInstallmentsForAgency } from "@/domains/payments/repositories/payment-installments"
 import { selectWonSubmissionsWithoutActivePlan } from "@/domains/payments/repositories/payment-plans"
 import type { ReceivableView } from "@/domains/payments/types"
-import { isSameMonthAsInstant } from "@/lib/format"
+import { formatLocalDate } from "@/lib/format"
 
 export interface DashboardTrip {
   id: string
@@ -122,6 +122,7 @@ function aggregateAgencySubmissions(
   const lossCounts = new Map<LossReason, number>()
 
   const thirtyDaysAgoISO = new Date(now.getTime() - THIRTY_DAYS_MS).toISOString()
+  const currentMonth = formatLocalDate(now).slice(0, 7)
 
   for (const sub of rows) {
     const tripId = sub.trip_group_id
@@ -152,8 +153,14 @@ function aggregateAgencySubmissions(
           )
         }
         const activityDate = sub.last_transition_at ?? sub.submitted_at
-        if (activityDate && isSameMonthAsInstant(activityDate, now)) {
-          monthlyRevenueCents += addCents
+        if (activityDate) {
+          const d = new Date(activityDate)
+          if (
+            !Number.isNaN(d.getTime()) &&
+            formatLocalDate(d).slice(0, 7) === currentMonth
+          ) {
+            monthlyRevenueCents += addCents
+          }
         }
       }
     } else if (sub.status === "pending_followup") {

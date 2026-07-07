@@ -1,4 +1,4 @@
-import { isSameMonthAs, isSameMonthAsInstant } from "@/lib/format"
+import { formatLocalDate } from "@/lib/format"
 import type { ReceivableView, ReceivablesKpis } from "@/domains/payments/types"
 
 export function computeKpis(
@@ -14,20 +14,28 @@ export function computeKpis(
   const contractedPlanIds = new Set<string>()
   let totalContractedCents = 0
 
+  const currentMonth = formatLocalDate(today).slice(0, 7)
+
   for (const r of receivables) {
     const amount = r.amount_cents
     const paidAmount = r.paid_amount_cents ?? 0
 
     if (r.effective_status === "paid") {
-      if (r.paid_at && isSameMonthAsInstant(r.paid_at, today)) {
-        receivedThisMonthCents += paidAmount
+      if (r.paid_at) {
+        const paidDate = new Date(r.paid_at)
+        if (
+          !Number.isNaN(paidDate.getTime()) &&
+          formatLocalDate(paidDate).slice(0, 7) === currentMonth
+        ) {
+          receivedThisMonthCents += paidAmount
+        }
       }
     } else if (r.effective_status === "overdue") {
       overdueCents += amount
       overdueCount++
     } else if (
       r.effective_status === "pending" &&
-      isSameMonthAs(r.due_date, today)
+      r.due_date.slice(0, 7) === currentMonth
     ) {
       toReceiveThisMonthCents += amount
       pendingCount++
