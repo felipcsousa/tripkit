@@ -3,6 +3,131 @@
   "model": "openai/gpt-5.5",
   "small_model": "verboo/glm-5.2",
   "default_agent": "orchestrator",
+  "permission": {
+    "read": "allow",
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+    "task": "allow",
+    "todowrite": "allow",
+    "question": "allow",
+    "skill": "allow",
+    "lsp": "allow",
+    "webfetch": "allow",
+    "edit": "ask",
+    "external_directory": {
+      "*": "allow",
+      "/Users/felipesousa/Projetos/tripkit/**": "allow",
+      "/var/folders/l3/7txcpkys3zb69smvmfqqfdr80000gn/T/opencode/**": "allow",
+      "/Users/felipesousa/.ssh/**": "deny",
+      "/Users/felipesousa/.gnupg/**": "deny"
+    },
+    "bash": {
+      "*": "allow",
+      "pwd": "allow",
+      "ls *": "allow",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "git show*": "allow",
+      "git branch*": "allow",
+      "git worktree list*": "allow",
+      "npm run lint*": "allow",
+      "npm run test*": "allow",
+      "npm run test:coverage*": "allow",
+      "npm run build*": "allow",
+      "npm run dev*": "allow",
+      "opencode models*": "allow",
+      "rm *": "deny",
+      "sudo *": "deny",
+      "git reset*": "deny",
+      "git checkout*": "deny",
+      "git clean*": "deny",
+      "git push*": "ask",
+      "git commit*": "ask",
+      "supabase db push*": "deny",
+      "supabase migration up*": "deny"
+    }
+  },
+  "provider": {
+    "openai": {
+      "models": {
+        "gpt-5.5": {
+          "cost": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          }
+        }
+      }
+    },
+    "minimax-coding-plan": {
+      "models": {
+        "MiniMax-M3": {
+          "cost": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.06
+          }
+        }
+      }
+    },
+    "zai-coding-plan": {
+      "models": {
+        "glm-5.2": {
+          "cost": {
+            "input": 0.93,
+            "output": 3,
+            "cache_read": 0.18
+          }
+        }
+      }
+    },
+    "verboo": {
+      "models": {
+        "glm-5.2": {
+          "cost": {
+            "input": 0.93,
+            "output": 3,
+            "cache_read": 0.18
+          }
+        }
+      }
+    },
+    "openference": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Openference",
+      "options": {
+        "baseURL": "https://api.openference.com/v1"
+      },
+      "models": {
+        "DeepSeek-V4-Flash": {
+          "name": "DeepSeek V4 Flash"
+        },
+        "GLM-5.2": {
+          "name": "GLM 5.2 (via Openference)"
+        },
+        "DeepSeek-V4-Pro": {
+          "name": "DeepSeek V4 Pro"
+        },
+        "Qwen3.7 Plus": {
+          "name": "Qwen3.7 Plus"
+        },
+        "Qwen3 Code": {
+          "name": "Qwen3 Code"
+        },
+        "Auto": {
+          "name": "Auto (Openference auto-routing)"
+        },
+        "MiniMax M2.7": {
+          "name": "MiniMax M2.7"
+        },
+        "MiniMax M3": {
+          "name": "MiniMax M3"
+        }
+      }
+    }
+  },
   "agent": {
     "explore": {
       "model": "minimax-coding-plan/MiniMax-M3"

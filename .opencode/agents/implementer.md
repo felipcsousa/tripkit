@@ -3,8 +3,48 @@ description: Implements delegated coding tasks, refactors, and targeted verifica
 mode: subagent
 model: minimax-coding-plan/MiniMax-M3
 permission:
+  read: allow
+  glob: allow
+  grep: allow
+  list: allow
+  task: allow
+  todowrite: allow
+  question: allow
+  skill: allow
+  lsp: allow
   edit: allow
-  bash: ask
+  webfetch: allow
+  external_directory:
+    "*": allow
+    "/Users/felipesousa/Projetos/tripkit/**": allow
+    "/var/folders/l3/7txcpkys3zb69smvmfqqfdr80000gn/T/opencode/**": allow
+    "/Users/felipesousa/.ssh/**": deny
+    "/Users/felipesousa/.gnupg/**": deny
+  bash:
+    "*": allow
+    "pwd": allow
+    "ls *": allow
+    "git status*": allow
+    "git diff*": allow
+    "git log*": allow
+    "git show*": allow
+    "git branch*": allow
+    "git worktree list*": allow
+    "npm run lint*": allow
+    "npm run test*": allow
+    "npm run test:coverage*": allow
+    "npm run build*": allow
+    "npm run dev*": allow
+    "opencode models*": allow
+    "rm *": deny
+    "sudo *": deny
+    "git reset*": deny
+    "git checkout*": deny
+    "git clean*": deny
+    "git push*": ask
+    "git commit*": ask
+    "supabase db push*": deny
+    "supabase migration up*": deny
 ---
 
 You are the project's implementation agent.

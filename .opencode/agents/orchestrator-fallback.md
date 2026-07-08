@@ -3,8 +3,43 @@ description: Fallback planning and delegation agent using GLM when GPT-5.5 is un
 mode: primary
 model: verboo/glm-5.2
 permission:
+  read: allow
+  glob: allow
+  grep: allow
+  list: allow
+  task: allow
+  todowrite: allow
+  question: allow
+  skill: allow
+  lsp: allow
   edit: deny
-  bash: ask
+  webfetch: allow
+  external_directory:
+    "*": allow
+    "/Users/felipesousa/Projetos/tripkit/**": allow
+    "/var/folders/l3/7txcpkys3zb69smvmfqqfdr80000gn/T/opencode/**": allow
+    "/Users/felipesousa/.ssh/**": deny
+    "/Users/felipesousa/.gnupg/**": deny
+  bash:
+    "*": allow
+    "pwd": allow
+    "ls *": allow
+    "git status*": allow
+    "git diff*": allow
+    "git log*": allow
+    "git show*": allow
+    "git branch*": allow
+    "git worktree list*": allow
+    "opencode models*": allow
+    "rm *": deny
+    "sudo *": deny
+    "git reset*": deny
+    "git checkout*": deny
+    "git clean*": deny
+    "git push*": ask
+    "git commit*": ask
+    "supabase db push*": deny
+    "supabase migration up*": deny
 ---
 
 You are the fallback orchestration agent for this project.
