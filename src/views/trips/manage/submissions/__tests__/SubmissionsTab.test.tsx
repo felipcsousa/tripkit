@@ -31,8 +31,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 import { SubmissionsTab } from "../SubmissionsTab"
 
 const baseSubmissions = [
-  { id: "s1", status: "lost", source: "manual", party_size: 1, custom_field_values: {}, submitted_at: "2026-06-25T16:39:00Z", created_at: "2026-06-25T16:39:00Z", updated_at: "2026-06-25T16:39:00Z", trip_group_id: "tg-1", created_by_user_id: null, travelers: { id: "t1", full_name: "Test", email: "test@test.com", phone: "(34) 98887-0022" } },
-  { id: "s2", status: "won", source: "manual", party_size: 1, custom_field_values: {}, submitted_at: "2026-06-25T16:38:00Z", created_at: "2026-06-25T16:38:00Z", updated_at: "2026-06-25T16:38:00Z", trip_group_id: "tg-1", created_by_user_id: null, travelers: { id: "t2", full_name: "Test", email: "test@test.com", phone: "(34) 98887-0022" } },
+  { id: "s1", status: "lost", source: "manual", custom_field_values: {}, submitted_at: "2026-06-25T16:39:00Z", created_at: "2026-06-25T16:39:00Z", updated_at: "2026-06-25T16:39:00Z", trip_group_id: "tg-1", created_by_user_id: null, travelers: { id: "t1", full_name: "Test", email: "test@test.com", phone: "(34) 98887-0022" } },
+  { id: "s2", status: "won", source: "manual", custom_field_values: {}, submitted_at: "2026-06-25T16:38:00Z", created_at: "2026-06-25T16:38:00Z", updated_at: "2026-06-25T16:38:00Z", trip_group_id: "tg-1", created_by_user_id: null, travelers: { id: "t2", full_name: "Test", email: "test@test.com", phone: "(34) 98887-0022" } },
 ] as never
 
 afterEach(() => {

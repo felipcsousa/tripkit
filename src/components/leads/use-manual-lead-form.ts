@@ -17,7 +17,6 @@ export interface ManualLeadFormState {
   fullName: string
   email: string
   phone: string
-  partySize: number
   notes: string
   custom: Record<string, FormFieldValue>
 }
@@ -26,7 +25,6 @@ const EMPTY_STATE: ManualLeadFormState = {
   fullName: "",
   email: "",
   phone: "",
-  partySize: 1,
   notes: "",
   custom: {},
 }
@@ -39,7 +37,6 @@ function buildFirstPayload(tripGroupId: string, state: ManualLeadFormState): Man
       full_name: state.fullName,
       email: state.email,
       phone: state.phone,
-      party_size: state.partySize,
       ...(state.notes ? { notes: state.notes } : {}),
     },
     custom: state.custom,

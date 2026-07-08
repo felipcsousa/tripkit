@@ -26,7 +26,6 @@ const VALID_PAYLOAD = {
     full_name: "João da Silva",
     email: "joao@test.com",
     phone: "11999999999",
-    party_size: 1,
   },
   custom: {},
 }

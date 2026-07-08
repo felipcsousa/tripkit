@@ -61,25 +61,21 @@ describe("upsertTraveler", () => {
   })
 
   it("rejects when input id's agency_id doesn't match", async () => {
-    setupMock({ data: { id: "trav-1", agency_id: "OTHER-AGENCY" }, error: null })
+    setupMock({ data: null, error: null })
     await expect(
       upsertTraveler({ id: "trav-1", agency_id: "a-1", full_name: "Maria", email: "m@x.com", phone: "1" })
-    ).rejects.toThrow(/não pertence à agência/i)
+    ).rejects.toThrow(/não encontrado ou não pertence à agência/i)
   })
 
   it("rejects when input id doesn't exist", async () => {
     setupMock({ data: null, error: null })
     await expect(
       upsertTraveler({ id: "missing", agency_id: "a-1", full_name: "Maria", email: "m@x.com", phone: "1" })
-    ).rejects.toThrow(/não encontrado/i)
+    ).rejects.toThrow(/não encontrado ou não pertence à agência/i)
   })
 
   it("updates when id + agency match, even if email changes (sync path)", async () => {
-    // Regression for the sync_traveler_fields path: updating the email
-    // must use update() (not upsert with onConflict=agency_id,email)
-    // or it trips on travelers_pkey.
     const { builder, calls } = setupMock(
-      { data: { id: "trav-1", agency_id: "a-1" }, error: null },
       { data: { id: "trav-1", full_name: "Ana C.", email: "new@x.com", phone: "12345678" }, error: null }
     )
     await upsertTraveler({ id: "trav-1", agency_id: "a-1", full_name: "Ana C.", email: "new@x.com", phone: "12345678" })
@@ -90,9 +86,7 @@ describe("upsertTraveler", () => {
     })
     expect(builder.insert).not.toHaveBeenCalled()
     expect(builder.upsert).not.toHaveBeenCalled()
-    // Update must filter by id AND agency_id (defense in depth alongside
-    // the agency_id pre-check).
-    const updateEqs = calls.filter((c) => c.method === "eq" && c.stage === 1)
+    const updateEqs = calls.filter((c) => c.method === "eq" && c.stage === 0)
     expect(updateEqs.map((c) => c.args)).toEqual(
       expect.arrayContaining([
         ["id", "trav-1"],

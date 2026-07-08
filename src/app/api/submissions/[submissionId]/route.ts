@@ -6,6 +6,8 @@ import {
   selectSubmissionsByTraveler,
 } from "@/domains/leads/repositories/submissions"
 import { selectStatusHistory } from "@/domains/leads/repositories/status-history"
+import { selectNotesBySubmission } from "@/domains/leads/repositories/lead-notes"
+import { selectUserNamesByIds } from "@/domains/leads/repositories/profiles"
 import { selectPaymentPlanBundleForSubmission } from "@/domains/payments/repositories/payment-plans"
 
 const PG_FORBIDDEN = new Set(["42501", "PGRST302"])
@@ -39,11 +41,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
     }
     const { submission, agencyId } = drawer
 
-    const [others, history, formFieldsRows, paymentPlan] = await Promise.all([
+    const [others, history, formFieldsRows, paymentPlan, notes] = await Promise.all([
       selectSubmissionsByTraveler(submission.traveler_id, submission.trip_group_id),
       selectStatusHistory(submissionId),
       selectFormFieldsByTrip(submission.trip_group_id),
       selectPaymentPlanBundleForSubmission(submissionId, agencyId),
+      selectNotesBySubmission(submissionId),
     ])
     const formFields = formFieldsRows.map((f) => ({
       id: f.id,
@@ -51,7 +54,24 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
       type: f.type,
       options: f.options ?? null,
     }))
-    return NextResponse.json({ submission, others, history, formFields, paymentPlan })
+
+    // Resolve author / actor display names in one round-trip. Caller
+    // treats a missing id as null (renders "—"), so we omit entries for
+    // ids the lookup didn't find instead of carrying nulls on the wire.
+    const authorIds = new Set<string>()
+    for (const n of notes) if (n.author_user_id) authorIds.add(n.author_user_id)
+    for (const h of history) if (h.changed_by_user_id) authorIds.add(h.changed_by_user_id)
+    const userNames = await selectUserNamesByIds(Array.from(authorIds))
+
+    return NextResponse.json({
+      submission,
+      others,
+      history,
+      formFields,
+      paymentPlan,
+      notes,
+      userNames,
+    })
   } catch (err) {
     const { status, code } = classifyError(err)
     if (status >= 500) console.error("[api/submissions] failed", err)

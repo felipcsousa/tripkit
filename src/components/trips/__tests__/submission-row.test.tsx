@@ -68,24 +68,13 @@ const baseSubmission = {
 }
 
 describe("SubmissionRow", () => {
-  it("renders the traveler's name, status badge, contact info, and party size", () => {
+  it("renders the traveler's name, status badge, and contact info", () => {
     render(
       <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByText("maria@example.com")).toBeInTheDocument()
     expect(screen.getByText("11999998888")).toBeInTheDocument()
-    expect(screen.getByText(/2 pessoas/)).toBeInTheDocument()
-  })
-
-  it("uses singular 'pessoa' when party_size is 1", () => {
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, party_size: 1 }}
-        onOpen={() => {}}
-      />,
-    )
-    expect(screen.getByText(/1 pessoa/)).toBeInTheDocument()
   })
 
   it("opens the submission when the main button is clicked", async () => {

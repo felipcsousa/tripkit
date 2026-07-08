@@ -5,7 +5,6 @@ const validFixed = {
   full_name: "Maria Silva",
   email: "maria@example.com",
   phone: "11988881234",
-  party_size: 1,
   notes: "Veio do WhatsApp",
 }
 
@@ -18,14 +17,6 @@ describe("manualLeadFirstStepSchema", () => {
   it("accepts a minimal valid payload (contact only)", () => {
     const result = manualLeadFirstStepSchema.parse(validBase)
     expect(result.custom).toEqual({})
-  })
-
-  it("defaults party_size to 1 when omitted", () => {
-    const result = manualLeadFirstStepSchema.parse({
-      ...validBase,
-      fixed: { ...validFixed, party_size: undefined as unknown as number },
-    })
-    expect(result.fixed.party_size).toBe(1)
   })
 
   it("rejects full_name shorter than 2 chars", () => {
@@ -88,15 +79,6 @@ describe("manualLeadFirstStepSchema", () => {
       fixed: { ...validFixed, phone: "+55 (11) 98888-1234" },
     })
     expect(result.fixed.phone).toBe("+55 (11) 98888-1234")
-  })
-
-  it("rejects party_size over 99", () => {
-    expect(() =>
-      manualLeadFirstStepSchema.parse({
-        ...validBase,
-        fixed: { ...validFixed, party_size: 100 },
-      })
-    ).toThrow()
   })
 
   it("rejects notes over 1000 chars", () => {

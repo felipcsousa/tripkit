@@ -26,6 +26,7 @@ export {
 export { validateRequiredCustomFields, type PublicCustomField } from "./services/public-submission"
 export type { SubmissionWithTraveler } from "./repositories/submissions"
 export type { SubmissionCurrentStateRow } from "./repositories/submission-state"
+export type { LeadNoteRow } from "./repositories/lead-notes"
 export type {
   TravelerMatchCandidate,
   TravelerDraft,
@@ -34,3 +35,24 @@ export type {
   ManualLeadFirstStepInput,
   ManualLeadConfirmInput,
 } from "./schemas/manual-lead"
+export type {
+  CreateLeadNoteInput,
+  UpdateLeadNoteInput,
+  DeleteLeadNoteInput,
+} from "./schemas/lead-note"
+export type {
+  ActivityEntry,
+  StatusHistoryRow,
+} from "./services/activity-feed"
+export { mergeActivity, findStatusSince } from "./services/activity-feed"
+export {
+  createLeadNoteSchema,
+  updateLeadNoteSchema,
+  deleteLeadNoteSchema,
+} from "./schemas/lead-note"
+export {
+  updateLeadContactSchema,
+  updateCustomFieldValuesSchema,
+  type UpdateLeadContactInput,
+  type UpdateCustomFieldValuesInput,
+} from "./schemas/lead-edit"

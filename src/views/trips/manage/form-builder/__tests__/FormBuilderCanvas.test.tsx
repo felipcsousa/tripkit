@@ -12,12 +12,11 @@ const archived: (FormFieldRow & { responseCount: number })[] = []
 describe("FormBuilderCanvas", () => {
   afterEach(() => cleanup())
 
-  it("renders the 5 fixed-field cards at the top", () => {
+  it("renders the 4 fixed-field cards at the top", () => {
     render(<FormBuilderCanvas active={[]} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("fixed-card-full_name")).toBeInTheDocument()
     expect(screen.getByTestId("fixed-card-email")).toBeInTheDocument()
     expect(screen.getByTestId("fixed-card-phone")).toBeInTheDocument()
-    expect(screen.getByTestId("fixed-card-party_size")).toBeInTheDocument()
     expect(screen.getByTestId("fixed-card-notes")).toBeInTheDocument()
   })
 

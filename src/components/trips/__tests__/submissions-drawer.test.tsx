@@ -7,6 +7,11 @@ import { updateSubmissionStatusAction } from "@/domains/leads/actions"
 
 vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn(),
+  createLeadNoteAction: vi.fn(),
+  updateLeadNoteAction: vi.fn(),
+  deleteLeadNoteAction: vi.fn(),
+  updateLeadContactAction: vi.fn(),
+  updateLeadCustomFieldsAction: vi.fn(),
 }))
 
 vi.mock("next/navigation", () => ({
@@ -37,7 +42,6 @@ const fetchedSubmission = {
   id: "sub-1",
   trip_group_id: "trip-uuid-1234567890abcdef",
   status: "contacted" as const,
-  party_size: 2,
   notes: null,
   custom_values: { "f-custom-1": "Aventura com snorkel" },
   submitted_at: "2026-06-07T15:21:00Z",
@@ -54,6 +58,7 @@ const fetchedResponse = {
   submission: fetchedSubmission,
   others: [],
   history: [],
+  notes: [],
 }
 
 afterEach(() => {
@@ -96,10 +101,9 @@ describe("SubmissionsDrawer — UUID bug fix", () => {
     id: "s-uuid",
     trip_group_id: "t-uuid",
     traveler_id: "tr-uuid",
-    status: "new" as const,
-    party_size: 2,
-    notes: null,
-    custom_field_values: { "f-uuid-1": "valor livre" },
+  status: "new" as const,
+  notes: null,
+  custom_field_values: { "f-uuid-1": "valor livre" },
     submitted_at: "2026-06-15T19:14:00Z",
     created_at: "2026-06-15T19:14:00Z",
     updated_at: "2026-06-15T19:14:00Z",
@@ -113,6 +117,7 @@ describe("SubmissionsDrawer — UUID bug fix", () => {
         submission: uuidSubmission,
         others: [],
         history: [],
+        notes: [],
         formFields: [
           { id: "f-uuid-1", label: "Restrição alimentar", type: "short_text", options: null },
         ],
@@ -139,9 +144,8 @@ describe("SubmissionsDrawer — history and others", () => {
     id: "s-2",
     trip_group_id: "t-2",
     traveler_id: "tr-2",
-    status: "won" as const,
-    party_size: 3,
-    notes: "anotação",
+  status: "won" as const,
+  notes: "anotação",
     custom_field_values: {},
     submitted_at: "2026-06-15T19:14:00Z",
     created_at: "2026-06-15T19:14:00Z",
@@ -173,6 +177,7 @@ describe("SubmissionsDrawer — history and others", () => {
             metadata: { loss_reason: "price", quoted_value_cents: 50000 },
           },
         ],
+        notes: [],
       }),
     } as Response)
 
@@ -181,7 +186,7 @@ describe("SubmissionsDrawer — history and others", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "João", level: 2 })).toBeInTheDocument()
     })
-    expect(screen.getByText(/Histórico/i)).toBeInTheDocument()
+    expect(screen.getByText(/Atividade/i)).toBeInTheDocument()
     expect(screen.getByText(/R\$ 1000/)).toBeInTheDocument()
     expect(screen.queryByText(/reserva confirmada|sem reserva/i)).not.toBeInTheDocument()
     expect(screen.getByText(/R\$ 500/)).toBeInTheDocument()
@@ -203,6 +208,7 @@ describe("SubmissionsDrawer — history and others", () => {
           },
         ],
         history: [],
+        notes: [],
       }),
     } as Response)
 
@@ -224,6 +230,7 @@ describe("SubmissionsDrawer — history and others", () => {
         submission: sub,
         others: [],
         history: [],
+        notes: [],
         formFields: [
           { id: "f-choice", label: "Algo?", type: "single_choice", options: [{ value: "yes", label: "Sim, claro" }, { value: "no", label: "Não" }] },
         ],
@@ -245,6 +252,7 @@ describe("SubmissionsDrawer — history and others", () => {
         submission: sub,
         others: [],
         history: [],
+        notes: [],
         formFields: [
           { id: "f-multi", label: "Vai?", type: "multi_choice", options: [{ value: "yes", label: "Sim" }, { value: "no", label: "Não" }] },
         ],
@@ -258,10 +266,10 @@ describe("SubmissionsDrawer — history and others", () => {
     })
   })
 
-  it("does not render the 'Histórico' section when history is empty", async () => {
+  it("renders the 'Atividade' section even when history is empty (note composer always visible)", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
-      json: async () => ({ submission: base, others: [], history: [] }),
+      json: async () => ({ submission: base, others: [], history: [], notes: [] }),
     } as Response)
 
     render(<SubmissionsDrawer tripId="t-2" submissionId="s-2" onClose={vi.fn()} />)
@@ -269,7 +277,7 @@ describe("SubmissionsDrawer — history and others", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "João", level: 2 })).toBeInTheDocument()
     })
-    expect(screen.queryByText(/^Histórico$/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Atividade$/i)).toBeInTheDocument()
   })
 })
 
@@ -304,11 +312,10 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     id: "s-won",
     trip_group_id: "t-won",
     traveler_id: "tr-won",
-    status: "won" as const,
-    party_size: 2,
-    notes: null,
-    custom_field_values: {},
-    submitted_at: "2026-06-15T15:00:00Z",
+  status: "won" as const,
+  notes: null,
+  custom_field_values: {},
+  submitted_at: "2026-06-15T15:00:00Z",
     created_at: "2026-06-15T15:00:00Z",
     updated_at: "2026-06-15T15:00:00Z",
     travelers: { id: "tr-won", full_name: "Ganha Costa", email: "g@x.com", phone: "11988887777" },
@@ -347,6 +354,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
         submission: wonSubmission,
         others: [],
         history: [],
+        notes: [],
         paymentPlan: { activePlan, archivedPlans: [] },
       }),
     } as Response)
@@ -467,6 +475,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
         submission: wonSubmission,
         others: [],
         history: [],
+        notes: [],
         paymentPlan: { activePlan: null, archivedPlans: [] },
       }),
     } as Response)
@@ -521,16 +530,88 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
   })
 })
 
+describe("SubmissionsDrawer — author name resolution (C1)", () => {
+  const base = {
+    id: "s-author",
+    trip_group_id: "t-author",
+    traveler_id: "tr-author",
+    status: "contacted" as const,
+    notes: null,
+    custom_field_values: {},
+    submitted_at: "2026-06-15T19:14:00Z",
+    created_at: "2026-06-15T19:14:00Z",
+    updated_at: "2026-06-15T19:14:00Z",
+    travelers: { id: "tr-author", full_name: "Author Test", email: "a@x.com", phone: "11900000000" },
+  }
+
+  it("renders the note author name when userNames maps the author id", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: base,
+        others: [],
+        history: [],
+        notes: [
+          {
+            id: "n-1",
+            submission_id: "s-author",
+            author_user_id: "u-1",
+            body: "Ligar amanhã.",
+            created_at: "2026-07-07T10:00:00Z",
+            updated_at: "2026-07-07T10:00:00Z",
+          },
+        ],
+        userNames: { "u-1": "Maria Silva" },
+      }),
+    } as Response)
+
+    render(<SubmissionsDrawer tripId="t-author" submissionId="s-author" onClose={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText("Ligar amanhã.")).toBeInTheDocument()
+    })
+    expect(screen.getByText("Maria Silva")).toBeInTheDocument()
+  })
+
+  it("renders '—' for the author when userNames does not map the author id", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: base,
+        others: [],
+        history: [],
+        notes: [
+          {
+            id: "n-1",
+            submission_id: "s-author",
+            author_user_id: "u-missing",
+            body: "Sem autor.",
+            created_at: "2026-07-07T10:00:00Z",
+            updated_at: "2026-07-07T10:00:00Z",
+          },
+        ],
+        userNames: {},
+      }),
+    } as Response)
+
+    render(<SubmissionsDrawer tripId="t-author" submissionId="s-author" onClose={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByText("Sem autor.")).toBeInTheDocument()
+    })
+    expect(screen.getByText("—")).toBeInTheDocument()
+  })
+})
+
 describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
   const baseSubmission = {
     id: "sub-rf",
     trip_group_id: "t-rf",
     traveler_id: "tr-rf",
-    status: "contacted" as const,
-    party_size: 1,
-    notes: null,
-    custom_field_values: {},
-    submitted_at: "2026-06-15T19:14:00Z",
+  status: "contacted" as const,
+  notes: null,
+  custom_field_values: {},
+  submitted_at: "2026-06-15T19:14:00Z",
     created_at: "2026-06-15T19:14:00Z",
     updated_at: "2026-06-15T19:14:00Z",
     travelers: { id: "tr-rf", full_name: "Ref Tester", email: "r@x.com", phone: "11900000000" },
@@ -553,6 +634,7 @@ describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
           submission: baseSubmission,
           others: [],
           history: [],
+          notes: [],
         }),
       } as Response)
       .mockImplementationOnce(() => refetchResult())
@@ -582,5 +664,75 @@ describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
         "Não foi possível atualizar os dados do lead.",
       )
     })
+  })
+})
+
+describe("SubmissionsDrawer — refetch refreshes others + formFields (M5)", () => {
+  const baseSubmission = {
+    id: "sub-m5",
+    trip_group_id: "t-m5",
+    traveler_id: "tr-m5",
+    status: "contacted" as const,
+    notes: null,
+    custom_field_values: { "f-m5": "old value" },
+    submitted_at: "2026-06-15T19:14:00Z",
+    created_at: "2026-06-15T19:14:00Z",
+    updated_at: "2026-06-15T19:14:00Z",
+    travelers: { id: "tr-m5", full_name: "M Five", email: "m5@x.com", phone: "11900000000" },
+  }
+
+  it("refetch after a status change updates others and formFields slices", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    // Initial load: no others, field labeled "Old Label".
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        submission: baseSubmission,
+        others: [],
+        history: [],
+        formFields: [{ id: "f-m5", label: "Old Label", type: "short_text", options: null }],
+        notes: [],
+      }),
+    } as Response)
+    // Refetch after status change: one other trip, field relabeled.
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        submission: baseSubmission,
+        others: [
+          {
+            id: "s-other",
+            trip_group_id: "t-other",
+            status: "lost",
+            submitted_at: "2026-06-10T10:00:00Z",
+            trip_groups: { name: "Outro pacote", slug: "outro", agency_id: "a-1" },
+          },
+        ],
+        history: [],
+        formFields: [{ id: "f-m5", label: "New Label", type: "short_text", options: null }],
+        notes: [],
+      }),
+    } as Response)
+
+    mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
+
+    const user = userEvent.setup()
+    render(<SubmissionsDrawer tripId="t-m5" submissionId="sub-m5" onClose={vi.fn()} />)
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "M Five", level: 2 })).toBeInTheDocument()
+    })
+    // Initial state: old label, no "Outras viagens".
+    expect(screen.getByText("Old Label")).toBeInTheDocument()
+    expect(screen.queryByText("Outras viagens")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /mudar status/i }))
+    await user.click(await screen.findByRole("menuitem", { name: /mover para novo/i }))
+
+    // After refetch: new label rendered, "Outras viagens" section appears.
+    await waitFor(() => {
+      expect(screen.getByText("New Label")).toBeInTheDocument()
+    })
+    expect(screen.getByText("Outro pacote")).toBeInTheDocument()
   })
 })

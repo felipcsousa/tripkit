@@ -50,9 +50,6 @@ export function CustomerSubmissionsPanel({ model }: CustomerSubmissionsPanelProp
                       className="flex min-h-11 items-center gap-2 rounded-md border border-border-subtle px-3 py-2 text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
                     >
                       <SubmissionStatusBadge status={s.status} />
-                      <span className="text-muted-foreground">
-                        {s.partySize} pessoa{s.partySize === 1 ? "" : "s"}
-                      </span>
                       <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                         {formatDate(s.submittedAt.substring(0, 10))}
                       </span>

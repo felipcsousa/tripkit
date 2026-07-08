@@ -56,7 +56,6 @@ const validInput = {
     full_name: "Maria Silva",
     email: "maria@x.com",
     phone: "11988881234",
-    party_size: 1,
   },
 }
 

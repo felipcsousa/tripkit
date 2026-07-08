@@ -120,9 +120,6 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
               and copy-paste targets → mono. */}
           <span className="font-mono">{t.email}</span>
           <span className="font-mono">{t.phone}</span>
-          <span>
-            {submission.party_size} pessoa{submission.party_size === 1 ? "" : "s"}
-          </span>
           <span className="font-mono">{formatDateTime(submission.submitted_at)}</span>
         </div>
       </button>

@@ -56,7 +56,6 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
       full_name: String(formData.get("full_name") ?? ""),
       email: String(formData.get("email") ?? ""),
       phone: String(formData.get("phone") ?? ""),
-      party_size: Number(formData.get("party_size") ?? 1),
       notes: formData.get("notes") ? String(formData.get("notes")) : undefined,
     }
     const result = validation.validate(customValues)
@@ -145,11 +144,6 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
             onChange={(e) => { e.target.value = formatPhoneBR(e.target.value) }}
             className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`}
           />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="party_size" className="text-sm font-medium">Acompanhantes</label>
-          <p className="text-xs text-muted-foreground">Incluindo você. Mínimo 1.</p>
-          <input id="party_size" name="party_size" type="number" min={1} max={99} defaultValue={1} required disabled={pending} className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60 ${inputFocusClass}`} />
         </div>
         <div className="space-y-2">
           <label htmlFor="notes" className="text-sm font-medium">Observações (opcional)</label>

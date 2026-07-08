@@ -274,3 +274,23 @@ export function formatPhone(phone: string): string {
   }
   return phone
 }
+
+/**
+ * Build a `tel:` href that respects an already-E.164-prefixed phone.
+ *
+ * The previous implementation hardcoded the Brazil country code (`+55`)
+ * for every number, which double-prefixed international leads and broke
+ * the dialer for anyone outside Brazil. Now:
+ *   - If the stored phone already starts with `+` and has 11+ digits, it
+ *     is treated as E.164 and forwarded untouched.
+ *   - Otherwise we default to the Brazil prefix (the product's primary
+ *     market) so legacy BR numbers without a country code still dial
+ *     correctly.
+ */
+export function telHref(phone: string): string {
+  const digits = phone.replace(/\D/g, "")
+  if (phone.trim().startsWith("+") && digits.length >= 11) {
+    return `tel:+${digits}`
+  }
+  return `tel:+55${digits}`
+}

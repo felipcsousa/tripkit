@@ -26,14 +26,32 @@ import {
 import {
   findTravelerByEmailOrPhone,
   upsertTraveler,
+  updateTravelerScoped,
   type TravelerMatchCandidate,
 } from "./repositories/travelers"
 import {
   insertManualSubmission,
   selectBulkSubmissionRows,
   selectSubmissionContext,
+  selectSubmissionOwnership,
+  updateCustomFieldValues,
 } from "./repositories/submissions"
 import { isRevenueStatus } from "./services/lead-pipeline"
+import {
+  deleteLeadNote,
+  insertLeadNote,
+  selectNoteOwnership,
+  updateLeadNote,
+} from "./repositories/lead-notes"
+import {
+  createLeadNoteSchema,
+  updateLeadNoteSchema,
+  deleteLeadNoteSchema,
+} from "./schemas/lead-note"
+import {
+  updateLeadContactSchema,
+  updateCustomFieldValuesSchema,
+} from "./schemas/lead-edit"
 import {
   assertNoPaymentPlansBlockStatusChange,
   ActivePaymentPlansBlockStatusChangeError,
@@ -59,7 +77,68 @@ const ERRORS = {
   BULK_HISTORY_FAILED: "Não foi possível registrar todas as alterações.",
   BULK_ACTIVE_PLAN_BLOCKED:
     "Alguns leads têm planos ativos. Atualize esses leads individualmente.",
+  SUBMISSION_NOT_FOUND: "Esta submissão não foi encontrada.",
+  SUBMISSION_CROSS_AGENCY: "Esta submissão não pertence à sua agência.",
+  NOTE_NOT_FOUND: "Esta nota não foi encontrada.",
+  INVALID_NOTE_PAYLOAD: "Dados da nota inválidos.",
+  INVALID_CONTACT_PAYLOAD: "Dados de contato inválidos.",
+  INVALID_CUSTOM_FIELDS_PAYLOAD: "Dados dos campos personalizados inválidos.",
+  CONTACT_UPDATE_FAILED: "Não foi possível atualizar o contato.",
+  CUSTOM_FIELDS_UPDATE_FAILED: "Não foi possível atualizar os campos.",
+  NOTE_INSERT_FAILED: "Não foi possível adicionar a nota.",
+  NOTE_UPDATE_FAILED: "Não foi possível atualizar a nota.",
+  NOTE_DELETE_FAILED: "Não foi possível excluir a nota.",
 } as const
+
+function mapOwnershipError(kind: "not_found" | "cross_agency"): string {
+  return kind === "not_found" ? ERRORS.SUBMISSION_NOT_FOUND : ERRORS.SUBMISSION_CROSS_AGENCY
+}
+
+type OwnershipResult =
+  | { kind: "ok"; travelerId?: string; tripGroupId: string }
+  | { kind: "not_found" }
+  | { kind: "cross_agency" }
+
+interface ScopedMutationConfig<TParsed> {
+  name: string
+  schema: { safeParse: (raw: unknown) => { success: true; data: TParsed } | { success: false } }
+  rawInput: unknown
+  invalidError: string
+  ownership: (ctx: { userId: string; agencyId: string }, parsed: TParsed) => Promise<OwnershipResult>
+  ownershipErrors: { not_found: string; cross_agency: string }
+  run: (parsed: TParsed, ctx: { userId: string; agencyId: string }, own: { travelerId?: string; tripGroupId: string }) => Promise<unknown>
+  failureError: string
+}
+
+async function runScopedMutation<TParsed>(
+  config: ScopedMutationConfig<TParsed>,
+): Promise<ActionResult> {
+  const result = await runAction(config.name, async () => {
+    const parsed = config.schema.safeParse(config.rawInput)
+    if (!parsed.success) {
+      return { ok: false as const, error: config.invalidError }
+    }
+    const ctx = await requireAgencyContext(ERRORS.FORBIDDEN)
+    const own = await config.ownership(ctx, parsed.data)
+    if (own.kind !== "ok") {
+      return {
+        ok: false as const,
+        error: own.kind === "not_found"
+          ? config.ownershipErrors.not_found
+          : config.ownershipErrors.cross_agency,
+      }
+    }
+    try {
+      await config.run(parsed.data, ctx, { travelerId: own.travelerId, tripGroupId: own.tripGroupId })
+    } catch (err) {
+      console.error(`[${config.name}] failed`, err)
+      return { ok: false as const, error: config.failureError }
+    }
+    invalidateCustomerAffectedPaths({ tripId: own.tripGroupId })
+    return { ok: true as const, data: undefined }
+  })
+  return "ok" in result ? result : { ok: false as const, error: result.error }
+}
 
 export type CreateManualLeadResult =
   | { ok: true }
@@ -172,7 +251,7 @@ export async function createManualLeadAction(
     await insertManualSubmission({
       trip_group_id: input.trip_group_id,
       traveler_id: travelerId.id,
-      party_size: input.fixed.party_size,
+      party_size: 1,
       notes: input.fixed.notes ?? null,
       custom_field_values: input.custom,
       created_by_user_id: userId,
@@ -501,4 +580,71 @@ export async function bulkUpdateSubmissionStatusAction(
     return { ok: true as const, data: undefined }
   })
   return "ok" in result ? result : { ok: false as const, error: result.error }
+}
+
+export function createLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+  return runScopedMutation({
+    name: "createLeadNoteAction",
+    schema: createLeadNoteSchema,
+    rawInput,
+    invalidError: ERRORS.INVALID_NOTE_PAYLOAD,
+    ownership: (_ctx, parsed) => selectSubmissionOwnership(parsed.submissionId, _ctx.agencyId),
+    ownershipErrors: { not_found: ERRORS.SUBMISSION_NOT_FOUND, cross_agency: ERRORS.SUBMISSION_CROSS_AGENCY },
+    run: (parsed, ctx) => insertLeadNote(parsed.submissionId, ctx.userId, parsed.body),
+    failureError: ERRORS.NOTE_INSERT_FAILED,
+  })
+}
+
+export function updateLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+  return runScopedMutation({
+    name: "updateLeadNoteAction",
+    schema: updateLeadNoteSchema,
+    rawInput,
+    invalidError: ERRORS.INVALID_NOTE_PAYLOAD,
+    ownership: (ctx, parsed) => selectNoteOwnership(parsed.noteId, ctx.agencyId),
+    ownershipErrors: { not_found: ERRORS.NOTE_NOT_FOUND, cross_agency: ERRORS.SUBMISSION_CROSS_AGENCY },
+    run: (parsed) => updateLeadNote(parsed.noteId, parsed.body),
+    failureError: ERRORS.NOTE_UPDATE_FAILED,
+  })
+}
+
+export function deleteLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+  return runScopedMutation({
+    name: "deleteLeadNoteAction",
+    schema: deleteLeadNoteSchema,
+    rawInput,
+    invalidError: ERRORS.INVALID_NOTE_PAYLOAD,
+    ownership: (ctx, parsed) => selectNoteOwnership(parsed.noteId, ctx.agencyId),
+    ownershipErrors: { not_found: ERRORS.NOTE_NOT_FOUND, cross_agency: ERRORS.SUBMISSION_CROSS_AGENCY },
+    run: (parsed) => deleteLeadNote(parsed.noteId),
+    failureError: ERRORS.NOTE_DELETE_FAILED,
+  })
+}
+
+export function updateLeadContactAction(rawInput: unknown): Promise<ActionResult> {
+  return runScopedMutation({
+    name: "updateLeadContactAction",
+    schema: updateLeadContactSchema,
+    rawInput,
+    invalidError: ERRORS.INVALID_CONTACT_PAYLOAD,
+    ownership: (_ctx, parsed) => selectSubmissionOwnership(parsed.submissionId, _ctx.agencyId),
+    ownershipErrors: { not_found: ERRORS.SUBMISSION_NOT_FOUND, cross_agency: ERRORS.SUBMISSION_CROSS_AGENCY },
+    run: (parsed, ctx, own) => updateTravelerScoped(own.travelerId!, ctx.agencyId, {
+      full_name: parsed.fullName, email: parsed.email, phone: parsed.phone,
+    }),
+    failureError: ERRORS.CONTACT_UPDATE_FAILED,
+  })
+}
+
+export function updateLeadCustomFieldsAction(rawInput: unknown): Promise<ActionResult> {
+  return runScopedMutation({
+    name: "updateLeadCustomFieldsAction",
+    schema: updateCustomFieldValuesSchema,
+    rawInput,
+    invalidError: ERRORS.INVALID_CUSTOM_FIELDS_PAYLOAD,
+    ownership: (_ctx, parsed) => selectSubmissionOwnership(parsed.submissionId, _ctx.agencyId),
+    ownershipErrors: { not_found: ERRORS.SUBMISSION_NOT_FOUND, cross_agency: ERRORS.SUBMISSION_CROSS_AGENCY },
+    run: (parsed, ctx) => updateCustomFieldValues(parsed.submissionId, parsed.values, ctx.agencyId),
+    failureError: ERRORS.CUSTOM_FIELDS_UPDATE_FAILED,
+  })
 }

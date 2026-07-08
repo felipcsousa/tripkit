@@ -2,12 +2,11 @@ import { describe, it, expect, expectTypeOf } from "vitest"
 import {
   SubmissionListItemSchema,
   validateStatusMetadata,
-  type LossReason,
   type LostTransitionMetadata,
   type TerminalTransitionMetadata,
   type WonTransitionMetadata,
 } from "../submission"
-import { STATUS_EXTRAS } from "../status-extras"
+import { STATUS_EXTRAS, type LossReason } from "../status-extras"
 
 const VALID = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -15,7 +14,6 @@ const VALID = {
   tripName: "Fernando de Noronha",
   tripSlug: "fernando-de-noronha-2026",
   status: "won",
-  partySize: 2,
   submittedAt: "2026-06-15T12:30:00.000Z",
   source: "public_form",
 }
@@ -29,18 +27,6 @@ describe("SubmissionListItemSchema", () => {
   it("rejects unknown status values", () => {
     expect(() =>
       SubmissionListItemSchema.parse({ ...VALID, status: "archived" })
-    ).toThrow()
-  })
-
-  it("rejects partySize below 1", () => {
-    expect(() =>
-      SubmissionListItemSchema.parse({ ...VALID, partySize: 0 })
-    ).toThrow()
-  })
-
-  it("rejects partySize above 50", () => {
-    expect(() =>
-      SubmissionListItemSchema.parse({ ...VALID, partySize: 51 })
     ).toThrow()
   })
 

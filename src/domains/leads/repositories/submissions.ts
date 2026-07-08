@@ -191,6 +191,37 @@ export interface BulkSubmissionRow {
   trip_groups: { agency_id: string }
 }
 
+/**
+ * Ownership projection used by lead-edit and lead-note actions.
+ *
+ * Resolves a submission's `traveler_id` and `trip_group_id`, then gates
+ * on the parent `trip_groups.agency_id`. The select uses
+ * `trip_groups!inner(agency_id)` to force an inner join; a submission
+ * whose parent trip_group belongs to a different agency would still
+ * return, so the explicit agency_id comparison below is the
+ * authoritative gate. RLS remains the backstop for direct table writes.
+ *
+ * Returns a discriminated union so callers don't need to null-check or
+ * repeat the cross-agency branch — `kind === "not_found"` and
+ * `kind === "cross_agency"` are two distinct, user-visible failures
+ * (the UI wants to differentiate "the lead vanished" from "you don't
+ * own this lead").
+ */
+export type SubmissionOwnership =
+  | { kind: "ok"; travelerId: string; tripGroupId: string }
+  | { kind: "not_found" }
+  | { kind: "cross_agency" }
+
+export async function selectSubmissionOwnership(
+  submissionId: string,
+  agencyId: string,
+): Promise<SubmissionOwnership> {
+  const ctx = await selectSubmissionContext(submissionId)
+  if (!ctx) return { kind: "not_found" }
+  if (ctx.trip_groups.agency_id !== agencyId) return { kind: "cross_agency" }
+  return { kind: "ok", travelerId: ctx.traveler_id, tripGroupId: ctx.trip_group_id }
+}
+
 export async function selectBulkSubmissionRows(
   submissionIds: string[]
 ): Promise<BulkSubmissionRow[]> {
@@ -264,4 +295,24 @@ export async function insertManualSubmission(
     .single()
   if (error) throw error
   return data as SubmissionWithTraveler
+}
+
+export async function updateCustomFieldValues(
+  submissionId: string,
+  values: Record<string, unknown>,
+  agencyId: string,
+): Promise<void> {
+  const supabase = await createClient()
+  // Defense-in-depth: the action already gates on
+  // `selectSubmissionOwnership`, but this filter keeps the write honest
+  // even if a future caller forgets that pre-check. `trip_submissions`
+  // has no direct `agency_id` column, so we scope via the `trip_groups`
+  // foreign key. A submission owned by another agency matches 0 rows
+  // here (no error, but no write) — the desired scoping.
+  const { error } = await supabase
+    .from("trip_submissions")
+    .update({ custom_field_values: values })
+    .eq("id", submissionId)
+    .eq("trip_groups.agency_id", agencyId)
+  if (error) throw error
 }

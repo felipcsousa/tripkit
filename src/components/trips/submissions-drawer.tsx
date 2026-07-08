@@ -9,7 +9,11 @@ import { buttonVariants } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import {
   isRevenueStatus,
+  mergeActivity,
+  findStatusSince,
   statusLabel,
+  type LeadNoteRow,
+  type StatusHistoryRow,
   type SubmissionStatus,
   type SubmissionWithTraveler,
 } from "@/domains/leads"
@@ -22,7 +26,7 @@ import { LeadDrawerHero } from "./lead-drawer-hero"
 import { ContactSection } from "./contact-section"
 import { FormAnswersList } from "./form-answers-list"
 import { LeadDrawerStatusStepper } from "./lead-drawer-status-stepper"
-import { LeadDrawerTimeline } from "./lead-drawer-timeline"
+import { ActivityTimeline } from "./activity-timeline"
 import { LeadStatusChangeDropdown } from "./lead-status-change-dropdown"
 import { LeadPaymentPlanSection } from "./lead-payment-plan-section"
 import { RevenueExitConfirmDialog } from "./revenue-exit-confirm-dialog"
@@ -33,15 +37,6 @@ interface OtherSubmission {
   status: SubmissionStatus
   submitted_at: string
   trip_groups: { name: string; slug: string; agency_id: string }
-}
-
-interface StatusHistoryRow {
-  id: string
-  from_status: SubmissionStatus | null
-  to_status: SubmissionStatus
-  changed_at: string
-  changed_by_user_id: string | null
-  metadata: Record<string, unknown> | null
 }
 
 interface FormFieldRef {
@@ -57,17 +52,6 @@ interface Props {
   onClose: () => void
 }
 
-function findStatusSince(
-  history: StatusHistoryRow[],
-  currentStatus: SubmissionStatus | undefined,
-  fallback: string | null
-): string | null {
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].to_status === currentStatus) return history[i].changed_at
-  }
-  return fallback
-}
-
 export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [submission, setSubmission] = useState<SubmissionWithTraveler | null>(null)
   const [others, setOthers] = useState<OtherSubmission[]>([])
@@ -76,63 +60,56 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [paymentPlanBundle, setPaymentPlanBundle] = useState<PaymentPlanBundle | null>(null)
   const [pendingExit, setPendingExit] = useState<SubmissionStatus | null>(null)
   const [saving, setSaving] = useState(false)
+  const [notes, setNotes] = useState<LeadNoteRow[]>([])
+  const [userNames, setUserNames] = useState<Record<string, string>>({})
+
+  function resetState() {
+    setSubmission(null)
+    setOthers([])
+    setHistory([])
+    setFormFields([])
+    setPaymentPlanBundle(null)
+    setNotes([])
+    setUserNames({})
+    setPendingExit(null)
+  }
+
+  async function loadSubmission(id: string): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/submissions/${id}`)
+      if (!res.ok) return false
+      const data = await res.json()
+      setSubmission(data.submission)
+      setOthers(data.others ?? [])
+      setHistory(data.history ?? [])
+      setFormFields(data.formFields ?? [])
+      setPaymentPlanBundle(data.paymentPlan ?? null)
+      setNotes(data.notes ?? [])
+      setUserNames(data.userNames ?? {})
+      return true
+    } catch (err) {
+      console.error("loadSubmission failed:", err)
+      return false
+    }
+  }
 
   useEffect(() => {
     if (!submissionId) return
     let cancelled = false
-    fetch(`/api/submissions/${submissionId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then(
-        (data: {
-          submission: SubmissionWithTraveler
-          others: OtherSubmission[]
-          history: StatusHistoryRow[]
-          formFields?: FormFieldRef[]
-          paymentPlan?: PaymentPlanBundle
-        }) => {
-          if (cancelled) return
-          setSubmission(data.submission)
-          setOthers(data.others)
-          setHistory(data.history)
-          setFormFields(data.formFields ?? [])
-          setPaymentPlanBundle(data.paymentPlan ?? null)
-        }
-      )
-      .catch(() => {
-        if (cancelled) return
-        setSubmission(null)
-        setOthers([])
-        setHistory([])
-        setFormFields([])
-        setPaymentPlanBundle(null)
-      })
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setState calls run after await fetch(), not synchronously
+    loadSubmission(submissionId).then((ok) => {
+      if (!ok && !cancelled) resetState()
+    })
     return () => {
       cancelled = true
-      setSubmission(null)
-      setOthers([])
-      setHistory([])
-      setFormFields([])
-      setPaymentPlanBundle(null)
-      setPendingExit(null)
+      resetState()
     }
   }, [submissionId])
 
   async function refetch() {
     if (!submission) return
-    try {
-      const res = await fetch(`/api/submissions/${submission.id}`)
-      if (res.ok) {
-        const data = await res.json()
-        setSubmission(data.submission)
-        setHistory(data.history)
-        setPaymentPlanBundle(data.paymentPlan ?? null)
-      } else {
-        showError("Não foi possível atualizar os dados do lead.")
-      }
-    } catch (err) {
-      console.error("refetch failed:", err)
-      showError("Não foi possível atualizar os dados do lead.")
-    }
+    const ok = await loadSubmission(submission.id)
+    if (!ok) showError("Não foi possível atualizar os dados do lead.")
   }
 
   async function confirmRevenueExit() {
@@ -263,6 +240,9 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             <ContactSection
               email={submission.travelers.email}
               phone={submission.travelers.phone}
+              fullName={submission.travelers.full_name}
+              submissionId={submission.id}
+              onMutate={refetch}
             />
 
             {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
@@ -273,11 +253,17 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                 <FormAnswersList
                   answers={submission.custom_field_values ?? {}}
                   fields={formFields}
+                  submissionId={submission.id}
+                  onMutate={refetch}
                 />
               </section>
             )}
 
-            {history.length > 0 && <LeadDrawerTimeline history={history} />}
+            <ActivityTimeline
+              activity={mergeActivity(notes, history, (id) => userNames[id] ?? null).entries}
+              submissionId={submission.id}
+              onMutate={refetch}
+            />
 
             {others.length > 0 && (
               <section className="border-t border-border-hairline pt-4">

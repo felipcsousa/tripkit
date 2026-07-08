@@ -18,7 +18,6 @@ const baseSubmission = {
   trip_group_id: "t-1",
   traveler_id: "tr-1",
   status: "new",
-  party_size: 1,
   notes: null,
   custom_field_values: {},
   submitted_at: "2026-06-15T19:14:00Z",

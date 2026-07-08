@@ -43,7 +43,6 @@ function toSubmissionListItem(row: SubmissionForDetailRow): SubmissionListItem |
     tripName: tripGroup?.name ?? "",
     tripSlug: tripGroup?.slug ?? "",
     status: row.status,
-    partySize: row.party_size,
     submittedAt: row.submitted_at,
     source: row.source,
   })

@@ -33,7 +33,6 @@ describe("ManualLeadDrawer", () => {
     expect(screen.getByLabelText(/nome completo/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/telefone/i)).toBeInTheDocument()
-    expect(screen.getByText(/incluindo você/i)).toBeInTheDocument()
   })
 
   it("has HTML5 validation attributes on the fixed fields", () => {
@@ -109,12 +108,6 @@ describe("ManualLeadDrawer", () => {
     await userEvent.click(screen.getByRole("button", { name: /criar lead/i }))
     await waitFor(() => expect(screen.getByRole("button", { name: /criando/i })).toBeDisabled())
     resolvePromise({ ok: true })
-  })
-
-  it("increments party size when + clicked", async () => {
-    render(<ManualLeadDrawer open={true} onOpenChange={vi.fn()} tripGroupId="tg-1" />)
-    await userEvent.click(screen.getByRole("button", { name: /aumentar/i }))
-    expect(screen.getByText("2")).toBeInTheDocument()
   })
 
   describe("with custom fields", () => {

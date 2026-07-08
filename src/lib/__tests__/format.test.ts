@@ -11,6 +11,7 @@ import {
   isSameMonthAs,
   isSameMonthAsInstant,
   parseLocalISODate,
+  telHref,
 } from "../format"
 
 describe("formatCurrency", () => {
@@ -178,5 +179,20 @@ describe("isSameMonthAsInstant", () => {
 
   it("returns false for an instant in another month", () => {
     expect(isSameMonthAsInstant("2026-07-01T12:00:00Z", new Date("2026-06-18T12:00:00Z"))).toBe(false)
+  })
+})
+
+describe("telHref", () => {
+  it("returns tel:+55 for Brazilian numbers without country code", () => {
+    expect(telHref("(34) 98888-9999")).toBe("tel:+5534988889999")
+  })
+  it("returns tel:+<digits> for numbers already starting with +", () => {
+    expect(telHref("+1 415 555 2671")).toBe("tel:+14155552671")
+  })
+  it("does not double-prefix Brazilian numbers starting with +55", () => {
+    expect(telHref("+55 11 98888-9999")).toBe("tel:+5511988889999")
+  })
+  it("handles numbers with various separators", () => {
+    expect(telHref("11-98888-9999")).toBe("tel:+5511988889999")
   })
 })

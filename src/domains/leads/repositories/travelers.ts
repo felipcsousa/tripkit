@@ -51,35 +51,34 @@ export async function findTravelerByEmailOrPhone(
   })
 }
 
-export async function upsertTraveler(input: UpsertTravelerInput): Promise<TravelerRow> {
+export async function updateTravelerScoped(
+  travelerId: string,
+  agencyId: string,
+  patch: { full_name: string; email: string; phone: string },
+): Promise<TravelerRow> {
   const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("travelers")
+    .update(patch)
+    .eq("id", travelerId)
+    .eq("agency_id", agencyId)
+    .select()
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error("Traveler não encontrado ou não pertence à agência.")
+  return data as TravelerRow
+}
+
+export async function upsertTraveler(input: UpsertTravelerInput): Promise<TravelerRow> {
   if (input.id) {
-    // Sync path: caller has the existing traveler id and explicitly wants
-    // to update it.
-    const { data: existing, error: lookupErr } = await supabase
-      .from("travelers")
-      .select("id, agency_id")
-      .eq("id", input.id)
-      .maybeSingle()
-    if (lookupErr) throw lookupErr
-    if (!existing) throw new Error("Traveler não encontrado para o id informado.")
-    if (existing.agency_id !== input.agency_id) {
-      throw new Error("Traveler não pertence à agência.")
-    }
-    const { data, error } = await supabase
-      .from("travelers")
-      .update({
-        full_name: input.full_name,
-        email: input.email,
-        phone: input.phone,
-      })
-      .eq("id", input.id)
-      .eq("agency_id", input.agency_id)
-      .select()
-      .single()
-    if (error) throw error
-    return data as TravelerRow
+    return updateTravelerScoped(input.id, input.agency_id, {
+      full_name: input.full_name,
+      email: input.email,
+      phone: input.phone,
+    })
   }
+
+  const supabase = await createClient()
 
   // Insert path: brand-new traveler. Concurrent inserts with the same
   // (agency_id, email) hit the unique constraint and surface to the caller.

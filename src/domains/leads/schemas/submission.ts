@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { STATUS_EXTRAS, type LossReason, type StatusExtrasKey } from "./status-extras"
 
-const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
+export const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
 
 export type SubmissionStatus = z.infer<typeof submissionStatusEnum>
 
@@ -19,7 +19,6 @@ const publicSubmissionSchema = z.object({
   full_name: z.string().min(2).max(120),
   email: z.string().max(255).email(),
   phone: z.string().min(8).max(20),
-  party_size: z.number().int().min(1).max(99).default(1),
   notes: z.string().max(1000).optional(),
 })
 
@@ -103,7 +102,6 @@ export const SubmissionListItemSchema = z.object({
   tripName: z.string().max(200),
   tripSlug: z.string().max(120),
   status: submissionStatusEnum,
-  partySize: z.number().int().min(1).max(50),
   // Accept both `Z` (tests) and `+HH:MM` (Supabase production values
   // like `2026-06-24T11:51:59.309347+00:00`). Without `{ offset: true }`
   // the schema silently drops every real submission and the Submissões

@@ -6,14 +6,18 @@ const {
   mockSelectSubmissionsByTraveler,
   mockSelectStatusHistory,
   mockSelectPaymentPlanBundle,
+  mockSelectNotesBySubmission,
   mockGetClaims,
+  mockSelectUserNamesByIds,
 } = vi.hoisted(() => ({
   mockSelectFormFieldsByTrip: vi.fn(),
   mockSelectSubmissionForDrawer: vi.fn(),
   mockSelectSubmissionsByTraveler: vi.fn(),
   mockSelectStatusHistory: vi.fn(),
   mockSelectPaymentPlanBundle: vi.fn(),
+  mockSelectNotesBySubmission: vi.fn(),
   mockGetClaims: vi.fn(),
+  mockSelectUserNamesByIds: vi.fn(),
 }))
 
 vi.mock("@/domains/trips/repositories/form-fields", () => ({
@@ -26,11 +30,20 @@ vi.mock("@/domains/leads/repositories/submissions", () => ({
 vi.mock("@/domains/leads/repositories/status-history", () => ({
   selectStatusHistory: mockSelectStatusHistory,
 }))
+vi.mock("@/domains/leads/repositories/lead-notes", () => ({
+  selectNotesBySubmission: mockSelectNotesBySubmission,
+}))
+vi.mock("@/domains/leads/repositories/profiles", () => ({
+  selectUserNamesByIds: mockSelectUserNamesByIds,
+}))
 vi.mock("@/domains/payments/repositories/payment-plans", () => ({
   selectPaymentPlanBundleForSubmission: mockSelectPaymentPlanBundle,
 }))
 vi.mock("@/integrations/supabase/server", () => ({
-  createClient: () => Promise.resolve({ auth: { getClaims: mockGetClaims } }),
+  createClient: () =>
+    Promise.resolve({
+      auth: { getClaims: mockGetClaims },
+    }),
 }))
 
 import { GET } from "../[submissionId]/route"
@@ -40,7 +53,6 @@ const SUBMISSION_BASE = {
   trip_group_id: "t-1",
   traveler_id: "tr-1",
   status: "new",
-  party_size: 1,
   notes: null,
   custom_field_values: { "f-uuid-1": "Vegetariano" },
   submitted_at: "2026-06-15T00:00:00Z",
@@ -68,6 +80,8 @@ describe("GET /api/submissions/[id]", () => {
       activePlan: null,
       archivedPlans: [],
     })
+    mockSelectNotesBySubmission.mockResolvedValue([])
+    mockSelectUserNamesByIds.mockResolvedValue({})
     mockSelectFormFieldsByTrip.mockResolvedValue([
       {
         id: "f-uuid-1",
@@ -109,6 +123,95 @@ describe("GET /api/submissions/[id]", () => {
       archivedPlans: [],
     })
     expect(mockSelectPaymentPlanBundle).toHaveBeenCalledWith("s-1", "ag-1")
+  })
+
+  it("includes notes[] in the response", async () => {
+    mockSelectNotesBySubmission.mockResolvedValueOnce([
+      {
+        id: "n-1",
+        submission_id: "s-1",
+        author_user_id: null,
+        body: "hello",
+        created_at: "2026-07-07T10:00:00Z",
+        updated_at: "2026-07-07T10:00:00Z",
+      },
+    ])
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "s-1" }),
+    })
+    const json = await res.json()
+    expect(json.notes).toHaveLength(1)
+    expect(json.notes[0]).toMatchObject({ id: "n-1", body: "hello" })
+    expect(mockSelectNotesBySubmission).toHaveBeenCalledWith("s-1")
+  })
+
+  it("returns a userNames map covering note authors and transition changers", async () => {
+    mockSelectNotesBySubmission.mockResolvedValueOnce([
+      {
+        id: "n-1",
+        submission_id: "s-1",
+        author_user_id: "u-author",
+        body: "hello",
+        created_at: "2026-07-07T10:00:00Z",
+        updated_at: "2026-07-07T10:00:00Z",
+      },
+    ])
+    mockSelectStatusHistory.mockResolvedValueOnce([
+      {
+        id: "h-1",
+        submission_id: "s-1",
+        from_status: "new",
+        to_status: "contacted",
+        changed_by_user_id: "u-changer",
+        changed_at: "2026-07-07T11:00:00Z",
+        metadata: null,
+      },
+    ])
+    mockSelectUserNamesByIds.mockResolvedValueOnce({
+      "u-author": "Maria Author",
+      "u-changer": "João Changer",
+    })
+
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "s-1" }),
+    })
+    const json = await res.json()
+    expect(json.userNames).toEqual({
+      "u-author": "Maria Author",
+      "u-changer": "João Changer",
+    })
+    // The lookup is scoped to the unique set of ids collected from
+    // both notes and history.
+    expect(mockSelectUserNamesByIds).toHaveBeenCalledWith(["u-author", "u-changer"])
+  })
+
+  it("omits user_ids from userNames when the profile lookup misses them", async () => {
+    mockSelectNotesBySubmission.mockResolvedValueOnce([
+      {
+        id: "n-1",
+        submission_id: "s-1",
+        author_user_id: "u-missing",
+        body: "hello",
+        created_at: "2026-07-07T10:00:00Z",
+        updated_at: "2026-07-07T10:00:00Z",
+      },
+    ])
+    mockSelectUserNamesByIds.mockResolvedValueOnce({})
+
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "s-1" }),
+    })
+    const json = await res.json()
+    expect(json.userNames).toEqual({})
+  })
+
+  it("returns an empty userNames map when notes and history have no author ids", async () => {
+    const res = await GET(new Request("http://x"), {
+      params: Promise.resolve({ submissionId: "s-1" }),
+    })
+    const json = await res.json()
+    expect(json.userNames).toEqual({})
+    expect(mockSelectUserNamesByIds).toHaveBeenCalledWith([])
   })
 
   it("returns 401 when unauthenticated", async () => {

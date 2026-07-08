@@ -1,6 +1,5 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
 import { formatPhoneBR } from "@/lib/contact"
 import { type ManualLeadFormState } from "./use-manual-lead-form"
 
@@ -12,7 +11,7 @@ const textareaClass =
 
 const ID_PREFIX = "manual_lead_"
 
-function inputId(key: "full_name" | "email" | "phone" | "party_size" | "notes"): string {
+function inputId(key: "full_name" | "email" | "phone" | "notes"): string {
   return `${ID_PREFIX}${key}`
 }
 
@@ -73,33 +72,6 @@ export function ManualLeadFixedFields({
           disabled={disabled}
           className={inputClass}
         />
-      </Field>
-      <Field id={inputId("party_size")} label="Pessoas" helpText="Incluindo você. Mínimo 1.">
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => update("partySize", Math.max(1, state.partySize - 1))}
-            aria-label="Diminuir"
-            className="min-h-11 min-w-11"
-            disabled={disabled}
-          >
-            −
-          </Button>
-          <span className="w-8 text-center" aria-live="polite">
-            {state.partySize}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => update("partySize", Math.min(99, state.partySize + 1))}
-            aria-label="Aumentar"
-            className="min-h-11 min-w-11"
-            disabled={disabled}
-          >
-            +
-          </Button>
-        </div>
       </Field>
       <Field id={inputId("notes")} label="Observação">
         <textarea

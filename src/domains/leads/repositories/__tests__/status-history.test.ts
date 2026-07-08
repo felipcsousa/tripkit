@@ -38,7 +38,9 @@ describe("status-history repository", () => {
     const { from, select, eq, order } = setupSupabaseMock({ data: [], error: null })
     const result = await selectStatusHistory("sub-1")
     expect(from).toHaveBeenCalledWith("submission_status_history")
-    expect(select).toHaveBeenCalledWith("*")
+    expect(select).toHaveBeenCalledWith(
+      "id, submission_id, from_status, to_status, changed_by_user_id, changed_at, metadata",
+    )
     expect(eq).toHaveBeenCalledWith("submission_id", "sub-1")
     expect(order).toHaveBeenCalledWith("changed_at", { ascending: false })
     expect(result).toEqual([])

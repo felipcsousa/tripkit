@@ -1,8 +1,7 @@
 # Current Cycle
 
-cycle: editorial-redesign (consolidated into main)
-plan: feature-work/editorial-redesign/plan.md
+cycle: lead-editing-and-notes
+plan: feature-work/lead-editing-and-notes/plan.md
 branch: main
-status: editorial-redesign + terminal-confirmation work consolidated into main
-  (merge 3bbb102). Cycle docs not yet archived — move to
-  docs/archive/editorial-redesign/ when ready to close the cycle.
+spec: docs/superpowers/specs/2026-07-07-lead-editing-and-notes-design.md (Locked)
+status: plan written, ready to execute. Previous editorial-redesign cycle consolidated into main (merge 3bbb102); docs not yet archived under docs/archive/editorial-redesign/.
