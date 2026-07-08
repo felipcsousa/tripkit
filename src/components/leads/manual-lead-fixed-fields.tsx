@@ -1,13 +1,8 @@
 "use client"
 
+import { Input, Textarea } from "@/components/ui/input"
 import { formatPhoneBR } from "@/lib/contact"
 import { type ManualLeadFormState } from "./use-manual-lead-form"
-
-const inputClass =
-  "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex min-h-11 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
-
-const textareaClass =
-  "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 flex min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/30"
 
 const ID_PREFIX = "manual_lead_"
 
@@ -31,7 +26,7 @@ export function ManualLeadFixedFields({
   return (
     <div className="space-y-4">
       <Field id={inputId("full_name")} label="Nome completo">
-        <input
+        <Input
           id={inputId("full_name")}
           type="text"
           value={state.fullName}
@@ -41,11 +36,11 @@ export function ManualLeadFixedFields({
           maxLength={120}
           autoComplete="name"
           disabled={disabled}
-          className={inputClass}
+          className="min-h-11 md:min-h-9"
         />
       </Field>
       <Field id={inputId("email")} label="Email">
-        <input
+        <Input
           id={inputId("email")}
           type="email"
           value={state.email}
@@ -54,11 +49,11 @@ export function ManualLeadFixedFields({
           maxLength={255}
           autoComplete="email"
           disabled={disabled}
-          className={inputClass}
+          className="min-h-11 md:min-h-9"
         />
       </Field>
       <Field id={inputId("phone")} label="Telefone / WhatsApp">
-        <input
+        <Input
           id={inputId("phone")}
           type="tel"
           value={state.phone}
@@ -70,11 +65,11 @@ export function ManualLeadFixedFields({
           autoComplete="tel"
           placeholder="(11) 99999-9999"
           disabled={disabled}
-          className={inputClass}
+          className="min-h-11 md:min-h-9"
         />
       </Field>
       <Field id={inputId("notes")} label="Observação">
-        <textarea
+        <Textarea
           id={inputId("notes")}
           value={state.notes}
           onChange={(e) => update("notes", e.target.value)}
@@ -82,7 +77,6 @@ export function ManualLeadFixedFields({
           rows={3}
           disabled={disabled}
           placeholder="Restrições alimentares, datas flexíveis, dúvidas…"
-          className={textareaClass}
         />
       </Field>
     </div>

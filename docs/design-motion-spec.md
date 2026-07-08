@@ -198,7 +198,7 @@ Motion should be used to explain status changes: publishing a draft briefly puls
 | Next steps | `rounded-xl border border-border bg-card p-5`; optional left accent `border-l-4 border-l-primary`. |
 | Metrics | `grid grid-cols-2 gap-4 sm:grid-cols-4`; values `text-2xl font-semibold tabular-nums`. |
 | Status rail | `rounded-2xl bg-card p-5 sticky top-20` on desktop only if it does not conflict with sticky header. |
-| Tabs | Active item `text-foreground`; inactive `text-muted-foreground hover:text-foreground`; active underline `bg-primary`. |
+| Tabs | Active item `text-foreground`; inactive `text-muted-foreground hover:text-foreground`; active underline `bg-foreground` (matches `docs/design.md` §5 Navigation > Tabs — yellow is reserved for the single primary CTA). |
 | Motion | Tab content `opacity 0 -> 1`, `y 8 -> 0`, 220ms; badge pulse scale `1 -> 1.08 -> 1`, 280ms once. |
 
 ### Form Builder

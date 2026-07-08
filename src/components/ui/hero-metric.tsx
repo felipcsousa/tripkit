@@ -34,9 +34,9 @@ export function HeroMetric({
           muted && "text-muted-foreground"
         )}
       >
-        <span className="font-mono">{value}</span>
+        <span className="font-mono tabular-nums">{value}</span>
         {valueSuffix ? (
-          <span className="font-mono text-muted-foreground/60">{valueSuffix}</span>
+          <span className="font-mono tabular-nums text-muted-foreground/60">{valueSuffix}</span>
         ) : null}
       </div>
       <div className="font-display mt-2 max-w-md text-lg italic text-muted-foreground">

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ExternalLink } from "lucide-react"
-import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { ResponsiveSurface } from "@/components/ui/responsive-surface"
 import { Skeleton } from "@/components/ui/skeleton"
 import { buttonVariants } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
@@ -162,139 +162,144 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const firstName = submission?.travelers.full_name.split(" ")[0] ?? ""
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent
-        side="right"
-        className="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col bg-background"
-      >
-        {loading && (
-          <div className="flex flex-col gap-5 px-3 md:px-6 py-5 md:py-6">
-            <div className="flex items-center gap-3 pr-10">
-              <Skeleton className="size-10 rounded-lg" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-            </div>
-            <Skeleton className="h-px w-full" />
-            <div className="space-y-3">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+    <ResponsiveSurface
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      contentClassName="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col bg-background"
+    >
+      {loading && (
+        <div className="flex flex-col gap-5 px-3 md:px-6 py-5 md:py-6">
+          <div className="flex items-center gap-3 pr-10">
+            <Skeleton className="size-10 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-1/3" />
             </div>
           </div>
-        )}
+          <Skeleton className="h-px w-full" />
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </div>
+      )}
 
-        {submission && submission.id === submissionId && currentStatus && (
-          <div className="flex-1 flex flex-col gap-3 px-3 md:px-6 pb-6">
-            <LeadDrawerHero
-              fullName={submission.travelers.full_name}
-              email={submission.travelers.email}
-              phone={submission.travelers.phone}
-              submittedAt={submission.submitted_at}
-              currentStatus={currentStatus}
-              statusSince={statusSince ?? submission.submitted_at}
-              source={submission.source}
-            />
+      {submission && submission.id === submissionId && currentStatus && (
+        <div className="flex-1 flex flex-col gap-3 px-3 md:px-6 pb-6">
+          <LeadDrawerHero
+            fullName={submission.travelers.full_name}
+            email={submission.travelers.email}
+            phone={submission.travelers.phone}
+            submittedAt={submission.submitted_at}
+            currentStatus={currentStatus}
+            statusSince={statusSince ?? submission.submitted_at}
+            source={submission.source}
+          />
 
-            <Panel
-              title="Status"
-              flush
-              action={
-                <LeadStatusChangeDropdown
-                  submissionId={submission.id}
-                  travelerName={firstName}
-                  currentStatus={currentStatus}
-                  triggerClassName={buttonVariants({ variant: "dark", size: "sm" })}
-                  triggerAriaLabel="Mudar status"
-                  triggerContent="Mudar status"
-                  align="end"
-                  onComplete={refetch}
-                  onBeforeChange={handleBeforeChange}
-                />
-              }
-            >
-              <LeadDrawerStatusStepper
+          <Panel
+            title="Status"
+            flush
+            action={
+              <LeadStatusChangeDropdown
+                submissionId={submission.id}
+                travelerName={firstName}
                 currentStatus={currentStatus}
-                statusSince={statusSince ?? undefined}
+                triggerClassName={buttonVariants({ variant: "dark", size: "sm" })}
+                triggerAriaLabel="Mudar status"
+                triggerContent="Mudar status"
+                align="end"
+                onComplete={refetch}
+                onBeforeChange={handleBeforeChange}
               />
-            </Panel>
-
-            <LeadPaymentPlanSection
-              status={currentStatus}
-              paymentPlanBundle={paymentPlanBundle}
-              flush
-              onRefresh={refetch}
+            }
+          >
+            <LeadDrawerStatusStepper
+              currentStatus={currentStatus}
+              statusSince={statusSince ?? undefined}
             />
+          </Panel>
 
-            {pendingExit && (
-              <RevenueExitConfirmDialog
-                onCancel={() => setPendingExit(null)}
-                onConfirm={confirmRevenueExit}
-                saving={saving}
+          <LeadPaymentPlanSection
+            status={currentStatus}
+            paymentPlanBundle={paymentPlanBundle}
+            flush
+            onRefresh={refetch}
+          />
+
+          {pendingExit && (
+            <RevenueExitConfirmDialog
+              onCancel={() => setPendingExit(null)}
+              onConfirm={confirmRevenueExit}
+              saving={saving}
+            />
+          )}
+
+          <ContactSection
+            email={submission.travelers.email}
+            phone={submission.travelers.phone}
+            fullName={submission.travelers.full_name}
+            submissionId={submission.id}
+            onMutate={refetch}
+          />
+
+          {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
+            <section
+              className="border-t border-border-hairline pt-4"
+              data-testid="submissions-drawer-answers-section"
+            >
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                Respostas
+              </h3>
+              <FormAnswersList
+                answers={submission.custom_field_values ?? {}}
+                fields={formFields}
+                submissionId={submission.id}
+                onMutate={refetch}
               />
-            )}
+            </section>
+          )}
 
-            <ContactSection
-              email={submission.travelers.email}
-              phone={submission.travelers.phone}
-              fullName={submission.travelers.full_name}
-              submissionId={submission.id}
-              onMutate={refetch}
-            />
+          <ActivityTimeline
+            activity={mergeActivity(notes, history, (id) => userNames[id] ?? null).entries}
+            submissionId={submission.id}
+            onMutate={refetch}
+          />
 
-            {Object.keys(submission.custom_field_values ?? {}).length > 0 && (
-              <section className="border-t border-border-hairline pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
-                  Respostas
-                </h3>
-                <FormAnswersList
-                  answers={submission.custom_field_values ?? {}}
-                  fields={formFields}
-                  submissionId={submission.id}
-                  onMutate={refetch}
-                />
-              </section>
-            )}
-
-            <ActivityTimeline
-              activity={mergeActivity(notes, history, (id) => userNames[id] ?? null).entries}
-              submissionId={submission.id}
-              onMutate={refetch}
-            />
-
-            {others.length > 0 && (
-              <section className="border-t border-border-hairline pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
-                  Outras viagens
-                </h3>
-                <ul className="divide-y divide-border">
-                  {others.map((o) => (
-                    <li key={o.id}>
-                      <Link
-                        href={`/trips/${o.trip_group_id}/submissions`}
-                        className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-foreground/80"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-medium truncate text-foreground">{o.trip_groups.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            manifestou {new Date(o.submitted_at).toLocaleDateString("pt-BR")}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
-                          {statusLabel(o.status)} <ExternalLink className="size-3" />
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+          {others.length > 0 && (
+            <section
+              className="border-t border-border-hairline pt-4"
+              data-testid="submissions-drawer-others-section"
+            >
+              <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+                Outras viagens
+              </h3>
+              <ul className="divide-y divide-border">
+                {others.map((o) => (
+                  <li key={o.id}>
+                    <Link
+                      href={`/trips/${o.trip_group_id}/submissions`}
+                      className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-foreground/80"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium truncate text-foreground">{o.trip_groups.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          manifestou {new Date(o.submitted_at).toLocaleDateString("pt-BR")}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                        {statusLabel(o.status)} <ExternalLink className="size-3" />
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+    </ResponsiveSurface>
   )
 }

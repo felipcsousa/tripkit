@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("server-only", () => ({}))
 
@@ -33,9 +33,20 @@ vi.mock("../_components/trip-editorial-header", () => ({
 
 import { render, screen } from "@testing-library/react"
 import { getTripGroup } from "@/domains/trips/services/trip-groups"
+import { getStats } from "@/domains/leads/services/submissions"
 import TripLayout from "../layout"
 
 describe("TripLayout tab navigation (regression: dogfood bug #10 — tabs must use real routes)", () => {
+  beforeEach(() => {
+    vi.mocked(getStats).mockReset()
+    vi.mocked(getStats).mockResolvedValue({
+      total: 0,
+      won: 0,
+      conversionRate: 0,
+      partySizeSum: 0,
+    })
+  })
+
   it("renders tabs that point to real /trips/[id]/<tab> routes, not ?tab= query params", async () => {
     vi.mocked(getTripGroup).mockResolvedValue({
       id: "trip-123",
@@ -81,5 +92,38 @@ describe("TripLayout tab navigation (regression: dogfood bug #10 — tabs must u
     // Active state: the current pathname (/submissions) marks the Interessados tab as current
     const interessadosTab = screen.getByRole("link", { name: "Interessados" })
     expect(interessadosTab).toHaveAttribute("aria-current", "page")
+
+    // When stats.total is 0 (the beforeEach default), no count badge
+    // is rendered on the Interessados tab — the section is empty;
+    // showing "· 0" would add noise to the navigation chrome.
+    expect(screen.queryByTestId("nav-tab-count")).not.toBeInTheDocument()
+  })
+
+  it("renders the Interessados count in mono (· N) when stats.total > 0", async () => {
+    // The TripTabs → NavTabs migration preserves the count affordance
+    // via the new `count?: number` field on `NavTabItem`. When
+    // stats.total > 0 the Interessados tab shows "· N" in mono, so
+    // agents can see lead volume at a glance. Zero or undefined
+    // counts recede (the section is empty; showing "· 0" adds noise).
+    vi.mocked(getTripGroup).mockResolvedValue({
+      id: "trip-123",
+      name: "Trip Test",
+    } as never)
+    vi.mocked(getStats).mockResolvedValue({
+      total: 9,
+      won: 0,
+      conversionRate: 0,
+      partySizeSum: 0,
+    })
+
+    const layout = await TripLayout({
+      children: <div>child</div>,
+      params: Promise.resolve({ tripId: "trip-123" }),
+    })
+    render(layout)
+
+    const count = screen.getByTestId("nav-tab-count")
+    expect(count).toBeInTheDocument()
+    expect(count.textContent).toBe("· 9")
   })
 })

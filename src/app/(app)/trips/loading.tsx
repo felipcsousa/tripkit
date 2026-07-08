@@ -1,5 +1,23 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
+/**
+ * Trips list loading skeleton.
+ *
+ * Mirrors `trips/page.tsx` + `views/trips/list/TripsList.tsx`
+ * block-by-block:
+ *  1. `PageHeader` (title + description + primary action)
+ *  2. Desktop list container — `overflow-hidden rounded-lg border
+ *     border-border bg-card` wrapping:
+ *     - a column-header skeleton row (Nome · Destino · Datas ·
+ *       Status · Vagas · Valor)
+ *     - 3 list-row-shaped trip rows, hairline-separated
+ *
+ * The rounded-full skeletons in each row are per-row status-badge
+ * placeholders, not a filter chip row.
+ *
+ * Every `Skeleton` carries `data-skeleton="block"` via the
+ * primitive's default (see `src/components/ui/skeleton.tsx`).
+ */
 export default function TripsLoading() {
   return (
     <div className="space-y-6">
@@ -12,21 +30,40 @@ export default function TripsLoading() {
         <Skeleton className="h-11 w-36 rounded-lg" />
       </div>
 
-      {/* Trip list rows (desktop table + mobile cards share this skeleton shape) */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {Array.from({ length: 6 }).map((_, i) => (
+      {/* Desktop list container — mirrors TripsList's actual
+          `hidden ... md:block` outer wrapper. Wraps a column-header
+          row + 3 list-row-shaped rows, hairline-separated. */}
+      <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+        {/* Column-header skeleton row (Nome / Destino / Datas /
+            Status / Vagas / Valor), matching the live header grid
+            template. */}
+        <div className="grid grid-cols-[1.5fr_1fr_1fr_auto_auto_auto] items-center gap-3 border-b border-border-subtle px-4 py-2">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="h-3 w-10" />
+        </div>
+
+        {/* 3 list-row-shaped trip skeletons, hairline-separated. */}
+        {Array.from({ length: 3 }).map((_, i) => (
           <div
             key={i}
-            className="flex items-center gap-3 border-b border-border-subtle px-4 py-3 last:border-b-0 md:px-5"
+            className="grid grid-cols-[1.5fr_1fr_1fr_auto_auto_auto] items-center gap-3 border-t border-border-hairline px-4 py-3 first:border-t-0"
           >
-            <Skeleton className="size-10 rounded-lg" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-44" />
-              <Skeleton className="h-3 w-32" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-10 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-56" />
+              </div>
             </div>
-            <Skeleton className="hidden h-5 w-20 rounded-full sm:block" />
-            <Skeleton className="hidden h-4 w-24 md:block" />
-            <Skeleton className="size-4 rounded-full" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="h-4 w-20" />
           </div>
         ))}
       </div>

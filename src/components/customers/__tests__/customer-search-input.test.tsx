@@ -35,4 +35,9 @@ describe("<CustomerSearchInput />", () => {
     render(<CustomerSearchInput value="" onChange={() => {}} />)
     expect(screen.getByRole("searchbox", { name: /Buscar clientes/i })).toBeInTheDocument()
   })
+
+  it("renders through the shared Input primitive (data-slot='input')", () => {
+    render(<CustomerSearchInput value="" onChange={() => {}} />)
+    expect(screen.getByRole("searchbox")).toHaveAttribute("data-slot", "input")
+  })
 })

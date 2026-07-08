@@ -289,4 +289,11 @@ describe("ContactSection", () => {
     expect(onMutate).not.toHaveBeenCalled()
     expect(screen.getByRole("textbox", { name: /e-mail/i })).toBeInTheDocument()
   })
+
+  it("renders the inline edit field through the shared Input primitive (data-slot='input')", async () => {
+    const user = userEvent.setup()
+    renderSection()
+    await user.click(screen.getByRole("button", { name: /editar e-mail/i }))
+    expect(screen.getByRole("textbox", { name: /e-mail/i })).toHaveAttribute("data-slot", "input")
+  })
 })

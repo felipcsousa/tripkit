@@ -1,6 +1,7 @@
 "use client"
 
 import { Search } from "lucide-react"
+import { Input } from "@/components/ui/input"
 
 interface CustomerSearchInputProps {
   value: string
@@ -21,14 +22,14 @@ export function CustomerSearchInput({
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
       />
-      <input
+      <Input
         type="search"
         role="searchbox"
         aria-label="Buscar clientes"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="min-h-11 md:min-h-9 w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-11 pl-9 md:min-h-9"
       />
     </div>
   )

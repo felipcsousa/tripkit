@@ -90,3 +90,88 @@ describe("TripSummaryTab", () => {
     expect(container.textContent).toMatch(/encerrada|conclu/i)
   })
 })
+
+describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)", () => {
+  // The locked eyebrow class for this screen uses text-[10px] (the
+  // hero metric tier) instead of [11px] (the form tier elsewhere).
+  // We count elements that carry all the marker tokens so the
+  // assertion targets the post-fix contract precisely.
+  const trackedEyebrowTokens = [
+    "text-[10px]",
+    "font-semibold",
+    "uppercase",
+    "tracking-[0.2em]",
+    "text-muted-foreground",
+  ] as const
+
+  function countTrackedEyebrows(container: HTMLElement): number {
+    const all = container.querySelectorAll("[class]")
+    let count = 0
+    for (const el of Array.from(all)) {
+      const cn = String(el.className ?? "")
+      if (trackedEyebrowTokens.every((tok) => cn.includes(tok))) count++
+    }
+    return count
+  }
+
+  it("keeps exactly one tracked eyebrow on the screen (the hero metric label)", () => {
+    const { container } = render(<TripSummaryTab {...props} />)
+    // INTENTIONAL SCREEN-WIDE LOCK: this assertion intentionally
+    // pins the count of tracked eyebrows across the whole rendered
+    // TripSummaryTab to exactly 1 (the Ocupação hero-metric label).
+    // Pre-fix: 3 tracked eyebrows (Ocupação + Receita confirmada +
+    // Link público). Post-fix: 1 (only "Ocupação" keeps the
+    // tracked class; the right-rail labels are Manrope group
+    // labels per the slice 5.3 plan). If a future surface re-adds
+    // a tracked eyebrow to this screen (or drops the Ocupação
+    // one), this test must turn red — the slice-5 dedupe contract
+    // is "at most one tracked eyebrow per logical section / per
+    // screen surface", and this test is the screen-level
+    // regression guard.
+    expect(countTrackedEyebrows(container)).toBe(1)
+  })
+
+  it("keeps the Ocupação eyebrow on the hero metric (tracked, hero tier)", () => {
+    const { container } = render(<TripSummaryTab {...props} />)
+    const label = container.querySelector("div.text-\\[10px\\]")
+    expect(label).not.toBeNull()
+    expect(label?.textContent).toBe("Ocupação")
+    const cn = String(label?.className ?? "")
+    expect(cn).toContain("text-[10px]")
+    expect(cn).toContain("font-semibold")
+    expect(cn).toContain("uppercase")
+    expect(cn).toContain("tracking-[0.2em]")
+  })
+
+  it("renders the 'Receita confirmada' label as a Manrope group label (not tracked)", () => {
+    const { container } = render(<TripSummaryTab {...props} />)
+    const label = Array.from(container.querySelectorAll("p")).find(
+      (el) => el.textContent === "Receita confirmada"
+    )
+    expect(label).not.toBeNull()
+    const cn = String(label?.className ?? "")
+    expect(cn).not.toContain("text-[10px]")
+    expect(cn).not.toContain("font-semibold")
+    expect(cn).not.toContain("uppercase")
+    expect(cn).not.toContain("tracking-[0.2em]")
+    expect(cn).toContain("text-sm")
+    expect(cn).toContain("font-medium")
+    expect(cn).toContain("text-muted-foreground")
+  })
+
+  it("renders the 'Link público' label as a Manrope group label (not tracked)", () => {
+    const { container } = render(<TripSummaryTab {...props} />)
+    const label = Array.from(container.querySelectorAll("p")).find(
+      (el) => el.textContent === "Link público"
+    )
+    expect(label).not.toBeNull()
+    const cn = String(label?.className ?? "")
+    expect(cn).not.toContain("text-[10px]")
+    expect(cn).not.toContain("font-semibold")
+    expect(cn).not.toContain("uppercase")
+    expect(cn).not.toContain("tracking-[0.2em]")
+    expect(cn).toContain("text-sm")
+    expect(cn).toContain("font-medium")
+    expect(cn).toContain("text-muted-foreground")
+  })
+})

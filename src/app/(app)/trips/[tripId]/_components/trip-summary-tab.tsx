@@ -201,7 +201,7 @@ export function TripSummaryTab({
 
             {closedRevenueCents > 0 && (
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                <p className="text-sm font-medium text-muted-foreground">
                   Receita confirmada
                 </p>
                 <p className="font-mono mt-1 text-xl">
@@ -211,7 +211,7 @@ export function TripSummaryTab({
             )}
 
             <div className="border-t border-border-subtle pt-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="text-sm font-medium text-muted-foreground">
                 Link público
               </p>
               {status === "draft" ? (

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Mail, Phone, Pencil } from "lucide-react"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { formatPhone, telHref } from "@/lib/format"
 import { showSuccess, showError } from "@/lib/feedback"
 import { updateLeadContactAction } from "@/domains/leads/actions"
@@ -126,7 +127,7 @@ function ContactRow({
           <span className="text-muted-foreground shrink-0" aria-hidden="true">
             {icon}
           </span>
-          <input
+          <Input
             aria-label={field === "email" ? "E-mail" : "Telefone"}
             value={draftValue}
             onChange={(e) => onDraftChange(e.target.value)}
@@ -143,7 +144,7 @@ function ContactRow({
             }}
             disabled={saving}
             autoFocus
-            className="min-h-11 md:min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 px-2 font-medium md:min-h-9"
           />
         </div>
         <div className="flex items-center gap-1">

@@ -300,7 +300,11 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
       {visibleSelectedIds.size > 0 && (
         <div
           data-sticky-wrapper
-          className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mt-4 md:bottom-3"
+          // `z-10` = sticky CTA tier (AGENTS.md "Mobile UX" →
+          // "Z-index scale"). The previous `z-30` was the FAB tier,
+          // which placed the bar above mobile chrome it should never
+          // overlap (bottom nav at `z-40`, sheet overlay at `z-50`).
+          className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-10 mt-4 md:bottom-3"
         >
           <SubmissionsBulkActionBar
             selectedCount={visibleSelectedIds.size}

@@ -45,13 +45,19 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
         <TripStatusBadge status={trip.status} />
       </div>
       <div className="hidden text-right md:block">
-        <p className="text-sm font-semibold tabular-nums text-foreground">
+        <p
+          data-testid="trip-summary-value"
+          className="font-mono text-sm font-semibold tabular-nums text-foreground"
+        >
           {trip.interestedCount ?? "—"}
         </p>
         <p className="text-[11px] text-muted-foreground">interessados</p>
       </div>
       <div className="hidden md:block">
-        <p className="text-sm font-semibold tabular-nums text-foreground">
+        <p
+          data-testid="trip-summary-value"
+          className="font-mono text-sm font-semibold tabular-nums text-foreground"
+        >
           {trip.filledSpots === null ? "—" : `${trip.filledSpots}/${trip.totalSpots}`}
         </p>
         <p className="text-[11px] text-muted-foreground">
@@ -59,7 +65,10 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
         </p>
       </div>
       <div className="hidden text-right md:block">
-        <p className="text-sm font-semibold tabular-nums text-foreground">
+        <p
+          data-testid="trip-summary-value"
+          className="font-mono text-sm font-semibold tabular-nums text-foreground"
+        >
           {trip.revenueCents === null ? "—" : formatBRLFromCents(trip.revenueCents)}
         </p>
         <p className="text-[11px] text-muted-foreground">receita</p>
@@ -93,11 +102,19 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
       <div role="cell">
         <TripStatusBadge status={trip.status} />
       </div>
-      <div role="cell" className="text-right tabular-nums">
-        {trip.totalSpots}
+      <div role="cell" className="text-right">
+        <span
+          data-testid="trip-summary-value"
+          className="font-mono tabular-nums"
+        >
+          {trip.totalSpots}
+        </span>
       </div>
-      <div role="cell" className="text-right tabular-nums text-muted-foreground">
-        <span className="tabular-nums text-right">
+      <div role="cell" className="text-right text-muted-foreground">
+        <span
+          data-testid="trip-summary-value"
+          className="font-mono tabular-nums text-right"
+        >
           {trip.pricePerPersonCents !== undefined
             ? formatBRLFromCents(trip.pricePerPersonCents)
             : "—"}
@@ -125,7 +142,13 @@ function MobileCard({ trip }: { trip: TripSummaryView }) {
             {trip.destination}
           </span>
           <span>
-            {formatDate(trip.departureDate)} → {formatDate(trip.returnDate)}
+            <span className="font-mono tabular-nums">
+              {formatDate(trip.departureDate)}
+            </span>
+            {" → "}
+            <span className="font-mono tabular-nums">
+              {formatDate(trip.returnDate)}
+            </span>
           </span>
         </div>
       </div>

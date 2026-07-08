@@ -57,7 +57,10 @@ describe("LeadTemplatePickerButton", () => {
     render(<LeadTemplatePickerButton fullName="Maria" phone="(11) 99999-8888" />)
 
     fireEvent.click(screen.getByText("Modelos"))
-    await waitFor(() => expect(listTemplatesAction).toHaveBeenCalledOnce())
+    await waitFor(() => {
+      expect(listTemplatesAction).toHaveBeenCalledOnce()
+      expect(screen.getByText("Confirmação de inscrição")).toBeInTheDocument()
+    })
 
     // fecha e reabre: não deve chamar de novo
     fireEvent.click(screen.getByText("Modelos"))

@@ -74,3 +74,34 @@ describe("<ReceivablesList /> search", () => {
     expect(screen.getByText(/1 de 2/)).toBeInTheDocument()
   })
 })
+
+describe("<ReceivablesList /> toolbar touch targets (AGENTS.md Mobile UX)", () => {
+  // AGENTS.md "Mobile UX" → "Touch targets": minimum 44x44 px on
+  // mobile (Tailwind `min-h-11`), resetting to `md:min-h-9` on
+  // desktop. ReceivablesToolbar is the consumer component, embedded
+  // inside ReceivablesList. There is no dedicated receivables-toolbar
+  // test (the plan notes: "Skip this file if no `.test.tsx` exists
+  // for the toolbar yet, in which case the assertion lives on the
+  // consumer component test instead"). The toolbar pill is the
+  // grouped-filter affordance; locking its touch classes here is the
+  // regression guard for the consumer.
+
+  it("renders each status pill with min-h-11 (mobile 44x44)", () => {
+    render(<ReceivablesList receivables={[mk()]} pendingWonLeads={[]} />)
+    // The status pills render with `aria-pressed`. Walking through
+    // every status pill keeps the assertion independent of label drift.
+    const pills = screen.getAllByRole("button", { name: /todos|pendentes|vencidos|pagos/i })
+    expect(pills.length).toBeGreaterThanOrEqual(4)
+    pills.forEach((pill) => {
+      expect(pill.className).toMatch(/\bmin-h-11\b/)
+    })
+  })
+
+  it("renders each status pill with md:min-h-9 (desktop reset)", () => {
+    render(<ReceivablesList receivables={[mk()]} pendingWonLeads={[]} />)
+    const pills = screen.getAllByRole("button", { name: /todos|pendentes|vencidos|pagos/i })
+    pills.forEach((pill) => {
+      expect(pill.className).toMatch(/\bmd:min-h-9\b/)
+    })
+  })
+})

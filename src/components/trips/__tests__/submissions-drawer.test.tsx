@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { SubmissionsDrawer } from "@/components/trips/submissions-drawer"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
+import { fetchedResponse } from "./submissions-drawer-fixtures"
 
 vi.mock("@/domains/leads/actions", () => ({
   updateSubmissionStatusAction: vi.fn(),
@@ -37,29 +38,6 @@ vi.mock("@/domains/leads", async () => {
 })
 
 const mockUpdate = vi.mocked(updateSubmissionStatusAction)
-
-const fetchedSubmission = {
-  id: "sub-1",
-  trip_group_id: "trip-uuid-1234567890abcdef",
-  status: "contacted" as const,
-  notes: null,
-  custom_values: { "f-custom-1": "Aventura com snorkel" },
-  submitted_at: "2026-06-07T15:21:00Z",
-  travelers: {
-    id: "trav-1",
-    full_name: "Maria Silva",
-    email: "maria@example.com",
-    phone: "11999998888",
-  },
-  trips: { name: "Maragogi", slug: "maragogi" },
-}
-
-const fetchedResponse = {
-  submission: fetchedSubmission,
-  others: [],
-  history: [],
-  notes: [],
-}
 
 afterEach(() => {
   cleanup()

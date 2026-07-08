@@ -118,6 +118,57 @@ describe("TemplatePicker", () => {
     expect(screen.queryByText("Confirmação de inscrição")).not.toBeInTheDocument()
   })
 
+  // Single-surface-mount contract: the picker's ResponsiveSurface must
+  // not unmount across `state.status` transitions. The side decision
+  // ResponsiveSurface makes has to apply once per drawer lifecycle, not
+  // be re-decided on every state transition — otherwise the IA
+  // (mobile = bottom, desktop = right) is at the mercy of the data
+  // loader's race.
+  //
+  // Discriminator: capture the wrapper DOM node identity before and
+  // after a state transition. If the wrapper unmounts on
+  // `loaded → loading`, the two are distinct DOM nodes. The contract
+  // requires the same wrapper to persist across the transition; only
+  // the body / footer swap.
+  it("keeps the same ResponsiveSurface wrapper across state transitions (single mount)", () => {
+    const { rerender } = renderPicker({ state: loadedState() })
+    const firstWrapper = document.body.querySelector(
+      "[data-slot='responsive-surface']",
+    )
+    expect(firstWrapper).not.toBeNull()
+
+    rerender(
+      <TemplatePicker
+        state={{ status: "loading" }}
+        open
+        onOpenChange={() => {}}
+        values={{ nome: "Maria", destino: "Paris" }}
+        phone="(11) 99999-8888"
+        onRetry={() => {}}
+      />
+    )
+    const secondWrapper = document.body.querySelector(
+      "[data-slot='responsive-surface']",
+    )
+    // Identity check — the wrapper DOM node survives the state flip.
+    expect(secondWrapper).toBe(firstWrapper)
+
+    rerender(
+      <TemplatePicker
+        state={{ status: "error", error: "x" }}
+        open
+        onOpenChange={() => {}}
+        values={{ nome: "Maria", destino: "Paris" }}
+        phone="(11) 99999-8888"
+        onRetry={() => {}}
+      />
+    )
+    const thirdWrapper = document.body.querySelector(
+      "[data-slot='responsive-surface']",
+    )
+    expect(thirdWrapper).toBe(firstWrapper)
+  })
+
   it("mostra estado de erro com mensagem estática e botão Tentar novamente", () => {
     // Defense-in-depth: even if the server-side action receives a non-
     // sanitized message in the future, the picker renders a static

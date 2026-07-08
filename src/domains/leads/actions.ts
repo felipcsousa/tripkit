@@ -582,7 +582,7 @@ export async function bulkUpdateSubmissionStatusAction(
   return "ok" in result ? result : { ok: false as const, error: result.error }
 }
 
-export function createLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+export async function createLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   return runScopedMutation({
     name: "createLeadNoteAction",
     schema: createLeadNoteSchema,
@@ -595,7 +595,7 @@ export function createLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   })
 }
 
-export function updateLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+export async function updateLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   return runScopedMutation({
     name: "updateLeadNoteAction",
     schema: updateLeadNoteSchema,
@@ -608,7 +608,7 @@ export function updateLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   })
 }
 
-export function deleteLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
+export async function deleteLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   return runScopedMutation({
     name: "deleteLeadNoteAction",
     schema: deleteLeadNoteSchema,
@@ -621,7 +621,7 @@ export function deleteLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
   })
 }
 
-export function updateLeadContactAction(rawInput: unknown): Promise<ActionResult> {
+export async function updateLeadContactAction(rawInput: unknown): Promise<ActionResult> {
   return runScopedMutation({
     name: "updateLeadContactAction",
     schema: updateLeadContactSchema,
@@ -636,7 +636,7 @@ export function updateLeadContactAction(rawInput: unknown): Promise<ActionResult
   })
 }
 
-export function updateLeadCustomFieldsAction(rawInput: unknown): Promise<ActionResult> {
+export async function updateLeadCustomFieldsAction(rawInput: unknown): Promise<ActionResult> {
   return runScopedMutation({
     name: "updateLeadCustomFieldsAction",
     schema: updateCustomFieldValuesSchema,

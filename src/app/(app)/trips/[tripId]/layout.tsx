@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation"
 import { getTripGroup } from "@/domains/trips/services/trip-groups"
 import { getStats } from "@/domains/leads/services/submissions"
+import { NavTabs, type NavTabItem } from "@/components/ui/nav-tabs"
 import { TripEditorialHeader } from "./_components/trip-editorial-header"
-import { TripTabs } from "./_components/trip-tabs"
 
 export default async function TripLayout({ children, params }: {
   children: React.ReactNode
@@ -19,10 +19,23 @@ export default async function TripLayout({ children, params }: {
     partySizeSum: 0,
   }))
 
+  const items: NavTabItem[] = [
+    { href: `/trips/${tripId}`, label: "Resumo", exact: true },
+    { href: `/trips/${tripId}/settings`, label: "Editar" },
+    { href: `/trips/${tripId}/form`, label: "Formulário público" },
+    {
+      href: `/trips/${tripId}/submissions`,
+      label: "Interessados",
+      // NavTabs owns the positive-display guard (`count > 0`); passing
+      // the raw count keeps the call site free of redundant branches.
+      count: stats.total,
+    },
+  ]
+
   return (
     <div className="space-y-6">
       <TripEditorialHeader trip={trip} />
-      <TripTabs tripId={tripId} interessadosCount={stats.total} />
+      <NavTabs items={items} ariaLabel="Seções da viagem" layoutId="trip-tabs-active" />
       {children}
     </div>
   )

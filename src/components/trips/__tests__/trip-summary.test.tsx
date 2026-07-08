@@ -124,6 +124,83 @@ describe("TripSummary — variant=mobile-card", () => {
   })
 })
 
+describe("TripSummary — mono rule (docs/design.md §3)", () => {
+  it("wraps dashboard-row value spans in a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const values = screen.getAllByTestId("trip-summary-value")
+    expect(values).toHaveLength(3)
+    for (const value of values) {
+      expect(value.className).toContain("font-mono")
+      expect(value.className).toContain("tabular-nums")
+    }
+  })
+
+  it("renders the dashboard-row interested count inside a trip-summary-value", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const count = screen.getByText("12")
+    const wrapper = count.closest("[data-testid='trip-summary-value']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("font-mono")
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+
+  it("renders the dashboard-row filled/total inside a trip-summary-value", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const ratio = screen.getByText("8/20")
+    const wrapper = ratio.closest("[data-testid='trip-summary-value']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("font-mono")
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+
+  it("renders the dashboard-row revenue inside a trip-summary-value", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const revenue = screen.getByText("R$ 2.000,00")
+    const wrapper = revenue.closest("[data-testid='trip-summary-value']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("font-mono")
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+
+  it("wraps list-row value cells in a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="list-row" />)
+    const values = screen.getAllByTestId("trip-summary-value")
+    expect(values).toHaveLength(2)
+    for (const value of values) {
+      expect(value.className).toContain("font-mono")
+      expect(value.className).toContain("tabular-nums")
+    }
+  })
+
+  it("renders the list-row total spots and price inside a trip-summary-value", () => {
+    render(<TripSummary trip={baseView} variant="list-row" />)
+    const total = screen.getByText("20")
+    const totalWrapper = total.closest("[data-testid='trip-summary-value']")
+    expect(totalWrapper).not.toBeNull()
+    expect(totalWrapper!.className).toContain("font-mono")
+    expect(totalWrapper!.className).toContain("tabular-nums")
+
+    const price = screen.getByText("R$ 2.500,00")
+    const priceWrapper = price.closest("[data-testid='trip-summary-value']")
+    expect(priceWrapper).not.toBeNull()
+    expect(priceWrapper!.className).toContain("font-mono")
+    expect(priceWrapper!.className).toContain("tabular-nums")
+  })
+
+  it("wraps mobile-card formatted dates in a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="mobile-card" />)
+    const departure = screen.getByText("18 out")
+    const returnDate = screen.getByText("21 out")
+    expect(departure).toBeInTheDocument()
+    expect(returnDate).toBeInTheDocument()
+    for (const dateSpan of [departure, returnDate]) {
+      const wrapper = dateSpan.closest("[class*='font-mono']")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+})
+
 describe("TripSummary — common anchors", () => {
   it("wraps every variant in a Link (anchor) with href from the view", () => {
     const { rerender } = render(<TripSummary trip={baseView} variant="dashboard-row" />)

@@ -1,7 +1,7 @@
 # Current Cycle
 
-cycle: lead-editing-and-notes
-plan: feature-work/lead-editing-and-notes/plan.md
-branch: main
-spec: docs/superpowers/specs/2026-07-07-lead-editing-and-notes-design.md (Locked)
-status: plan written, ready to execute. Previous editorial-redesign cycle consolidated into main (merge 3bbb102); docs not yet archived under docs/archive/editorial-redesign/.
+cycle: design-alignment-audit
+plan: feature-work/design-alignment-audit/plan.md
+branch: feat/design-alignment-audit
+spec: docs/superpowers/specs/2026-07-08-design-alignment-audit-design.md (Locked)
+status: plan ready after re-review (2026-07-08) — pending execution

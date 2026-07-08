@@ -623,6 +623,57 @@ describe("<SubmissionsTab />", () => {
     expect(screen.queryByText(/selecionado/i)).not.toBeInTheDocument()
   })
 
+  describe("bulk action bar z-index (docs/design.md + AGENTS.md mobile UX scale)", () => {
+    // The sticky wrapper around the bulk action bar sits in
+    // SubmissionsTab (not in the inner SubmissionsBulkActionBar). The
+    // documented z-index scale in AGENTS.md "Mobile UX" → "Z-index
+    // scale" pins sticky CTAs at `z-10`. The wrapper was previously
+    // `z-30` (the FAB tier); that pushed the bar above fixed mobile
+    // chrome it should never overlap (bottom nav at `z-40`,
+    // bottom-sheet overlay at `z-50`). This test locks the wrapper
+    // at `z-10` and prevents the FAB-tier reintroduction regression.
+    //
+    // Test placement choice: the wrapper lives in the view layer
+    // (SubmissionsTab.tsx), not in the shared primitive
+    // (submissions-bulk-action-bar.tsx). The
+    // submissions-bulk-action-bar.test.tsx file tests the primitive's
+    // behavior, not the wrapper's className — so the regression guard
+    // belongs at the view level.
+    it("mounts the sticky wrapper with z-10 (sticky CTA scale) once selection is non-empty", () => {
+      const { container } = render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[
+            makeSubmission({ id: "s1" }),
+            makeSubmission({ id: "s2" }),
+          ]}
+        />,
+      )
+      fireEvent.click(screen.getByRole("button", { name: /selecionar todos/i }))
+      const wrapper = container.querySelector("[data-sticky-wrapper]")
+      expect(wrapper).not.toBeNull()
+      // Sticky CTA tier per AGENTS.md "Mobile UX" → "Z-index scale".
+      expect(wrapper!.className).toMatch(/\bz-10\b/)
+    })
+
+    it("does not introduce z-30 / z-40 / z-50 in the sticky wrapper (other scale tiers stay reserved)", () => {
+      const { container } = render(
+        <SubmissionsTab
+          {...baseProps}
+          initialSubmissions={[makeSubmission({ id: "s1" })]}
+        />,
+      )
+      fireEvent.click(screen.getByRole("checkbox", { name: /selecionar s1/i }))
+      const wrapper = container.querySelector("[data-sticky-wrapper]")
+      expect(wrapper).not.toBeNull()
+      // FAB / bottom-nav / sheet tier classes are reserved for those
+      // surfaces; the bulk bar wrapper must not stack into them.
+      expect(wrapper!.className).not.toMatch(/\bz-30\b/)
+      expect(wrapper!.className).not.toMatch(/\bz-40\b/)
+      expect(wrapper!.className).not.toMatch(/\bz-50\b/)
+    })
+  })
+
   describe("Mais filtros disclosure", () => {
     it("source pills are hidden by default; 'Mais filtros' toggle reveals them", () => {
       render(

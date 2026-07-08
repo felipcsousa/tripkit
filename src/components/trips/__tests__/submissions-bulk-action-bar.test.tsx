@@ -246,6 +246,28 @@ describe("<SubmissionsBulkActionBar />", () => {
     expect(onClear).toHaveBeenCalledTimes(1)
   })
 
+  describe("segmented buttons touch target (AGENTS.md Mobile UX)", () => {
+    // AGENTS.md "Mobile UX" → "Touch targets": minimum 44x44 on
+    // mobile. The bulk bar's segmented `Marcar como Contactado` and
+    // `Marcar como Negociando` buttons live inside the pipeline
+    // segmented control and paint with the ink/foreground tokens —
+    // they MUST still carry `h-11 min-w-11` so the touch target
+    // doesn't silently shrink.
+    it("Contactado no segmented control usa h-11 min-w-11 (mobile 44x44)", () => {
+      renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /marcar como contactado/i })
+      expect(btn.className).toMatch(/\bh-11\b/)
+      expect(btn.className).toMatch(/\bmin-w-11\b/)
+    })
+
+    it("Em negociação no segmented control usa h-11 min-w-11 (mobile 44x44)", () => {
+      renderBar({ selectedCount: 3 })
+      const btn = screen.getByRole("button", { name: /em negociação/i })
+      expect(btn.className).toMatch(/\bh-11\b/)
+      expect(btn.className).toMatch(/\bmin-w-11\b/)
+    })
+  })
+
   it("durante pending: TODOS os botões ficam disabled (não só o clicado)", async () => {
     bulkActionMock.mockImplementation(() => new Promise(() => {}))
     renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })

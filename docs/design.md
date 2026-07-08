@@ -372,8 +372,12 @@ If a screen violates one of these, it's wrong, even if it looks fine.
 - **Don't** mix status and source in the same filter row without a
   visible divider. Different concerns, different visual rhythm.
 - **Don't** use ALL-CAPS + tracked-letterspaced eyebrows above every
-  section. One per screen maximum — the label above the hero metric,
-  or the eyebrow above a major section title.
+  section. One tracked eyebrow per logical section maximum (or zero
+  — use the Fraunces Headline role for editorial section titles or a
+  Manrope group label `text-sm font-medium text-muted-foreground` for
+  grouped field labels). The eyebrow lock is the source of truth for
+  a future ESLint rule that scans for `text-[10px]`/`text-[11px]`
+  with `uppercase tracking-[0.2em]` inside the authenticated surface.
 - **Don't** use identical card grids with icon + heading + text
   repeated endlessly. Tables and lists should differentiate by data
   importance (won leads recede, lost leads carry weight).

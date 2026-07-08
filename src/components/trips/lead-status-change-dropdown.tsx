@@ -17,6 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   LEAD_STAGES,
   LOSS_REASON_VALUES,
@@ -168,10 +169,10 @@ export function LeadStatusChangeDropdown({
             <div className="px-5 py-4">
               {pendingConfirm === "won" ? (
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  <span className="text-sm font-medium text-muted-foreground">
                     Valor fechado (R$)
                   </span>
-                  <input
+                  <Input
                     type="text"
                     inputMode="decimal"
                     placeholder="ex: 1.500,00"
@@ -181,7 +182,7 @@ export function LeadStatusChangeDropdown({
                     aria-label="Valor fechado"
                     aria-invalid={(touched.won && !wonValid) || undefined}
                     aria-describedby={touched.won && !wonValid ? "status-won-error" : undefined}
-                    className="h-11 rounded-lg border border-input bg-card px-3.5 font-mono text-sm"
+                    className="min-h-11 font-mono"
                   />
                   {touched.won && !wonValid && (
                     <span id="status-won-error" role="alert" className="text-xs text-destructive">
@@ -191,7 +192,7 @@ export function LeadStatusChangeDropdown({
                 </div>
               ) : (
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  <span className="text-sm font-medium text-muted-foreground">
                     Motivo da perda
                   </span>
                   <select

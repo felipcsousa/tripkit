@@ -3,15 +3,11 @@
 import * as React from "react"
 import { MessageCircle } from "lucide-react"
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-} from "@/components/ui/sheet"
+  ResponsiveSurface,
+  ResponsiveSurfaceBody,
+  ResponsiveSurfaceFooter,
+} from "@/components/ui/responsive-surface"
 import { Button } from "@/components/ui/button"
-import { useIsMobile } from "@/hooks/use-is-mobile"
 import {
   composeWhatsApp,
   groupTemplatesByCategory,
@@ -68,91 +64,78 @@ export function TemplatePicker({
   phone,
   contactFirstName,
 }: TemplatePickerProps) {
-  const isMobile = useIsMobile()
-  const side: "bottom" | "right" = isMobile ? "bottom" : "right"
-
-  // Selected-state is isolated inside an inner component + `key={ids}`,
-  // so the selection resets cleanly when the underlying list changes
-  // (avoids a setState-in-effect cascade and keeps selection flow
-  // local to the loaded-state branch).
-  //
-  // Why the `key` trick rather than an effect? Setting React state from
-  // an effect to "reset" a component is a known anti-pattern (cascading
-  // renders, race conditions on async data). Remounting the inner
-  // component via a stable `key` derived from the data identity is the
-  // idiomatic alternative: the new mount starts with the initial state
-  // and the previous instance is discarded by React, with no setState
-  // involved. The `key` string is the join of the loaded template ids,
-  // which is stable as long as the data is stable.
-  if (state.status === "loaded") {
-    const ids = state.templates.map((t) => t.id).join("|")
-    return (
-      <TemplatePickerLoaded
-        key={ids}
-        templates={state.templates}
-        open={open}
-        onOpenChange={onOpenChange}
-        values={values}
-        phone={phone}
-        contactFirstName={contactFirstName}
-        side={side}
-      />
-    )
-  }
+  // Single ResponsiveSurface mount — branches only the body / footer by
+  // `state.status` (thermonuclear finding 2). The side decision the
+  // deep module makes (mobile = bottom, desktop = right) is made once
+  // per drawer lifecycle and is not re-decided on data transitions;
+  // otherwise the IA would race the loader. The `key={ids}` reset on
+  // the inner loaded-only content keeps selection-flow local to the
+  // loaded branch (avoids a setState-in-effect cascade when the
+  // underlying template list changes).
+  const description =
+    state.status === "loaded"
+      ? contactFirstName
+        ? `Escolha um modelo para ${contactFirstName}`
+        : "Escolha um modelo para enviar"
+      : TRANSIENT_DESCRIPTIONS[state.status]
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className="flex w-full flex-col sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Enviar mensagem</SheetTitle>
-          <SheetDescription>
-            {TRANSIENT_DESCRIPTIONS[state.status]}
-          </SheetDescription>
-        </SheetHeader>
-
-        {state.status === "loading" ? (
-          <div className="flex-1 px-4 pb-4">
-            <Skeleton className="mb-2 h-4 w-24" />
-            <Skeleton className="mb-1 h-14 w-full rounded-lg" />
-            <Skeleton className="mb-1 h-14 w-full rounded-lg" />
-            <Skeleton className="mt-3 h-24 w-full rounded-lg" />
-          </div>
-        ) : (
-          <div className="flex-1 px-4 pb-4">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={onRetry}
-            >
-              Tentar novamente
-            </Button>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <ResponsiveSurface
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Enviar mensagem"
+      description={description}
+      contentClassName="flex w-full flex-col sm:max-w-md"
+    >
+      {state.status === "loaded" ? (
+        <TemplatePickerLoadedContent
+          key={state.templates.map((t) => t.id).join("|")}
+          templates={state.templates}
+          values={values}
+          phone={phone}
+          onOpenChange={onOpenChange}
+        />
+      ) : state.status === "loading" ? (
+        <ResponsiveSurfaceBody>
+          <Skeleton className="mb-2 h-4 w-24" />
+          <Skeleton className="mb-1 h-14 w-full rounded-lg" />
+          <Skeleton className="mb-1 h-14 w-full rounded-lg" />
+          <Skeleton className="mt-3 h-24 w-full rounded-lg" />
+        </ResponsiveSurfaceBody>
+      ) : (
+        <ResponsiveSurfaceBody>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={onRetry}
+          >
+            Tentar novamente
+          </Button>
+        </ResponsiveSurfaceBody>
+      )}
+    </ResponsiveSurface>
   )
 }
 
-interface TemplatePickerLoadedProps {
+interface TemplatePickerLoadedContentProps {
   templates: MessageTemplate[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
   values: Record<string, unknown>
   phone: string
-  contactFirstName?: string
-  side: "bottom" | "right"
+  onOpenChange: (open: boolean) => void
 }
 
-function TemplatePickerLoaded({
+/**
+ * Inner content for the loaded-state branch. Renders the listbox,
+ * preview, and sticky footer inside the parent's single
+ * ResponsiveSurface. Does not own the surface — the parent hoists it.
+ */
+function TemplatePickerLoadedContent({
   templates,
-  open,
-  onOpenChange,
   values,
   phone,
-  contactFirstName,
-  side,
-}: TemplatePickerLoadedProps) {
+  onOpenChange,
+}: TemplatePickerLoadedContentProps) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const groups = React.useMemo(
@@ -193,114 +176,103 @@ function TemplatePickerLoaded({
     onOpenChange(false)
   }
 
+  if (templates.length === 0) {
+    return (
+      <ResponsiveSurfaceBody>
+        <p className="text-sm text-muted-foreground">
+          Sua agência ainda não publicou modelos de mensagem.
+        </p>
+      </ResponsiveSurfaceBody>
+    )
+  }
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className="flex w-full flex-col sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Enviar mensagem</SheetTitle>
-          <SheetDescription>
-            {contactFirstName
-              ? `Escolha um modelo para ${contactFirstName}`
-              : "Escolha um modelo para enviar"}
-          </SheetDescription>
-        </SheetHeader>
-
-        {templates.length === 0 ? (
-          <div className="flex-1 px-4 pb-4 text-sm text-muted-foreground">
-            Sua agência ainda não publicou modelos de mensagem.
-          </div>
-        ) : (
-          <>
-            <div
-              className="flex-1 overflow-y-auto px-4 pb-2"
-              role="listbox"
-              aria-label="Modelos de mensagem"
-            >
-              {groups.map((group) => (
-                <div key={group.category} className="mb-3">
-                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {group.category}
-                  </p>
-                  <div className="flex flex-col gap-1">
-                    {group.templates.map((t) => {
-                      const isSelected = t.id === selected?.id
-                      return (
-                        <Button
-                          key={t.id}
-                          type="button"
-                          variant={isSelected ? "secondary" : "ghost"}
-                          className="h-auto min-h-11 justify-start px-3 py-2 text-left md:min-h-9"
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={() => setSelectedId(t.id)}
-                        >
-                          <span className="flex flex-col">
-                            <span className="text-sm font-medium">
-                              {t.name}
-                            </span>
-                            {t.description ? (
-                              <span className="text-xs text-muted-foreground">
-                                {t.description}
-                              </span>
-                            ) : null}
+    <>
+      <ResponsiveSurfaceBody className="overflow-y-auto pb-2">
+        <div role="listbox" aria-label="Modelos de mensagem">
+          {groups.map((group) => (
+            <div key={group.category} className="mb-3">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {group.category}
+              </p>
+              <div className="flex flex-col gap-1">
+                {group.templates.map((t) => {
+                  const isSelected = t.id === selected?.id
+                  return (
+                    <Button
+                      key={t.id}
+                      type="button"
+                      variant={isSelected ? "secondary" : "ghost"}
+                      className="h-auto min-h-11 justify-start px-3 py-2 text-left md:min-h-9"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedId(t.id)}
+                    >
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium">
+                          {t.name}
+                        </span>
+                        {t.description ? (
+                          <span className="text-xs text-muted-foreground">
+                            {t.description}
                           </span>
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {selected ? (
-              <div className="border-t px-4 pt-3">
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Pré-visualização
-                </p>
-                <p className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">
-                  {compose?.ok ? compose.body : ""}
-                </p>
-                {tooLong ? (
-                  <p role="alert" className="mt-2 text-xs text-destructive">
-                    A mensagem ficou maior que o limite do WhatsApp (4.096
-                    caracteres).
-                  </p>
-                ) : null}
-                {invalidPhone ? (
-                  <p role="alert" className="mt-2 text-xs text-destructive">
-                    Este contato não tem um telefone válido para o WhatsApp.
-                  </p>
-                ) : null}
+                        ) : null}
+                      </span>
+                    </Button>
+                  )
+                })}
               </div>
-            ) : null}
+            </div>
+          ))}
+        </div>
+      </ResponsiveSurfaceBody>
 
-            <SheetFooter>
-              {compose?.ok ? (
-                <Button
-                  type="button"
-                  className="w-full"
-                  render={
-                    <a
-                      href={compose.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={handleComposeClick}
-                    />
-                  }
-                >
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  Abrir no WhatsApp
-                </Button>
-              ) : (
-                <Button type="button" className="w-full" disabled>
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  Abrir no WhatsApp
-                </Button>
-              )}
-            </SheetFooter>
-          </>
+      {selected ? (
+        <div className="border-t px-4 pt-3">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Pré-visualização
+          </p>
+          <p className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">
+            {compose?.ok ? compose.body : ""}
+          </p>
+          {tooLong ? (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              A mensagem ficou maior que o limite do WhatsApp (4.096
+              caracteres).
+            </p>
+          ) : null}
+          {invalidPhone ? (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              Este contato não tem um telefone válido para o WhatsApp.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <ResponsiveSurfaceFooter>
+        {compose?.ok ? (
+          <Button
+            type="button"
+            className="w-full"
+            render={
+              <a
+                href={compose.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleComposeClick}
+              />
+            }
+          >
+            <MessageCircle className="size-4" aria-hidden="true" />
+            Abrir no WhatsApp
+          </Button>
+        ) : (
+          <Button type="button" className="w-full" disabled>
+            <MessageCircle className="size-4" aria-hidden="true" />
+            Abrir no WhatsApp
+          </Button>
         )}
-      </SheetContent>
-    </Sheet>
+      </ResponsiveSurfaceFooter>
+    </>
   )
 }

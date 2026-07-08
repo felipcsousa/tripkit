@@ -57,4 +57,83 @@ describe("OverviewTab", () => {
     expect(screen.getByText("Canal top")).toBeInTheDocument()
     expect(screen.getByText("Perda nº 1")).toBeInTheDocument()
   })
+
+  it("renders the Próximos passos panel (inlined from OverviewSections)", async () => {
+    const jsx = await OverviewTab({ trip })
+    render(jsx)
+    expect(screen.getByText("Próximos passos")).toBeInTheDocument()
+    // The Próximos passos panel lives next to the metric strip and
+    // provides a Ver formulário link to the public form.
+    expect(screen.getByText(/ver formulário/i)).toBeInTheDocument()
+    // The 'capturing' description is the default for non-draft trips.
+    expect(
+      screen.getByText(/sua viagem está captando/i),
+    ).toBeInTheDocument()
+  })
+
+  it("renders the five MetricTile tiles from a single local helper (no MetricCard import)", async () => {
+    const jsx = await OverviewTab({ trip })
+    const { container } = render(jsx)
+    // The 5 tile occurrences: Ocupação, Receita, Pipeline orçado,
+    // Canal top, Perda nº 1. Each renders a `data-testid="metric-tile"`
+    // wrapper (the local MetricTile helper) so the count is exact.
+    const tiles = container.querySelectorAll("[data-testid='metric-tile']")
+    expect(tiles).toHaveLength(5)
+  })
+
+  it("MetricTile values render in font-mono tabular-nums (mono rule, design.md §3)", async () => {
+    const jsx = await OverviewTab({ trip })
+    const { container } = render(jsx)
+    // The MetricTile value span carries the locked mono+tabular-nums pair
+    // (matching the same lock on TripSummary/HeroMetric). We assert that
+    // every tile's value span carries both classes.
+    const tiles = Array.from(
+      container.querySelectorAll("[data-testid='metric-tile']"),
+    )
+    expect(tiles.length).toBeGreaterThan(0)
+    for (const tile of tiles) {
+      const value = tile.querySelector("[data-testid='metric-tile-value']")
+      expect(value).not.toBeNull()
+      expect(value?.className).toMatch(/\bfont-mono\b/)
+      expect(value?.className).toMatch(/\btabular-nums\b/)
+    }
+  })
+
+  it("MetricTile surfaces do not paint with bg-primary (yellow scarcity, design.md §2)", async () => {
+    const jsx = await OverviewTab({ trip })
+    const { container } = render(jsx)
+    const tiles = Array.from(
+      container.querySelectorAll("[data-testid='metric-tile']"),
+    )
+    expect(tiles.length).toBeGreaterThan(0)
+    for (const tile of tiles) {
+      // Surfaces that recede (bg-muted/30 + hairline border) — never
+      // yellow. The class is checked on the tile itself (not its
+      // descendants) to avoid false positives from descendants that
+      // legitimately use yellow (e.g., a future CTA inside a tile).
+      expect(tile.className).not.toMatch(/\bbg-primary\b/)
+      expect(tile.className).not.toMatch(/\bbg-primary\//)
+    }
+  })
+
+  it("MetricTile uses the contained-surface chrome token (border-border-subtle), not the editorial hairline", async () => {
+    // docs/design.md §6 Do's reserves `border-border-hairline` for
+    // editorial content sections (separators between major sections on
+    // a page). The recede-tone metric tile is a contained-surface
+    // card, not an editorial divider — it must use the contained-
+    // surface chrome token (`border-border-subtle`), matching the
+    // same token used on `Panel` headers and table column headers.
+    const jsx = await OverviewTab({ trip })
+    const { container } = render(jsx)
+    const tiles = Array.from(
+      container.querySelectorAll("[data-testid='metric-tile']"),
+    )
+    expect(tiles.length).toBe(5)
+    for (const tile of tiles) {
+      // Editorial hairline reserved for content sections only.
+      expect(tile.className).not.toMatch(/\bborder-border-hairline\b/)
+      // Contained-surface chrome (Panel header / table header token).
+      expect(tile.className).toMatch(/\bborder-border-subtle\b/)
+    }
+  })
 })
