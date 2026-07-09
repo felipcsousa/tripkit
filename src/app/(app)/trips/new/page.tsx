@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { CreateTripForm } from "@/views/trips/new/CreateTripForm"
 import { createTripGroupAction } from "@/domains/trips/actions"
+import { PageHeader } from "@/components/layouts/page-header"
 
 export default function NewTripPage() {
   return (
@@ -10,10 +11,15 @@ export default function NewTripPage() {
         <ArrowLeft className="size-3.5" />
         Voltar para Viagens
       </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Criar viagem</h1>
-        <p className="text-sm text-muted-foreground">Comece com o essencial. Você poderá refinar tudo na próxima tela.</p>
-      </div>
+      {/* R3: PageHeader is the canonical surface for an authenticated
+          sub-page title + description. The /trips/new flow is a sub-page
+          (it lives below the trip list), so we use the default chrome
+          (not the editorial Fraunces H1) — the editorial weight belongs
+          to the screen that owns the journey, not the form underneath it. */}
+      <PageHeader
+        title="Criar viagem"
+        description="Comece com o essencial. Você poderá refinar tudo na próxima tela."
+      />
       <CreateTripForm action={createTripGroupAction} />
     </div>
   )

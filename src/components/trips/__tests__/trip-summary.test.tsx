@@ -199,6 +199,43 @@ describe("TripSummary — mono rule (docs/design.md §3)", () => {
       expect(wrapper!.className).toContain("tabular-nums")
     }
   })
+
+  it("wraps the dashboard-row date-range text in a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const dateRange = screen.getByText(/18.21 out/)
+    const wrapper = dateRange.closest("[class*='font-mono']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+
+  it("wraps the dashboard-row 'vagas' count inside a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const total = screen.getByText("20")
+    const vagasSpan = total.closest("[class*='font-mono']")
+    expect(vagasSpan).not.toBeNull()
+    expect(vagasSpan!.className).toContain("tabular-nums")
+  })
+
+  it("wraps the dashboard-row occupied percentage inside a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="dashboard-row" />)
+    const percent = screen.getByText(/40%/)
+    const wrapper = percent.closest("[class*='font-mono']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+
+  it("wraps the list-row formatted dates in a font-mono tabular-nums element", () => {
+    render(<TripSummary trip={baseView} variant="list-row" />)
+    const departure = screen.getByText("18 out")
+    const returnDate = screen.getByText("21 out")
+    expect(departure).toBeInTheDocument()
+    expect(returnDate).toBeInTheDocument()
+    for (const dateSpan of [departure, returnDate]) {
+      const wrapper = dateSpan.closest("[class*='font-mono']")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
 })
 
 describe("TripSummary — common anchors", () => {

@@ -156,7 +156,7 @@ export function PaymentPlanForm({
         <label className="block text-xs font-medium text-foreground">
           Valor fechado registrado
         </label>
-        <div className="mt-1 flex min-h-11 items-center rounded-lg border border-input bg-muted px-3 text-sm text-muted-foreground md:min-h-10">
+        <div className="mt-1 flex min-h-11 items-center rounded-lg border border-input bg-muted px-3 font-mono text-sm tabular-nums text-muted-foreground md:min-h-10">
           R$ {fmtBRL(totalCents)}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{VALUE_LOCKED_HELPER}</p>
@@ -264,7 +264,7 @@ export function PaymentPlanForm({
           {installments.map((inst) => (
             <li
               key={inst.position}
-              className="text-xs tabular-nums text-muted-foreground"
+              className="font-mono text-xs tabular-nums text-muted-foreground"
             >
               Parcela {inst.position} · {toISODate(inst.dueDate)} · R${" "}
               {fmtBRL(inst.amountCents)}

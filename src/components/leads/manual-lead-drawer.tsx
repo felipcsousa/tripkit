@@ -65,7 +65,8 @@ function ManualLeadForm({
       <SheetHeader className="border-b border-border px-6 py-5">
         <div className="flex items-center gap-2.5">
           <div
-            className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary"
+            data-slot="manual-lead-icon-circle"
+            className="flex size-9 items-center justify-center rounded-full bg-muted text-foreground"
             aria-hidden
           >
             <UserPlus className="size-4" strokeWidth={2} />

@@ -40,7 +40,16 @@ describe("LeadDrawerHero", () => {
 
   it("shows submission time as secondary context", () => {
     render(<LeadDrawerHero {...baseProps} />)
-    expect(screen.getByText(/manifestou há/i)).toBeInTheDocument()
+    // G3 split the time into a mono span, so the "manifestou" label
+    // and the relative time now live in adjacent elements. Use a
+    // matcher for the multi-element text (RTL docs: "text broken up by
+    // multiple elements") and a separate query for the mono span.
+    expect(
+      screen.getByText((_content, element) => {
+        return element?.tagName === "SPAN" && /^manifestou\s/.test(element.textContent ?? "")
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("há 2 semanas")).toBeInTheDocument()
   })
 
   it("renders the WhatsApp link as a full-width primary action", () => {
@@ -70,5 +79,45 @@ describe("LeadDrawerHero", () => {
     render(<LeadDrawerHero {...freshProps} />)
     const statusLine = screen.getByText(/em negociação/i)
     expect(statusLine).not.toHaveClass("text-destructive")
+  })
+
+  // G3: hero name is a Fraunces Headline role (font-display); not the
+  // default Manrope that the rest of the chrome inherits.
+  it("renders the full name h2 with the display (Fraunces) font class", () => {
+    render(<LeadDrawerHero {...baseProps} />)
+    const h2 = screen.getByRole("heading", {
+      level: 2,
+      name: "Felipe de Castro Sousa",
+    })
+    expect(h2).toHaveClass("font-display")
+  })
+
+  // G3: numeric fragments (relative times) live inside mono spans so
+  // digits align vertically. The status label stays Manrope; only the
+  // time-bearing span becomes mono.
+  it("renders the in-status relative time inside a font-mono span", () => {
+    render(<LeadDrawerHero {...baseProps} />)
+    // baseProps.statusSince = 3 days ago → formatter returns "há 3 dias"
+    const timeSpan = screen.getByText((_content, element) => {
+      return (
+        element?.tagName === "SPAN" &&
+        /^há 3 dias$/.test((element.textContent ?? "").trim())
+      )
+    })
+    expect(timeSpan).toHaveClass("font-mono")
+  })
+
+  it("renders the submission relative time inside a font-mono span", () => {
+    render(<LeadDrawerHero {...baseProps} />)
+    // baseProps.submittedAt = 12 days ago → formatter picks "week" unit
+    // and rounds to 2 → "há 2 semanas". This is unique to the submission
+    // line (the status line is "há 3 dias").
+    const timeSpan = screen.getByText((_content, element) => {
+      return (
+        element?.tagName === "SPAN" &&
+        /^há 2 semanas$/.test((element.textContent ?? "").trim())
+      )
+    })
+    expect(timeSpan).toHaveClass("font-mono")
   })
 })

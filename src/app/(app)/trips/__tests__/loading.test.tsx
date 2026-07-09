@@ -60,14 +60,15 @@ describe("TripsLoading — mirrors TripsList (list-row variant)", () => {
     // The container carries the live `TripsList` wrapper classes
     // (overflow-hidden rounded-lg border border-border bg-card) with
     // the responsive `hidden md:block` utilities. The legacy loading
-    // wrapped 6 rows in a single `rounded-xl` cardwall — this
-    // skeleton must NOT regress to that.
+    // wrapped 6 rows in a single `rounded-xl` cardwall — after R4,
+    // exactly 3 `rounded-xl border bg-card` mobile cards appear
+    // (one per mobile-card row), never 6.
     expect(
       container.querySelector(
         'div.hidden.overflow-hidden.rounded-lg.border.border-border.bg-card.md\\:block'
       )
     ).toBeTruthy()
-    expect(container.querySelector(".rounded-xl.border.bg-card")).toBeNull()
+    expect(container.querySelectorAll(".rounded-xl.border.bg-card")).toHaveLength(3)
   })
 
   it("renders a column-header skeleton row inside the desktop list container", () => {
@@ -83,6 +84,54 @@ describe("TripsLoading — mirrors TripsList (list-row variant)", () => {
     // Status / Vagas / Valor) — same column count as the live header.
     const headerSkeletons = headerRow!.querySelectorAll("[data-slot='skeleton']")
     expect(headerSkeletons).toHaveLength(6)
+  })
+
+  it("renders a mobile-card-shaped stack inside an md:hidden container (3 mobile cards)", () => {
+    const { container } = render(<TripsLoading />)
+    // The live `TripsList` mounts a `<div className="space-y-3 md:hidden">`
+    // containing 3 `TripSummary variant="mobile-card"` instances. The
+    // loading skeleton must mirror that wrapper + a stack of 3
+    // mobile-card-shaped placeholders so the mobile layout doesn't
+    // collapse to nothing during streaming.
+    const mobileContainer = container.querySelector("div.space-y-3.md\\:hidden")
+    expect(mobileContainer).not.toBeNull()
+    const mobileSkeletons = Array.from(
+      mobileContainer!.querySelectorAll("[data-slot='skeleton']")
+    )
+    // Each mobile card carries at least 2 placeholder blocks
+    // (avatar + title/subtitle). 3 cards × ≥2 placeholders = ≥6.
+    expect(mobileSkeletons.length).toBeGreaterThanOrEqual(6)
+    // The mobile stack must include avatar-shaped placeholders
+    // matching the live `TripSummary mobile-card` avatar (size-10
+    // rounded-lg). Exactly one avatar per mobile card → 3 total.
+    const mobileAvatars = mobileSkeletons.filter(
+      (s) => /\bsize-10\b/.test(s.className) && /\brounded-lg\b/.test(s.className)
+    )
+    expect(mobileAvatars).toHaveLength(3)
+  })
+
+  it("renders 3 desktop list-row avatars + 3 mobile-card avatars (totals = 6, distinguished by container)", () => {
+    const { container } = render(<TripsLoading />)
+    // After R4: mobile stack adds 3 mobile-card-shaped skeletons, each
+    // carrying its own avatar (size-10 rounded-lg). The desktop list
+    // still renders its own 3 row avatars. Total avatar count is now
+    // 6 (3 desktop + 3 mobile). The previous "exactly 3 avatars
+    // total" guard was a regression guard against a legacy 6-row
+    // cardwall — that guard is now replaced by container-scoped
+    // assertions (desktop query + md:hidden mobile query).
+    const desktop = queryDesktopList(container)
+    const desktopAvatars = getSkeletons(desktop).filter(
+      (s) => /\bsize-10\b/.test(s.className) && /\brounded-lg\b/.test(s.className)
+    )
+    expect(desktopAvatars).toHaveLength(3)
+    const mobileContainer = container.querySelector("div.space-y-3.md\\:hidden")
+    expect(mobileContainer).not.toBeNull()
+    const mobileAvatars = Array.from(
+      mobileContainer!.querySelectorAll("[data-slot='skeleton']")
+    ).filter(
+      (s) => /\bsize-10\b/.test(s.className) && /\brounded-lg\b/.test(s.className)
+    )
+    expect(mobileAvatars).toHaveLength(3)
   })
 
   it("renders exactly 3 list-row-shaped trip skeletons inside the desktop container (the plan lock)", () => {
@@ -122,8 +171,11 @@ describe("TripsLoading — mirrors TripsList (list-row variant)", () => {
     const { container } = render(<TripsLoading />)
     // The legacy skeleton wrapped 6 trip-row avatars in a single
     // outer cardwall. The current rendering must use exactly 3 trip-
-    // row avatars — never 6.
-    const skeletons = getSkeletons(container)
+    // row avatars inside the desktop list container — never 6.
+    // (R4 added a 3-avatar mobile stack outside the desktop
+    // container, so the guard is scoped to the desktop block.)
+    const desktop = queryDesktopList(container)
+    const skeletons = getSkeletons(desktop)
     const avatars = skeletons.filter((s) => /\bsize-10\b/.test(s.className))
     expect(avatars.length).toBe(3)
   })

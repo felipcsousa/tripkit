@@ -311,7 +311,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
               className="border-t border-border-hairline pt-4"
               data-testid="submissions-drawer-answers-section"
             >
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+              <h3 className="mb-3 text-sm font-medium text-muted-foreground">
                 Respostas
               </h3>
               <FormAnswersList

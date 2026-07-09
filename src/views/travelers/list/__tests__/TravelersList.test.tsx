@@ -6,6 +6,14 @@ import { TravelersList } from "../TravelersList"
 import { basePage, makeFetchMock } from "./__fixtures__/travelers-list"
 import type { CustomersPageResult } from "@/domains/travelers"
 
+vi.mock("next/link", () => ({
+  default: ({ children, href, ...rest }: { children: React.ReactNode; href: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
@@ -57,5 +65,33 @@ describe("<TravelersList />", () => {
     render(<TravelersList initialPage={fullPage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(screen.queryByRole("button", { name: /Carregar mais/i })).toBeNull()
+  })
+
+  it("does not wrap the desktop directory table in a rounded-lg border bg-card card shell (G4 hairline-not-cardwall)", async () => {
+    // Per docs/design.md §1 ("Hairline, not cardwall") the directory list
+    // lives on cream — no bg-card decorative wrapper. The role=table itself
+    // is the desktop surface (hidden md:block), not a nested card shell.
+    const { container } = render(<TravelersList initialPage={basePage} />)
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+    const table = container.querySelector('[role="table"]')
+    expect(table).not.toBeNull()
+    expect(table!.className).not.toMatch(/\bbg-card\b/)
+    expect(table!.className).not.toMatch(/\brounded-lg\b/)
+    const cardyChild = Array.from(table!.children).find((el) => {
+      if (!(el instanceof HTMLElement)) return false
+      return el.className.includes("bg-card") || el.className.includes("rounded-lg")
+    })
+    expect(cardyChild).toBeUndefined()
+  })
+
+  it("keeps the desktop directory shell responsive (hidden md:block) so mobile stack still owns the mobile surface", async () => {
+    const { container } = render(<TravelersList initialPage={basePage} />)
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+    const table = container.querySelector('[role="table"]')
+    expect(table).not.toBeNull()
+    const shell = table!.parentElement
+    expect(shell).not.toBeNull()
+    expect(shell!.className).toMatch(/\bhidden\b/)
+    expect(shell!.className).toMatch(/\bmd:block\b/)
   })
 })

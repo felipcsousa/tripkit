@@ -1,7 +1,10 @@
 import { CalendarClock, AlertTriangle, CheckCircle2, Wallet } from "lucide-react"
 import type { Database } from "@/integrations/supabase/types"
 import { formatBRLFromCents, formatDate } from "@/lib/format"
+import { directoryTableRowClassName } from "@/components/ui/directory-table"
+import { cn } from "@/lib/utils"
 import type { ReceivableEffectiveStatus, ReceivableView } from "@/domains/payments"
+import { RECEIVABLES_DIRECTORY_GRID } from "./receivables-directory-columns"
 import { MarkAsPaidTrigger } from "./mark-as-paid-trigger"
 
 interface ReceivableRowProps {
@@ -53,46 +56,87 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
   const amount = receivable.amount_cents
   const paidMethod = receivable.payment_plans?.payment_method ?? DEFAULT_PAYMENT_METHOD
   const isTable = variant === "table"
+  const canMarkPaid =
+    receivable.effective_status !== "paid" &&
+    receivable.effective_status !== "canceled"
 
-  return (
-    <div
-      role={isTable ? "row" : undefined}
-      className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-sm md:grid-cols-[1fr_1fr_1fr_auto_auto] md:gap-4"
-    >
-      <div role={isTable ? "cell" : undefined} className="md:order-1">
-        <p className="font-mono font-medium text-foreground">{formatDate(receivable.due_date)}</p>
-        <p className="text-[11px] text-muted-foreground md:hidden">
-          {traveler?.full_name ?? "—"}
-        </p>
-      </div>
-      <div role={isTable ? "cell" : undefined} className="hidden md:order-2 md:block">
-        <p className="truncate text-sm text-foreground">
-          {traveler?.full_name ?? "—"}
-        </p>
-      </div>
-      <div role={isTable ? "cell" : undefined} className="hidden md:order-3 md:block">
-        <p className="truncate text-sm text-foreground">
-          {trip?.name ?? "—"}
-        </p>
-      </div>
-      <div role={isTable ? "cell" : undefined} className="md:order-4">
-        <p className="font-mono text-right text-sm font-semibold text-foreground">
-          {formatBRLFromCents(amount)}
-        </p>
-        <p className="font-mono text-right text-[11px] text-muted-foreground md:hidden">
-          {position}ª de {formatBRLFromCents(total)}
-        </p>
-      </div>
-      <div role={isTable ? "cell" : undefined} className="flex items-center justify-end gap-3 md:order-5">
-        <StatusBadge status={receivable.effective_status} />
-        {receivable.effective_status !== "paid" &&
-          receivable.effective_status !== "canceled" && (
+  if (isTable) {
+    // Desktop-only: 6 cells — Status (badge) and Ações (CTA) never share a cell.
+    return (
+      <div
+        role="row"
+        className={cn(directoryTableRowClassName, RECEIVABLES_DIRECTORY_GRID)}
+      >
+        <div role="cell" className="min-w-0">
+          <p className="font-mono text-sm font-medium tabular-nums text-foreground">
+            {formatDate(receivable.due_date)}
+          </p>
+        </div>
+        <div role="cell" className="min-w-0">
+          <p className="truncate text-sm text-foreground">
+            {traveler?.full_name ?? "—"}
+          </p>
+        </div>
+        <div role="cell" className="min-w-0">
+          <p className="truncate text-sm text-foreground">
+            {trip?.name ?? "—"}
+          </p>
+        </div>
+        <div role="cell" className="text-right">
+          <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
+            {formatBRLFromCents(amount)}
+          </p>
+        </div>
+        <div role="cell" className="flex justify-end">
+          <StatusBadge status={receivable.effective_status} />
+        </div>
+        <div role="cell" className="flex justify-end">
+          {canMarkPaid ? (
             <MarkAsPaidTrigger
               installmentId={receivable.id}
               amountCents={receivable.amount_cents}
               paidMethod={paidMethod}
+              compact
             />
+          ) : (
+            <span className="sr-only">Sem ação</span>
           )}
+        </div>
+      </div>
+    )
+  }
+
+  // Mobile hairline stack — badge + action stay on separate visual lines.
+  return (
+    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-1 py-3 text-sm">
+      <div>
+        <p className="font-mono font-medium tabular-nums text-foreground">
+          {formatDate(receivable.due_date)}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          {traveler?.full_name ?? "—"}
+        </p>
+      </div>
+      <div className="min-w-0 text-right">
+        <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
+          {formatBRLFromCents(amount)}
+        </p>
+        <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+          {position}ª de {formatBRLFromCents(total)}
+        </p>
+        <div className="mt-1.5 flex justify-end">
+          <StatusBadge status={receivable.effective_status} />
+        </div>
+      </div>
+      <div className="flex items-center justify-end">
+        {canMarkPaid && (
+          <MarkAsPaidTrigger
+            installmentId={receivable.id}
+            amountCents={receivable.amount_cents}
+            paidMethod={paidMethod}
+            compact
+          />
+        )}
       </div>
     </div>
   )

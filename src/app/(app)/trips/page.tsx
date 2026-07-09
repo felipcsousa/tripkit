@@ -46,13 +46,18 @@ export default async function TripsPage() {
     )
   }
 
-  const countLabel = trips.length === 1 ? "1 viagem" : `${trips.length} viagens`
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Viagens"
-        description={`${countLabel} em captação. Acompanhe o interesse e a confirmação dos viajantes.`}
+        description={
+          <>
+            <span className="font-mono tabular-nums">
+              {trips.length} {trips.length === 1 ? "viagem" : "viagens"}
+            </span>{" "}
+            em captação. Acompanhe o interesse e a confirmação dos viajantes.
+          </>
+        }
         primaryAction={createTripCta}
       />
       <TripsList initialTrips={tripViews} />

@@ -118,4 +118,12 @@ describe("<CustomerDetailView />", () => {
     const { container } = render(<CustomerDetailView model={baseView} />)
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  describe("one editorial weight — Fraunces on the customer name", () => {
+    it("the h1 customer name uses font-display (Fraunces editorial mode)", () => {
+      render(<CustomerDetailView model={baseView} />)
+      const h1 = screen.getByRole("heading", { level: 1 })
+      expect(h1.className).toContain("font-display")
+    })
+  })
 })

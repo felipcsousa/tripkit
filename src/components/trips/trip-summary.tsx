@@ -1,6 +1,12 @@
 import Link from "next/link"
 import { ChevronRight, MapPin } from "lucide-react"
 import { formatBRLFromCents, formatDate, formatDateRange } from "@/lib/format"
+import {
+  directoryMobileItemClassName,
+  directoryTableRowClassName,
+} from "@/components/ui/directory-table"
+import { cn } from "@/lib/utils"
+import { TRIPS_DIRECTORY_GRID } from "./trips-directory-columns"
 import { TripStatusBadge } from "./trip-status-badge"
 import type { TripSummaryView } from "./trip-summary-adapters"
 
@@ -37,7 +43,11 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
           <p className="truncate text-sm font-semibold text-foreground">{trip.name}</p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
             <MapPin className="size-3 stroke-[2]" />
-            {formatDateRange(trip.departureDate, trip.returnDate)} &middot; {trip.totalSpots} vagas
+            <span className="font-mono tabular-nums">
+              {formatDateRange(trip.departureDate, trip.returnDate)}
+            </span>{" "}
+            &middot;{" "}
+            <span className="font-mono tabular-nums">{trip.totalSpots}</span> vagas
           </p>
         </div>
       </div>
@@ -61,7 +71,13 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
           {trip.filledSpots === null ? "—" : `${trip.filledSpots}/${trip.totalSpots}`}
         </p>
         <p className="text-[11px] text-muted-foreground">
-          {spotsPercent !== null ? `${spotsPercent}% ocupado` : "—"}
+          {spotsPercent !== null ? (
+            <>
+              <span className="font-mono tabular-nums">{spotsPercent}%</span> ocupado
+            </>
+          ) : (
+            "—"
+          )}
         </p>
       </div>
       <div className="hidden text-right md:block">
@@ -82,7 +98,7 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
   return (
     <div
       role="row"
-      className="grid grid-cols-[1.5fr_1fr_1fr_auto_auto_auto] items-center gap-3 rounded-md px-4 py-3 transition-colors hover:bg-row-hover focus-within:bg-row-hover"
+      className={cn(directoryTableRowClassName, TRIPS_DIRECTORY_GRID)}
     >
       <div role="cell" className="flex items-center gap-3">
         <Avatar name={trip.name} />
@@ -97,7 +113,13 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
         {trip.destination}
       </div>
       <div role="cell" className="whitespace-nowrap text-muted-foreground">
-        {formatDate(trip.departureDate)} → {formatDate(trip.returnDate)}
+        <span className="font-mono tabular-nums">
+          {formatDate(trip.departureDate)}
+        </span>{" "}
+        →{" "}
+        <span className="font-mono tabular-nums">
+          {formatDate(trip.returnDate)}
+        </span>
       </div>
       <div role="cell">
         <TripStatusBadge status={trip.status} />
@@ -126,10 +148,7 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
 
 function MobileCard({ trip }: { trip: TripSummaryView }) {
   return (
-    <Link
-      href={trip.href}
-      className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    <Link href={trip.href} className={directoryMobileItemClassName}>
       <Avatar name={trip.name} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">

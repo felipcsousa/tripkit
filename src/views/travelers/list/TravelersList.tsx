@@ -6,8 +6,17 @@ import { CustomerListEmpty } from "@/components/customers/customer-list-empty"
 import { CustomerSearchInput } from "@/components/customers/customer-search-input"
 import { CustomerSummary } from "@/components/customers/customer-summary"
 import { toCustomerListViewFromCustomerView } from "@/components/customers/customer-summary-adapters"
+import {
+  DirectoryMobileStack,
+  DirectoryTable,
+  DirectoryTableHeader,
+} from "@/components/ui/directory-table"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useTravelersList } from "./use-travelers-list"
+import {
+  TRAVELERS_DIRECTORY_COLUMNS,
+  TRAVELERS_DIRECTORY_GRID,
+} from "./travelers-directory-columns"
 import type { CustomersPageResult } from "@/domains/travelers"
 
 interface TravelersListProps {
@@ -48,24 +57,21 @@ export function TravelersList({ initialPage }: TravelersListProps) {
   return (
     <div className="space-y-6">
       <CustomerSearchInput value={search} onChange={setSearch} />
-      <div role="table" aria-label="Lista de clientes" className="text-sm">
-        <div className="space-y-3 md:hidden">
-          {allRows.map((c: CustomersPageResult["rows"][number]) => (
-            <CustomerSummary
-              key={c.id}
-              customer={toCustomerListViewFromCustomerView(c)}
-              variant="mobile-card"
-            />
-          ))}
-        </div>
-        <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
-          <div className="grid grid-cols-[1.5fr_1.4fr_auto_auto_auto] items-center gap-3 border-b border-border-subtle px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            <div>Cliente</div>
-            <div>Email</div>
-            <div className="text-right">Viagens</div>
-            <div className="text-right">Última viagem</div>
-            <div>Status</div>
-          </div>
+      <DirectoryMobileStack>
+        {allRows.map((c: CustomersPageResult["rows"][number]) => (
+          <CustomerSummary
+            key={c.id}
+            customer={toCustomerListViewFromCustomerView(c)}
+            variant="mobile-card"
+          />
+        ))}
+      </DirectoryMobileStack>
+      <div className="hidden md:block">
+        <DirectoryTable aria-label="Lista de clientes">
+          <DirectoryTableHeader
+            columns={TRAVELERS_DIRECTORY_COLUMNS}
+            gridClassName={TRAVELERS_DIRECTORY_GRID}
+          />
           {allRows.map((c: CustomersPageResult["rows"][number]) => (
             <CustomerSummary
               key={c.id}
@@ -73,7 +79,7 @@ export function TravelersList({ initialPage }: TravelersListProps) {
               variant="list-row"
             />
           ))}
-        </div>
+        </DirectoryTable>
       </div>
       {hasNextPage && (
         <div className="flex justify-center">

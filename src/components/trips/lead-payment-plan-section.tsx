@@ -182,14 +182,14 @@ function InstallmentRow({
   return (
     <li className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-card px-3 py-2.5">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="text-sm font-medium tabular-nums text-muted-foreground">
+        <span className="font-mono text-sm font-medium tabular-nums text-muted-foreground">
           {String(inst.position).padStart(2, "0")}
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">
+          <p className="font-mono text-sm font-medium tabular-nums text-foreground">
             {formatBRLFromCents(inst.amount_cents)}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="font-mono text-xs tabular-nums text-muted-foreground">
             {formatDate(inst.due_date)}
           </p>
         </div>
@@ -308,7 +308,7 @@ function ArchivedPlansPanel({
               <span className="text-muted-foreground">
                 {p.archived_at ? formatDate(p.archived_at) : ""}
               </span>
-              <span className="font-medium tabular-nums">
+              <span className="font-mono font-medium tabular-nums">
                 {formatBRLFromCents(p.total_cents)}
               </span>
             </li>
@@ -323,7 +323,7 @@ function SummaryChip({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface-secondary px-3 py-2">
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="text-sm font-semibold tabular-nums text-foreground">{value}</p>
+      <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   )
 }

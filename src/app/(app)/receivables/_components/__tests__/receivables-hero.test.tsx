@@ -61,3 +61,54 @@ describe("ReceivablesHero", () => {
     expect(valueContainer.className).not.toContain("text-muted-foreground")
   })
 })
+
+// R2: supporting stat labels demote to Manrope group label; HeroMetric keeps the eyebrow.
+describe("ReceivablesHero — supporting stat label class contract (R2)", () => {
+  const trackedEyebrowTokens = [
+    "text-[10px]",
+    "uppercase",
+    "tracking-[0.2em]",
+  ] as const
+  const groupLabelTokens = ["text-sm", "font-medium", "text-muted-foreground"] as const
+
+  function findLabelByText(container: HTMLElement, text: string): HTMLElement | undefined {
+    // Prefer exact text match on any element (not only div) so non-div
+    // labels still resolve; pick the deepest match to avoid ancestors.
+    const matches = Array.from(container.querySelectorAll("*")).filter(
+      (el) => el.childNodes.length === 1 && el.textContent?.trim() === text,
+    ) as HTMLElement[]
+    return matches[matches.length - 1]
+  }
+
+  for (const statLabel of ["Em atraso", "Recebido este mês"]) {
+    it(`'${statLabel}' label uses the Manrope group label class (text-sm font-medium text-muted-foreground)`, () => {
+      const { container } = render(<ReceivablesHero {...props} />)
+      const label = findLabelByText(container, statLabel)
+      expect(label).not.toBeNull()
+      const cn = String(label?.className ?? "")
+      for (const tok of groupLabelTokens) {
+        expect(cn).toContain(tok)
+      }
+    })
+
+    it(`'${statLabel}' label does NOT use tracked eyebrow tokens`, () => {
+      const { container } = render(<ReceivablesHero {...props} />)
+      const label = findLabelByText(container, statLabel)
+      expect(label).not.toBeNull()
+      const cn = String(label?.className ?? "")
+      for (const tok of trackedEyebrowTokens) {
+        expect(cn).not.toContain(tok)
+      }
+    })
+  }
+
+  it("HeroMetric label keeps the tracked eyebrow (screen-wide lock: one eyebrow only)", () => {
+    const { container } = render(<ReceivablesHero {...props} />)
+    const heroLabel = findLabelByText(container, "A receber este mês · julho")
+    expect(heroLabel).not.toBeNull()
+    const cn = String(heroLabel?.className ?? "")
+    expect(cn).toContain("text-[10px]")
+    expect(cn).toContain("uppercase")
+    expect(cn).toContain("tracking-[0.2em]")
+  })
+})

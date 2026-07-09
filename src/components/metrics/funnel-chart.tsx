@@ -32,11 +32,11 @@ export function FunnelChart({ funnel }: Props) {
           <div key={stage} className="flex flex-1 flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">{statusLabel(stage)}</span>
-              <span className="text-sm font-semibold tabular-nums text-foreground">{count}</span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-foreground">{count}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full bg-primary"
+                className="h-full bg-foreground"
                 style={{ width: `${pct}%` }}
                 role="progressbar"
                 aria-valuenow={pct}

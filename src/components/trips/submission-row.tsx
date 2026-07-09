@@ -18,6 +18,7 @@ import { isActionError } from "@/domains/_shared/action-result"
 import { showError, showSuccess } from "@/lib/feedback"
 import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { formatDateTime } from "@/lib/format"
+import { actionListRowClassName } from "@/components/ui/directory-table"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -79,10 +80,10 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
     <div
       data-status={status}
       className={cn(
-        "flex items-center gap-2 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/30",
-        // DESIGN.md §6 + parent Impeccable skill: border-l-* > 1px as
-        // accent on list items is banned. The Perdido badge carries the
-        // semantic; the row keeps a muted terracota wash but no stripe.
+        // ActionList tokens: same hairline + hover family as DirectoryTable
+        // rows, without forcing a multi-column grid (bulk + actions stay flex).
+        actionListRowClassName,
+        // DESIGN.md §6: no border-l accent stripe. Perdido badge + wash.
         isLost && "bg-accent-terracota-soft/50",
         isWon && "opacity-70",
       )}

@@ -36,7 +36,7 @@ export function ReceivablesPeriodSelector({
             className={cn(
               "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors md:min-h-9",
               isActive
-                ? "bg-primary text-primary-foreground"
+                ? "bg-foreground text-background"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >

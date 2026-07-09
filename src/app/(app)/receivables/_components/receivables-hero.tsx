@@ -36,7 +36,7 @@ export function ReceivablesHero({
         />
         {supportingStats.map((stat) => (
           <div key={stat.label} className="md:pt-2">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="text-sm font-medium text-muted-foreground">
               {stat.label}
             </div>
             <div className="font-mono mt-2 text-3xl font-medium text-muted-foreground">

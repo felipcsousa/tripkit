@@ -305,4 +305,23 @@ describe("ActivityTimeline", () => {
     expect(mockShowError).toHaveBeenCalled()
     expect(onMutate).not.toHaveBeenCalled()
   })
+
+  // G3: section heading is a Manrope group label, not a tracked uppercase
+  // eyebrow (docs/design.md §6 Don't).
+  it("renders the 'Atividade' heading as a Manrope group label (no tracked uppercase eyebrow)", () => {
+    render(
+      <ActivityTimeline
+        activity={[noteEntry(), transitionEntry()]}
+        submissionId="s1"
+        onMutate={vi.fn()}
+      />,
+    )
+    const heading = screen.getByRole("heading", { level: 3, name: /atividade/i })
+    const cn = heading.className
+    expect(cn).toContain("text-sm")
+    expect(cn).toContain("font-medium")
+    expect(cn).toContain("text-muted-foreground")
+    expect(cn).not.toContain("uppercase")
+    expect(cn).not.toContain("tracking-[0.2em]")
+  })
 })

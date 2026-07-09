@@ -253,7 +253,7 @@ export function ActivityTimeline({ activity, submissionId, onMutate }: ActivityT
   return (
     <section className="border-t border-border-hairline pt-4">
       <div className="flex items-baseline gap-2 mb-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <h3 className="text-sm font-medium text-muted-foreground">
           Atividade
         </h3>
         {activity.length > 0 && (

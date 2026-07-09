@@ -21,15 +21,26 @@ describe("DashboardLoading — mirrors page.tsx + DashboardActiveContent", () =>
     }
   })
 
-  it("renders a PageHeader-shaped block (title + description + actions)", () => {
+  it("renders an editorial-tall PageHeader title skeleton (h-12+)", () => {
     const { container } = render(<DashboardLoading />)
-    const skeletons = getSkeletons(container)
-    // title h-7, description h-4, optional icon button h-9, primary action h-11
-    const headerSkeletonWidths = skeletons
-      .map((s) => s.className.match(/\bw-(\d+)\b/)?.[1])
-      .filter((w): w is string => Boolean(w))
-    // title (w-40-ish) + description (w-72-ish) + at least one action button (w-40-ish)
-    expect(headerSkeletonWidths.length).toBeGreaterThanOrEqual(3)
+    // The dashboard's PageHeader uses `editorial` (font-display
+    // text-5xl ≈ 48px). Scope the assertion to the first
+    // `PageHeader`-shaped block (the first flex row), where the
+    // title is the leading Skeleton — distinguishing it from
+    // section-level h-7 headings deeper in the tree.
+    const pageHeader = container.querySelector(
+      "div.flex.flex-wrap.items-start.justify-between.gap-3"
+    )
+    expect(pageHeader).not.toBeNull()
+    const headerSkeletons = Array.from(
+      pageHeader!.querySelectorAll("[data-slot='skeleton']")
+    )
+    expect(headerSkeletons.length).toBeGreaterThanOrEqual(1)
+    const title = headerSkeletons[0]
+    // Editorial title height: h-12 or h-14 (≈ text-5xl font-display).
+    expect(title.className).toMatch(/\bh-(12|14|16|20)\b/)
+    // Width matches the legacy title width (w-40).
+    expect(title.className).toMatch(/\bw-40\b/)
   })
 
   it("renders the large hero value skeleton", () => {

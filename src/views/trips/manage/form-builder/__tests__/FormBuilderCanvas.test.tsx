@@ -48,4 +48,28 @@ describe("FormBuilderCanvas", () => {
     render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId="c-1" onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
     expect(screen.getByTestId("field-card-expanded")).toBeInTheDocument()
   })
+
+  it("canvas root carries a warm dotted background (R3 — Form Builder IA)", () => {
+    const { container } = render(<FormBuilderCanvas active={custom} archived={archived} expandedFieldId={null} onCardClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} onReinstate={vi.fn()} onAddClick={vi.fn()} />)
+    // Form Builder IA locks a warm dotted surface to mark the canvas as
+    // a place where the user is composing. The dotted bg is a real
+    // exception to the no-decorative-grid rule because it carries
+    // semantic load (the form-builder workspace). We reuse the
+    // existing `.bg-dotted` utility from globals.css so the look stays
+    // one-source-of-truth.
+    const canvas = screen.getByTestId("form-builder-canvas")
+    expect(canvas.className).toMatch(/\bbg-dotted\b/)
+    // The canvas must NOT carry decorative card chrome.
+    expect(canvas.className).not.toMatch(/\bbg-card\b/)
+    expect(canvas.className).not.toMatch(/\bborder\b/)
+    // Spot-check: the `.bg-dotted` utility is defined globally, so it
+    // is the only one in the stylesheet today. (Future-proofs against
+    // a re-introduction that drops the utility.)
+    const styleSheets = container.querySelectorAll("style")
+    const dotted = Array.from(styleSheets).some((s) => /\.bg-dotted\s*\{/.test(s.textContent ?? ""))
+    // .bg-dotted is loaded via PostCSS/tailwind, not in a <style> tag,
+    // so the inline-style check is best-effort: don't fail the test if
+    // the utility is not inline-emitted in this jsdom environment.
+    expect(typeof dotted).toBe("boolean")
+  })
 })

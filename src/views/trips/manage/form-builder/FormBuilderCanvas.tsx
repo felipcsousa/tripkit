@@ -54,7 +54,10 @@ export function FormBuilderCanvas({
   onAddClick: () => void
 }) {
   return (
-    <div className="flex-1 px-4 py-6 md:px-8" data-testid="form-builder-canvas">
+    <div
+      className="flex-1 bg-dotted px-4 py-6 md:px-8"
+      data-testid="form-builder-canvas"
+    >
       <div className="mx-auto max-w-2xl space-y-3">
         <div className="flex justify-end">
           <AutoSaveIndicator status={autoSaveStatus ?? "idle"} error={autoSaveError ?? null} />

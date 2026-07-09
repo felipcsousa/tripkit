@@ -63,13 +63,13 @@ export function MarkAsPaidDialog({
           <dl className="mt-3 rounded-md border border-border bg-surface-secondary p-3 text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Valor</dt>
-              <dd className="font-semibold tabular-nums text-foreground">
+              <dd className="font-mono font-semibold tabular-nums text-foreground">
                 {formatBRLFromCents(amountCents)}
               </dd>
             </div>
             <div className="mt-1 flex items-center justify-between">
               <dt className="text-muted-foreground">Data</dt>
-              <dd className="text-foreground">
+              <dd className="font-mono tabular-nums text-foreground">
                 {formatDate(paidAt.slice(0, 10))}
               </dd>
             </div>

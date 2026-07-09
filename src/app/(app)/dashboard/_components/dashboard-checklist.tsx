@@ -30,7 +30,7 @@ export function DashboardChecklist({ title, steps }: DashboardChecklistProps) {
               key={step.label}
               className={cn(
                 "flex items-center gap-4 border-t border-border-hairline py-3.5",
-                isActive && "-ml-3 bg-primary/10 pl-3"
+                isActive && "-ml-3 bg-muted pl-3"
               )}
             >
               <span

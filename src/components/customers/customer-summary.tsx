@@ -1,6 +1,13 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { formatDate } from "@/lib/format"
+import {
+  directoryMobileItemClassName,
+  directoryTableRowClassName,
+} from "@/components/ui/directory-table"
+import { MonoText } from "@/components/ui/mono-text"
+import { cn } from "@/lib/utils"
+import { TRAVELERS_DIRECTORY_GRID } from "./travelers-directory-columns"
 import { CustomerStatusBadge } from "./customer-status-badge"
 import type { CustomerListView } from "./customer-summary-adapters"
 
@@ -24,7 +31,7 @@ function ListRow({ customer }: { customer: CustomerListView }) {
   return (
     <div
       role="row"
-      className="grid grid-cols-[1.5fr_1.4fr_auto_auto_auto] items-center gap-3 rounded-md px-4 py-3 transition-colors hover:bg-row-hover focus-within:bg-row-hover"
+      className={cn(directoryTableRowClassName, TRAVELERS_DIRECTORY_GRID)}
     >
       <div role="cell" className="flex items-center gap-3">
         <Avatar initial={customer.avatarInitial} />
@@ -38,11 +45,15 @@ function ListRow({ customer }: { customer: CustomerListView }) {
       <div role="cell" className="truncate text-muted-foreground">
         {customer.email}
       </div>
-      <div role="cell" className="text-right tabular-nums">
-        {customer.submissionsCount}
+      <div role="cell" className="text-right">
+        <MonoText>{customer.submissionsCount}</MonoText>
       </div>
-      <div role="cell" className="text-right tabular-nums text-muted-foreground">
-        {customer.lastActivityAt ? formatDate(customer.lastActivityAt.substring(0, 10)) : "—"}
+      <div role="cell" className="text-right text-muted-foreground">
+        <MonoText>
+          {customer.lastActivityAt
+            ? formatDate(customer.lastActivityAt.substring(0, 10))
+            : "—"}
+        </MonoText>
       </div>
       <div role="cell">
         <CustomerStatusBadge status={customer.status} />
@@ -56,7 +67,7 @@ function MobileCard({ customer }: { customer: CustomerListView }) {
     <Link
       href={customer.href}
       aria-label={customer.fullName}
-      className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={directoryMobileItemClassName}
     >
       <Avatar initial={customer.avatarInitial} />
       <div className="min-w-0 flex-1">
@@ -66,12 +77,12 @@ function MobileCard({ customer }: { customer: CustomerListView }) {
         </div>
         <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
           <span className="truncate">{customer.email}</span>
-          <span>
+          <MonoText className="text-xs text-muted-foreground">
             {customer.submissionsCount} viagens · última em{" "}
             {customer.lastActivityAt
               ? formatDate(customer.lastActivityAt.substring(0, 10))
               : "—"}
-          </span>
+          </MonoText>
         </div>
       </div>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

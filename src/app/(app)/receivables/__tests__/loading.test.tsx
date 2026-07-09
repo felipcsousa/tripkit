@@ -21,14 +21,19 @@ describe("ReceivablesLoading — mirrors ReceivablesPage + ReceivablesSkeleton",
     }
   })
 
-  it("renders a PageHeader-shaped block (title + description)", () => {
+  it("renders an editorial-tall PageHeader title skeleton (h-12+)", () => {
     const { container } = render(<ReceivablesLoading />)
     const skeletons = getSkeletons(container)
-    // PageHeader has title (h-7 wider) + description (h-4 wider).
-    const titleSkeleton = skeletons.filter(
-      (s) => /\bh-7\b/.test(s.className) && /\bw-(40|48)\b/.test(s.className)
-    )
-    expect(titleSkeleton.length).toBeGreaterThanOrEqual(1)
+    // The receivables PageHeader uses `editorial` (font-display
+    // text-5xl ≈ 48px). The title is the leading Skeleton of the
+    // first block — distinguishing it from hero value skeletons
+    // (`h-7 w-40`) inside `ReceivablesSkeleton` further down.
+    expect(skeletons.length).toBeGreaterThanOrEqual(1)
+    const title = skeletons[0]
+    // Editorial title height: h-12 or h-14 (≈ text-5xl font-display).
+    expect(title.className).toMatch(/\bh-(12|14|16|20)\b/)
+    expect(title.className).toMatch(/\bw-40\b/)
+    // Description skeleton remains a thin label (h-4, wider).
     const descriptionSkeleton = skeletons.filter(
       (s) => /\bh-4\b/.test(s.className) && /\bw-72\b/.test(s.className)
     )

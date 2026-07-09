@@ -55,7 +55,7 @@ export function DashboardHeroMetric({
       <div className="flex flex-col gap-6 pt-2">
         {supportingStats.map((stat) => (
           <div key={stat.label}>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="text-sm font-medium text-muted-foreground">
               {stat.label}
             </div>
             <div className="font-mono mt-1 text-3xl font-medium">{stat.value}</div>

@@ -63,4 +63,34 @@ describe("NewTripLoading — mirrors NewTripPage + CreateTripForm", () => {
     const withShadow = container.querySelectorAll("[class*='shadow-']")
     expect(withShadow).toHaveLength(0)
   })
+
+  it("does not wrap the form in a rounded bordered card shell (R3 — flat product surface)", () => {
+    const { container } = render(<NewTripLoading />)
+    // The legacy loading wrapped the form fields in a single
+    // `rounded-2xl border border-border bg-card p-5 md:p-6` shell.
+    // design.md: hairline-not-cardwall — the loading skeleton must
+    // mirror the live flat-form layout, not the rounded card.
+    const cardShell = container.querySelector(".rounded-2xl.border.border-border.bg-card")
+    expect(cardShell).toBeNull()
+    // Tighter form container check: the form rows must NOT be wrapped
+    // in any class chain that combines `rounded-*` + `border` + `bg-card`.
+    const roundedCardwalls = container.querySelectorAll("[class*='rounded-'][class*='border'][class*='bg-card']")
+    expect(roundedCardwalls).toHaveLength(0)
+  })
+
+  it("renders a PageHeader-shaped header block (R3 — PageHeader mirror)", () => {
+    const { container } = render(<NewTripLoading />)
+    const skeletons = getSkeletons(container)
+    // PageHeader mirror: H1 chrome (h-7) + description (h-4 wider).
+    // Widths match the live `Criar viagem` H1 (h-7 w-36) and
+    // description (h-4 w-80).
+    const titleSkeletons = skeletons.filter(
+      (s) => /\bh-7\b/.test(s.className) && /\bw-36\b/.test(s.className)
+    )
+    expect(titleSkeletons.length).toBeGreaterThanOrEqual(1)
+    const descriptionSkeletons = skeletons.filter(
+      (s) => /\bh-4\b/.test(s.className) && /\bw-80\b/.test(s.className)
+    )
+    expect(descriptionSkeletons.length).toBeGreaterThanOrEqual(1)
+  })
 })

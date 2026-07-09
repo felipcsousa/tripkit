@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest"
 import { render, cleanup } from "@testing-library/react"
-import type { TripGroupStatus } from "@/domains/trips"
 import { TripSummaryTab } from "../trip-summary-tab"
 
 afterEach(() => cleanup())
@@ -92,10 +91,7 @@ describe("TripSummaryTab", () => {
 })
 
 describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)", () => {
-  // The locked eyebrow class for this screen uses text-[10px] (the
-  // hero metric tier) instead of [11px] (the form tier elsewhere).
-  // We count elements that carry all the marker tokens so the
-  // assertion targets the post-fix contract precisely.
+  // Locked tracked-eyebrow class = text-[10px] hero tier.
   const trackedEyebrowTokens = [
     "text-[10px]",
     "font-semibold",
@@ -116,18 +112,9 @@ describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)"
 
   it("keeps exactly one tracked eyebrow on the screen (the hero metric label)", () => {
     const { container } = render(<TripSummaryTab {...props} />)
-    // INTENTIONAL SCREEN-WIDE LOCK: this assertion intentionally
-    // pins the count of tracked eyebrows across the whole rendered
-    // TripSummaryTab to exactly 1 (the Ocupação hero-metric label).
-    // Pre-fix: 3 tracked eyebrows (Ocupação + Receita confirmada +
-    // Link público). Post-fix: 1 (only "Ocupação" keeps the
-    // tracked class; the right-rail labels are Manrope group
-    // labels per the slice 5.3 plan). If a future surface re-adds
-    // a tracked eyebrow to this screen (or drops the Ocupação
-    // one), this test must turn red — the slice-5 dedupe contract
-    // is "at most one tracked eyebrow per logical section / per
-    // screen surface", and this test is the screen-level
-    // regression guard.
+    // Screen-wide lock: at most one tracked eyebrow (the Ocupação label).
+    // If a future surface re-adds one (or the Ocupação one is dropped),
+    // this test must turn red.
     expect(countTrackedEyebrows(container)).toBe(1)
   })
 
@@ -173,5 +160,40 @@ describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)"
     expect(cn).toContain("text-sm")
     expect(cn).toContain("font-medium")
     expect(cn).toContain("text-muted-foreground")
+  })
+})
+
+describe("TripSummaryTab — yellow scarcity / single Publish CTA (R2)", () => {
+  // Passport Yellow Rule (docs/design.md): exactly ONE yellow Publish
+  // CTA across header/body. The header already owns it; body duplicate
+  // and reactive "Compartilhar link público" must be outline/dark.
+  const yellowToken = /\bbg-primary\b/
+
+  function findAnchorByText(container: HTMLElement, text: string): HTMLAnchorElement | undefined {
+    return Array.from(container.querySelectorAll("a")).find(
+      (a) => a.textContent?.trim() === text,
+    )
+  }
+
+  it("body draft publish CTA is NOT the default yellow variant", () => {
+    const { container } = render(<TripSummaryTab {...props} status="draft" />)
+    const anchor = findAnchorByText(container, "Publicar viagem")
+    expect(anchor).toBeTruthy()
+    const cn = String(anchor?.className ?? "")
+    expect(cn).not.toMatch(yellowToken)
+    const isOutline = cn.includes("border-border") || cn.includes("border-input")
+    const isDark = cn.includes("bg-foreground")
+    expect(isOutline || isDark).toBe(true)
+  })
+
+  it("'Compartilhar link público' button is outline/dark, not the default yellow", () => {
+    const { container } = render(<TripSummaryTab {...props} status="capturing" />)
+    const anchor = findAnchorByText(container, "Compartilhar link público")
+    expect(anchor).toBeTruthy()
+    const cn = String(anchor?.className ?? "")
+    expect(cn).not.toMatch(yellowToken)
+    const isOutline = cn.includes("border-border") || cn.includes("border-input")
+    const isDark = cn.includes("bg-foreground")
+    expect(isOutline || isDark).toBe(true)
   })
 })

@@ -110,4 +110,13 @@ describe("<CustomerTripsPanel />", () => {
     const { container } = render(<CustomerTripsPanel model={{ ...baseView, trips: [] }} />)
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  describe("empty state — no nested dashed-border card", () => {
+    it("empty trips state does not render a nested dashed-border card", () => {
+      const { container } = render(
+        <CustomerTripsPanel model={{ ...baseView, trips: [] }} />,
+      )
+      expect(container.querySelector(".border-dashed")).toBeNull()
+    })
+  })
 })

@@ -93,3 +93,28 @@ describe("TerminalTransitionConfirmationSheet", () => {
     expect((screen.getByLabelText(/valor fechado/i) as HTMLInputElement).value).toBe("")
   })
 })
+
+describe("TerminalTransitionConfirmationSheet — mono rule (docs/design.md §3)", () => {
+  it("renders the live preview of the closed amount in a font-mono tabular-nums element", async () => {
+    const user = userEvent.setup()
+    render(
+      <TerminalTransitionConfirmationSheet
+        open
+        targetStatus="won"
+        subjectLabel="Maria Silva"
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+
+    await user.clear(screen.getByLabelText(/valor fechado/i))
+    await user.type(screen.getByLabelText(/valor fechado/i), "1500")
+
+    // Preview appears once a non-zero value is typed
+    const preview = screen.getByText(/R\$\s*1\.500,00/)
+    const wrapper = preview.closest("p")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("font-mono")
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+})

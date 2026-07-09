@@ -65,7 +65,7 @@ describe("SubmissionsDrawer — eyebrow dedupe (docs/design.md §6 Don't)", () =
     return count
   }
 
-  it("renders at most one tracked eyebrow inside the answers logical section", async () => {
+  it("renders the answers section heading as a Manrope group label (no tracked eyebrow, no Fraunces headline)", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -96,12 +96,21 @@ describe("SubmissionsDrawer — eyebrow dedupe (docs/design.md §6 Don't)", () =
       "[data-testid='submissions-drawer-answers-section']"
     )
     expect(section).not.toBeNull()
-    // Post-fix contract: the "Respostas" section keeps its tracked
-    // eyebrow (form-field group label per docs/design.md §5) and the
-    // section has no Fraunces Headline (the tracked eyebrow is the
-    // role label).
-    expect(countTrackedEyebrows(section)).toBe(1)
+    // G3 contract: drawer section chrome uses the Manrope group label
+    // (`text-sm font-medium text-muted-foreground`) instead of the
+    // tracked uppercase eyebrow. The "Respostas" heading is grouped
+    // field chrome, not an editorial title — Fraunces Headline role
+    // stays reserved for editorial h2s.
+    expect(countTrackedEyebrows(section)).toBe(0)
     expect(section?.querySelector("h3.font-display")).toBeNull()
+    const heading = section?.querySelector("h3")
+    expect(heading?.textContent).toBe("Respostas")
+    const hcn = String(heading?.className ?? "")
+    expect(hcn).toContain("text-sm")
+    expect(hcn).toContain("font-medium")
+    expect(hcn).toContain("text-muted-foreground")
+    expect(hcn).not.toContain("uppercase")
+    expect(hcn).not.toContain("tracking-[0.2em]")
   })
 
   it("renders the others section heading as a Manrope group label (not tracked, not Fraunces)", async () => {

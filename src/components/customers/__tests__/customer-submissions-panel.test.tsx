@@ -137,4 +137,13 @@ describe("<CustomerSubmissionsPanel />", () => {
     const { container } = render(<CustomerSubmissionsPanel model={baseView} />)
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  describe("empty state — no nested dashed-border card", () => {
+    it("empty submissions state does not render a nested dashed-border card", () => {
+      const { container } = render(
+        <CustomerSubmissionsPanel model={baseView} />,
+      )
+      expect(container.querySelector(".border-dashed")).toBeNull()
+    })
+  })
 })

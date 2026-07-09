@@ -37,10 +37,14 @@ describe("FormBuilderFieldCard", () => {
     expect(screen.getByText("Email")).toBeInTheDocument()
   })
 
-  it("uses the default border on the expanded (active) card and stays flat at rest", () => {
+  it("uses a hairline + warm tint on the expanded (active) card and stays flat at rest", () => {
+    // R3: the expanded card drops the old `rounded-xl border bg-card p-5`
+    // cardwall. It now reads as an active hairline section: hairline
+    // border on top + bottom and a subtle warm-muted tint. Still flat
+    // (no shadow) and never yellow (no border-primary).
     render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
     const card = screen.getByTestId("field-card-expanded")
-    expect(card.className).toMatch(/\bborder-border\b/)
+    expect(card.className).toMatch(/border-border-hairline/)
     expect(card.className).not.toMatch(/\bborder-primary\b/)
     expect(card.className).not.toMatch(/\bshadow-/)
   })
@@ -93,11 +97,25 @@ describe("FormBuilderFieldCard", () => {
       expect(card.className).not.toMatch(/hover:border-primary/)
     })
 
-    it("expanded: uses a single Panel (rounded card with bg-card)", () => {
+    it("expanded: uses hairline + warm tint, not the old cardwall (R3 — tightened cardwall)", () => {
+      // R3 tightened the expanded card to read as a section (hairline
+      // top + bottom + warm-muted tint) rather than a Panel (rounded
+      // card with paper bg). This is the regression guard.
       render(<FormBuilderFieldCard field={field} expanded onClick={vi.fn()} onPatch={vi.fn()} onDone={vi.fn()} onArchive={vi.fn()} />)
       const card = screen.getByTestId("field-card-expanded")
-      expect(card.className).toMatch(/rounded-xl/)
-      expect(card.className).toMatch(/bg-card/)
+      // No cardwall chrome.
+      expect(card.className).not.toMatch(/\brounded-xl\b/)
+      expect(card.className).not.toMatch(/\brounded-lg\b/)
+      expect(card.className).not.toMatch(/\bbg-card\b/)
+      // Hairline (top + bottom) + warm-muted tint.
+      expect(card.className).toMatch(/border-y/)
+      expect(card.className).toMatch(/border-border-hairline/)
+      expect(card.className).toMatch(/bg-muted/)
+      // Tighter padding than the old p-5 (20px). Either `p-4` (16px) or
+      // `py-4` (16px) / `px-3` (12px) is acceptable; we just require
+      // it to be tighter than the old p-5 by at least one step.
+      expect(card.className).not.toMatch(/\bp-5\b/)
+      expect(card.className).not.toMatch(/\bp-6\b/)
     })
   })
 })

@@ -19,3 +19,32 @@ describe("MarkAsPaidDialog action verb", () => {
     expect(screen.queryByRole("button", { name: /^confirmar$/i })).not.toBeInTheDocument()
   })
 })
+
+describe("MarkAsPaidDialog — mono rule (docs/design.md §3)", () => {
+  it("wraps the Valor amount in a font-mono tabular-nums element", () => {
+    render(<MarkAsPaidDialog {...baseProps} />)
+    // BaseUI Sheet renders the content twice (visible + inert
+    // portal), so the amount appears in more than one <dd>. Assert
+    // every match is mono-wrapped.
+    const amounts = screen.getAllByText(/R\$\s*500,00/)
+    expect(amounts.length).toBeGreaterThan(0)
+    for (const amount of amounts) {
+      const wrapper = amount.closest("dd")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("font-mono")
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+
+  it("wraps the paid date in a font-mono tabular-nums element", () => {
+    render(<MarkAsPaidDialog {...baseProps} />)
+    const dates = screen.getAllByText("27 jun")
+    expect(dates.length).toBeGreaterThan(0)
+    for (const date of dates) {
+      const wrapper = date.closest("dd")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("font-mono")
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+})

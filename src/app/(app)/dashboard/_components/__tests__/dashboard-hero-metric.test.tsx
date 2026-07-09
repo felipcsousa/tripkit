@@ -56,3 +56,51 @@ describe("DashboardHeroMetric", () => {
     expect(valueContainer.className).not.toContain("text-muted-foreground")
   })
 })
+
+// R2: supporting stat labels demote to Manrope group label; HeroMetric keeps the eyebrow.
+describe("DashboardHeroMetric — supporting stat label class contract (R2)", () => {
+  const trackedEyebrowTokens = [
+    "text-[10px]",
+    "uppercase",
+    "tracking-[0.2em]",
+  ] as const
+  const groupLabelTokens = ["text-sm", "font-medium", "text-muted-foreground"] as const
+
+  function findLabelByText(container: HTMLElement, text: string): HTMLElement | undefined {
+    return Array.from(container.querySelectorAll("div")).find(
+      (el) => el.textContent?.trim() === text,
+    )
+  }
+
+  for (const statLabel of ["Conversão 30d", "Novos interessados"]) {
+    it(`'${statLabel}' label uses the Manrope group label class (text-sm font-medium text-muted-foreground)`, () => {
+      const { container } = render(<DashboardHeroMetric {...props} />)
+      const label = findLabelByText(container, statLabel)
+      expect(label).not.toBeNull()
+      const cn = String(label?.className ?? "")
+      for (const tok of groupLabelTokens) {
+        expect(cn).toContain(tok)
+      }
+    })
+
+    it(`'${statLabel}' label does NOT use tracked eyebrow tokens`, () => {
+      const { container } = render(<DashboardHeroMetric {...props} />)
+      const label = findLabelByText(container, statLabel)
+      expect(label).not.toBeNull()
+      const cn = String(label?.className ?? "")
+      for (const tok of trackedEyebrowTokens) {
+        expect(cn).not.toContain(tok)
+      }
+    })
+  }
+
+  it("HeroMetric label keeps the tracked eyebrow (screen-wide lock: one eyebrow only)", () => {
+    const { container } = render(<DashboardHeroMetric {...props} />)
+    const heroLabel = findLabelByText(container, "A receber este mês")
+    expect(heroLabel).not.toBeNull()
+    const cn = String(heroLabel?.className ?? "")
+    expect(cn).toContain("text-[10px]")
+    expect(cn).toContain("uppercase")
+    expect(cn).toContain("tracking-[0.2em]")
+  })
+})

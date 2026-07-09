@@ -34,7 +34,14 @@ export function FormBuilderFieldCard({
         data-testid="field-card-expanded"
         data-field-id={field.id}
         data-sort-order={field.sort_order}
-        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 rounded-xl border border-border bg-card p-5"
+        // R3: drop the old `rounded-xl border bg-card p-5` cardwall.
+        // The expanded card now reads as an active hairline section:
+        // top + bottom hairlines (border-y border-border-hairline) +
+        // a subtle warm-muted tint (bg-muted/40) for clear focus
+        // affordance, and tighter padding (p-4, was p-5). No shadow,
+        // no rounded corners, no paper card — the editor is part of
+        // the canvas, not a box on top of it.
+        className="animate-in fade-in-0 slide-in-from-top-2 duration-200 border-y border-border-hairline bg-muted/40 p-4"
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

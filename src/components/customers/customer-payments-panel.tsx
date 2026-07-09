@@ -1,10 +1,12 @@
 "use client"
 
 import { useState, useId } from "react"
-import { Panel } from "@/components/ui/panel"
 import { PanelActionLink } from "@/components/ui/panel-action-link"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { MonoText } from "@/components/ui/mono-text"
 import { formatBRLFromCents, formatDate } from "@/lib/format"
+import { CustomerPanelHeader } from "./customer-panel-header"
 import type { CustomerDetail360ViewModel } from "./customer-detail-adapters"
 import type { InstallmentListItem } from "@/domains/payments/schemas/installment"
 
@@ -15,20 +17,16 @@ interface CustomerPaymentsPanelProps {
 function KpiChip({
   label,
   cents,
-  display,
 }: {
   label: string
   cents: number
-  display?: string
 }) {
   return (
-    <div className="flex flex-col items-end">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span className="text-sm font-semibold tabular-nums">
-        {display ?? formatBRLFromCents(cents)}
-      </span>
+    <div className="flex flex-col">
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      <MonoText className="mt-0.5 text-sm font-semibold text-foreground">
+        {formatBRLFromCents(cents)}
+      </MonoText>
     </div>
   )
 }
@@ -44,52 +42,57 @@ export function CustomerPaymentsPanel({ model }: CustomerPaymentsPanelProps) {
     items.length > 0
 
   return (
-    <Panel
-      title="Pagamentos"
-      action={
-        <PanelActionLink href={`/receivables?traveler=${model.customer.id}`}>
-          Ver recebíveis
-        </PanelActionLink>
-      }
+    <section
+      aria-label="Pagamentos"
+      className="border-t border-border-hairline pt-6 md:pt-8"
     >
+      <CustomerPanelHeader
+        title="Pagamentos"
+        counter={`${items.length} ${items.length === 1 ? "parcela" : "parcelas"}`}
+        action={
+          <PanelActionLink href={`/receivables?traveler=${model.customer.id}`}>
+            Ver recebíveis
+          </PanelActionLink>
+        }
+      />
       {hasFinancialActivity && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <KpiChip label="A receber" cents={model.stats.unpaidAmountCents} />
-            <KpiChip
-              label="Em atraso"
-              cents={overdueAmountCents}
-              display={overdueAmountCents === 0 ? "—" : undefined}
-            />
-            <KpiChip label="Recebido" cents={model.stats.lifetimeRevenueCents} />
-          </div>
+        <div
+          role="group"
+          aria-label="Indicadores financeiros"
+          className="mt-5 flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-border-subtle pt-4"
+        >
+          <KpiChip label="A receber" cents={model.stats.unpaidAmountCents} />
+          <KpiChip label="Em atraso" cents={overdueAmountCents} />
+          <KpiChip label="Recebido" cents={model.stats.lifetimeRevenueCents} />
           {overdueCount > 0 && (
-            <Badge variant="destructive" aria-label={`${overdueCount} parcelas em atraso`}>
-              {overdueCount} em atraso
-            </Badge>
+            <div className="ml-auto self-center">
+              <Badge variant="destructive" aria-label={`${overdueCount} parcelas em atraso`}>
+                <span className="font-mono">{overdueCount}</span> em atraso
+              </Badge>
+            </div>
           )}
         </div>
       )}
-      {items.length === 0 ? (
-        <p className="py-2 text-sm text-muted-foreground">
-          {hasFinancialActivity
-            ? "Nenhuma parcela pendente."
-            : "Sem pagamentos registrados."}
-        </p>
-      ) : (
-        <div className="space-y-4">
-          {next && <NextInstallmentCard installment={next} />}
-          {/* Skip index 0: it's already rendered as the "Próxima parcela" card above.
-              Slicing from 1 keeps the list to a max of 4 rows on desktop. */}
-          <InstallmentsList installments={items.slice(1, 5)} />
-        </div>
-      )}
-      {model.hasMoreInstallments && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Mostrando as mais recentes
-        </p>
-      )}
-    </Panel>
+      <div className="mt-5">
+        {items.length === 0 ? (
+          <p className="font-mono text-sm text-muted-foreground">
+            {hasFinancialActivity
+              ? "Nenhuma parcela pendente."
+              : "Sem pagamentos registrados."}
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {next && <NextInstallmentCard installment={next} />}
+            <InstallmentsList installments={items.slice(1, 5)} />
+          </div>
+        )}
+        {model.hasMoreInstallments && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            Mostrando as mais recentes
+          </p>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -97,14 +100,16 @@ function NextInstallmentCard({ installment }: { installment: InstallmentListItem
   return (
     <section
       aria-labelledby="next-installment-title"
-      className="rounded-xl border border-border bg-surface-secondary p-4"
+      className="rounded-lg bg-warm-muted p-4"
     >
-      <p id="next-installment-title" className="text-xs uppercase tracking-wide text-muted-foreground">
+      <p id="next-installment-title" className="text-sm font-medium text-muted-foreground">
         Próxima parcela
       </p>
       <div className="mt-1 flex items-center justify-between gap-3">
-        <span className="text-base font-semibold tabular-nums">{formatBRLFromCents(installment.amountCents)}</span>
-        <span className="text-sm text-muted-foreground">
+        <span className="font-mono text-base font-semibold text-foreground">
+          {formatBRLFromCents(installment.amountCents)}
+        </span>
+        <span className="font-mono text-sm text-muted-foreground">
           vence em {formatDate(installment.dueDate)}
         </span>
       </div>
@@ -124,26 +129,30 @@ function InstallmentsList({ installments }: { installments: InstallmentListItem[
         {visible.map((i) => (
           <li
             key={i.id}
-            className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-border-subtle px-3 py-2 text-sm md:min-h-0"
+            className="flex min-h-11 items-center justify-between gap-2 border-b border-border-subtle px-1 py-2 text-sm md:min-h-0"
           >
             <span className="truncate">{i.tripName}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="font-mono text-xs text-muted-foreground">
               {formatDate(i.dueDate)}
             </span>
-            <span className="text-sm font-semibold tabular-nums">{formatBRLFromCents(i.amountCents)}</span>
+            <span className="font-mono text-sm font-semibold text-foreground">
+              {formatBRLFromCents(i.amountCents)}
+            </span>
           </li>
         ))}
       </ul>
       {installments.length > 3 && (
-        <button
+        <Button
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-controls={listId}
-          className="flex min-h-11 items-center rounded-sm px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 md:min-h-9"
         >
           {expanded ? "Ocultar histórico" : "Ver histórico"}
-        </button>
+        </Button>
       )}
     </div>
   )

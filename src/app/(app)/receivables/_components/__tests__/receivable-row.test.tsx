@@ -59,3 +59,22 @@ describe("ReceivableRow — BRL units", () => {
     expect(screen.queryByText(/R\$\s*15,00/)).not.toBeInTheDocument()
   })
 })
+
+describe("ReceivableRow — table: status vs action cells", () => {
+  it("keeps the status badge and pay action in separate cells", () => {
+    const { container } = render(
+      <ReceivableRow receivable={mkReceivable()} variant="table" />,
+    )
+    const cells = container.querySelectorAll('[role="cell"]')
+    expect(cells.length).toBe(6)
+    const statusCell = cells[4]!
+    const actionCell = cells[5]!
+    expect(statusCell.textContent).toMatch(/Pendente/)
+    expect(
+      statusCell.querySelector('[data-testid="mark-as-paid-stub"]'),
+    ).toBeNull()
+    expect(
+      actionCell.querySelector('[data-testid="mark-as-paid-stub"]'),
+    ).not.toBeNull()
+  })
+})

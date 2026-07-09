@@ -105,4 +105,30 @@ describe("<CustomerSummary />", () => {
     )
     expect(screen.queryByText(/última em —/)).not.toBeInTheDocument()
   })
+
+  describe("Mono Rule — list-row numerics use font-mono", () => {
+    it("the list-row submissions count cell uses font-mono", () => {
+      render(
+        <CustomerSummary
+          customer={toCustomerListViewFromCustomerView(base)}
+          variant="list-row"
+        />,
+      )
+      const count = screen.getByText("3")
+      expect(count).toBeInTheDocument()
+      expect(count.className).toContain("font-mono")
+    })
+
+    it("the list-row 'última viagem' date cell uses font-mono", () => {
+      render(
+        <CustomerSummary
+          customer={toCustomerListViewFromCustomerView(base)}
+          variant="list-row"
+        />,
+      )
+      const date = screen.getByText(/10.*jun/i)
+      expect(date).toBeInTheDocument()
+      expect(date.className).toContain("font-mono")
+    })
+  })
 })

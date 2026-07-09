@@ -31,7 +31,7 @@ export function WhatsAppButton({
 
   return (
     <Button
-      variant="default"
+      variant="dark"
       className={resolvedClassName}
       render={
         <a

@@ -34,7 +34,6 @@ export type TripSummaryTabProps = {
 }
 
 export function TripSummaryTab({
-  tripName,
   destination,
   statusLabel,
   status,
@@ -167,12 +166,18 @@ export function TripSummaryTab({
         <div>
           <div className="flex flex-wrap gap-2.5">
             {status === "draft" && (
-              <Button render={<Link href={`${publicHref}/../../settings`} />}>
+              <Button
+                variant="outline"
+                render={<Link href={`${publicHref}/../../settings`} />}
+              >
                 Publicar viagem
               </Button>
             )}
             {canShareLink && (
-              <Button render={<Link href={publicHref} />}>
+              <Button
+                variant="outline"
+                render={<Link href={publicHref} />}
+              >
                 Compartilhar link público
               </Button>
             )}

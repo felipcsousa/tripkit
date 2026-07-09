@@ -1,19 +1,23 @@
 import type { ReceivableView } from "@/domains/payments"
+import { DirectoryMobileStack } from "@/components/ui/directory-table"
 import { ReceivableRow } from "./receivable-row"
 
 interface CardsProps {
   receivables: ReceivableView[]
 }
 
-/** Mobile card layout (one card per receivable). */
+/** Mobile hairline stack (same family as trips/travelers mobile). */
 export function ReceivablesCards({ receivables }: CardsProps) {
   return (
-    <div className="space-y-3 md:hidden">
+    <DirectoryMobileStack>
       {receivables.map((r) => (
-        <div key={r.id} className="rounded-xl border border-border bg-card p-4">
+        <div
+          key={r.id}
+          className="border-t border-border-hairline first:border-t-0"
+        >
           <ReceivableRow receivable={r} />
         </div>
       ))}
-    </div>
+    </DirectoryMobileStack>
   )
 }

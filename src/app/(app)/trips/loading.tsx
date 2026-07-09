@@ -6,14 +6,16 @@ import { Skeleton } from "@/components/ui/skeleton"
  * Mirrors `trips/page.tsx` + `views/trips/list/TripsList.tsx`
  * block-by-block:
  *  1. `PageHeader` (title + description + primary action)
- *  2. Desktop list container — `overflow-hidden rounded-lg border
- *     border-border bg-card` wrapping:
+ *  2. Mobile card stack — `space-y-3 md:hidden` wrapping 3
+ *     mobile-card-shaped rows (avatar + name + destination/date),
+ *     matching `TripSummary variant="mobile-card"`.
+ *  3. Desktop list container — `hidden ... md:block` wrapping:
  *     - a column-header skeleton row (Nome · Destino · Datas ·
  *       Status · Vagas · Valor)
  *     - 3 list-row-shaped trip rows, hairline-separated
  *
- * The rounded-full skeletons in each row are per-row status-badge
- * placeholders, not a filter chip row.
+ * The rounded-full skeletons in each desktop row are per-row
+ * status-badge placeholders, not a filter chip row.
  *
  * Every `Skeleton` carries `data-skeleton="block"` via the
  * primitive's default (see `src/components/ui/skeleton.tsx`).
@@ -28,6 +30,27 @@ export default function TripsLoading() {
           <Skeleton className="h-4 w-64" />
         </div>
         <Skeleton className="h-11 w-36 rounded-lg" />
+      </div>
+
+      {/* Mobile card stack — mirrors TripsList's
+          `<div className="space-y-3 md:hidden">` outer wrapper
+          holding 3 `TripSummary variant="mobile-card"` rows. Each
+          mobile card is a flat rounded-xl/border/bg-card surface
+          (no shadow) with an avatar, a title line, and a destination
+          + dates sub-block. */}
+      <div className="space-y-3 md:hidden">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"
+          >
+            <Skeleton className="size-10 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Desktop list container — mirrors TripsList's actual

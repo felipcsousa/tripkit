@@ -41,15 +41,16 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
         </div>
 
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold tracking-tight truncate text-balance">{fullName}</h2>
+          <h2 className="font-display text-xl font-normal tracking-tight truncate text-balance">{fullName}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground truncate">{email}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
             <span className={`font-medium ${isStale ? "text-destructive" : "text-muted-foreground"}`}>
-              {statusLabel(currentStatus)} {formatRelativeTime(statusSince)}
+              {statusLabel(currentStatus)}{" "}
+              <span className="font-mono">{formatRelativeTime(statusSince)}</span>
             </span>
             <span className="text-border-subtle">·</span>
             <span className="text-muted-foreground">
-              manifestou {formatRelativeTime(submittedAt)}
+              manifestou <span className="font-mono">{formatRelativeTime(submittedAt)}</span>
             </span>
             {source === "manual" && (
               <>

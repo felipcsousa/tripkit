@@ -23,7 +23,9 @@ export default function DashboardLoading() {
       {/* PageHeader */}
       <div className="flex flex-wrap items-start justify-between gap-3 md:gap-4">
         <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-7 w-40" />
+          {/* Editorial title (font-display text-5xl ≈ 48px). Mirrors
+              the live `PageHeader editorial` H1 height. */}
+          <Skeleton className="h-12 w-40" />
           <Skeleton className="h-4 w-72" />
         </div>
         <div className="flex items-center gap-2">

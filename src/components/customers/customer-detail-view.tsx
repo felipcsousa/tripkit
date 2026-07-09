@@ -16,6 +16,7 @@ export function CustomerDetailView({ model }: { model: CustomerDetail360ViewMode
   return (
     <div className="space-y-4 pb-24 md:space-y-6 md:pb-0">
       <PageHeader
+        editorial
         title={
           <span className="flex flex-wrap items-baseline gap-2">
             <span>{customer.fullName}</span>

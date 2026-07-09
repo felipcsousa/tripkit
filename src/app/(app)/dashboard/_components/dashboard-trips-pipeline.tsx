@@ -1,16 +1,7 @@
 import Link from "next/link"
+import { TripSummary } from "@/components/trips/trip-summary"
+import type { TripSummaryView } from "@/components/trips/trip-summary-adapters"
 import { cn } from "@/lib/utils"
-
-export type TripRow = {
-  id: string
-  name: string
-  destination: string
-  departureDate: string
-  slotsTotal: number
-  slotsFilled: number
-  revenue: number
-  statusLabel: string
-}
 
 export type PipelineBar = {
   label: string
@@ -21,10 +12,14 @@ export type PipelineBar = {
 }
 
 type DashboardTripsPipelineProps = {
-  trips: TripRow[]
+  trips: TripSummaryView[]
   pipeline: PipelineBar[]
 }
 
+/**
+ * Dashboard "Suas viagens" uses the shared TripSummary (dashboard-row)
+ * so trip entity chrome matches /trips — AGENTS.md same-entity rule.
+ */
 export function DashboardTripsPipeline({
   trips,
   pipeline,
@@ -41,42 +36,15 @@ export function DashboardTripsPipeline({
             Ver todas →
           </Link>
         </div>
-        <div>
-          {trips.map((trip, i) => {
-            const letter = String.fromCharCode(65 + i)
-            const pct =
-              trip.slotsTotal > 0
-                ? Math.round((trip.slotsFilled / trip.slotsTotal) * 100)
-                : 0
-            return (
-              <Link
-                key={trip.id}
-                href={`/trips/${trip.id}`}
-                className="flex items-center justify-between border-t border-border-hairline py-4 first:border-t-0"
-              >
-                <div className="flex gap-3.5">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {letter}
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold">{trip.name}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {trip.destination} · {trip.slotsFilled}/{trip.slotsTotal}{" "}
-                      vagas · {trip.statusLabel}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-sm">
-                    R$ {trip.revenue.toLocaleString("pt-BR")}
-                  </div>
-                  <div className="font-mono text-xs text-muted-foreground">
-                    {pct}% ocupado
-                  </div>
-                </div>
-              </Link>
-            )
-          })}
+        <div className="border-t border-border-hairline">
+          {trips.map((trip) => (
+            <div
+              key={trip.id}
+              className="border-t border-border-hairline first:border-t-0"
+            >
+              <TripSummary trip={trip} variant="dashboard-row" />
+            </div>
+          ))}
         </div>
       </div>
       <div>
@@ -97,7 +65,7 @@ export function DashboardTripsPipeline({
                     "h-full",
                     bar.fillClass === "foreground" && "bg-foreground",
                     bar.fillClass === "terracota" && "bg-accent-terracota",
-                    bar.fillClass === "muted" && "bg-muted-foreground/40"
+                    bar.fillClass === "muted" && "bg-muted-foreground/40",
                   )}
                   style={{ width: `${bar.fillPercent}%` }}
                 />

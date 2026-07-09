@@ -217,8 +217,8 @@ describe("<CustomerPaymentsPanel />", () => {
     expect(screen.getAllByText(/R\$ 750,00/).length).toBeGreaterThanOrEqual(1)
   })
 
-  it("renders the 'Em atraso' chip with BRL 0,00 when overdueAmountCents is 0", () => {
-    render(
+  it("the 'Em atraso' KPI renders R$ 0,00 in font-mono when overdueAmountCents is 0 (no placeholder em-dash)", () => {
+    const { container } = render(
       <CustomerPaymentsPanel
         model={{
           ...baseView,
@@ -228,9 +228,120 @@ describe("<CustomerPaymentsPanel />", () => {
             overdueAmountCents: 0,
           },
         }}
-      />
+      />,
     )
-    expect(screen.getByText("Em atraso")).toBeInTheDocument()
-    expect(screen.getAllByText(/R\$ 0,00/).length).toBeGreaterThanOrEqual(1)
+    // Find the Em atraso KPI value via its label sibling — the KPI
+    // chip renders label + value as direct children of a flex-col
+    // div, so the value span is the next sibling of the label span.
+    const labelEl = Array.from(container.querySelectorAll("span")).find(
+      (el) => el.textContent === "Em atraso",
+    )
+    expect(labelEl).toBeDefined()
+    const valueEl = labelEl!.nextElementSibling as HTMLElement | null
+    expect(valueEl).not.toBeNull()
+    // Intl.NumberFormat emits a non-breaking space (U+00A0) in pt-BR;
+    // \s matches both regular space and NBSP.
+    expect(valueEl!.textContent ?? "").toMatch(/R\$\s*0,00/)
+    expect(valueEl!.className).toContain("font-mono")
+  })
+
+  describe("Mono Rule — KPIs and amounts use font-mono", () => {
+    it("the 'A receber' KPI value uses font-mono", () => {
+      render(
+        <CustomerPaymentsPanel
+          model={{
+            ...baseView,
+            stats: {
+              ...baseView.stats,
+              lifetimeRevenueCents: 0,
+              unpaidAmountCents: 120000,
+              overdueAmountCents: 0,
+              activeInstallmentsCount: 1,
+              overdueInstallmentsCount: 0,
+            },
+          }}
+        />,
+      )
+      const value = screen.getByText("R$ 1.200,00")
+      expect(value).toBeInTheDocument()
+      expect(value.className).toContain("font-mono")
+    })
+
+    it("the 'Recebido' KPI value uses font-mono", () => {
+      render(
+        <CustomerPaymentsPanel
+          model={{
+            ...baseView,
+            stats: {
+              ...baseView.stats,
+              lifetimeRevenueCents: 480000,
+              unpaidAmountCents: 0,
+              overdueAmountCents: 0,
+              activeInstallmentsCount: 0,
+              overdueInstallmentsCount: 0,
+            },
+          }}
+        />,
+      )
+      const value = screen.getByText("R$ 4.800,00")
+      expect(value).toBeInTheDocument()
+      expect(value.className).toContain("font-mono")
+    })
+
+    it("the lead-card amount uses font-mono", () => {
+      render(
+        <CustomerPaymentsPanel
+          model={{
+            ...baseView,
+            upcomingInstallments: [
+              {
+                id: "00000000-0000-4000-8000-000000000001",
+                tripGroupId: "00000000-0000-4000-8000-000000000099",
+                tripName: "Noronha",
+                paymentPlanId: "00000000-0000-4000-8000-0000000000aa",
+                position: 1,
+                dueDate: "2026-07-15",
+                amountCents: 50000,
+                effectiveStatus: "pending",
+                currency: "BRL",
+                paidAmountCents: null,
+                paidAt: null,
+              },
+            ],
+          }}
+        />,
+      )
+      const amount = screen.getByText("R$ 500,00")
+      expect(amount).toBeInTheDocument()
+      expect(amount.className).toContain("font-mono")
+    })
+
+    it("the lead-card due date uses font-mono", () => {
+      render(
+        <CustomerPaymentsPanel
+          model={{
+            ...baseView,
+            upcomingInstallments: [
+              {
+                id: "00000000-0000-4000-8000-000000000001",
+                tripGroupId: "00000000-0000-4000-8000-000000000099",
+                tripName: "Noronha",
+                paymentPlanId: "00000000-0000-4000-8000-0000000000aa",
+                position: 1,
+                dueDate: "2026-07-15",
+                amountCents: 50000,
+                effectiveStatus: "pending",
+                currency: "BRL",
+                paidAmountCents: null,
+                paidAt: null,
+              },
+            ],
+          }}
+        />,
+      )
+      const due = screen.getByText(/15.*jul/i)
+      expect(due).toBeInTheDocument()
+      expect(due.className).toContain("font-mono")
+    })
   })
 })

@@ -6,9 +6,7 @@ import {
   LayoutDashboard,
   Users,
   Wallet,
-  UserCircle,
   Contact,
-  DollarSign,
   Building2,
   LogOut,
   ChevronsUpDown,
@@ -44,7 +42,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
   const pathname = usePathname()
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-border bg-card md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-border bg-background md:flex">
       <Link
         href="/dashboard"
         className="flex h-[72px] items-center gap-2.5 px-6"

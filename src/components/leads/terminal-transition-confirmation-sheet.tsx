@@ -102,10 +102,10 @@ export function TerminalTransitionConfirmationSheet({
                 aria-label="Valor fechado"
                 aria-invalid={(touched && !wonValid) || undefined}
                 aria-describedby={touched && !wonValid ? "terminal-won-error" : undefined}
-                className="h-11 rounded-lg border border-input bg-card px-3.5 font-mono text-sm"
+                className="h-11 rounded-lg border border-input bg-card px-3.5 font-mono text-sm tabular-nums"
               />
               {closedCents > 0 && (
-                <p className="text-xs text-muted-foreground">R$ {fmtBRL(closedCents)}</p>
+                <p className="font-mono text-xs tabular-nums text-muted-foreground">R$ {fmtBRL(closedCents)}</p>
               )}
               {touched && !wonValid && (
                 <span id="terminal-won-error" role="alert" className="text-xs text-destructive">

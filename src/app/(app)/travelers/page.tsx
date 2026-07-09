@@ -28,9 +28,18 @@ export default async function ClientesPage() {
       <PageHeader
         title="Clientes"
         description={
-          initialPage.totalCount > 0
-            ? `${initialPage.totalCount} cliente${initialPage.totalCount === 1 ? "" : "s"} registrado${initialPage.totalCount === 1 ? "" : "s"}.`
-            : "Seus clientes e leads aparecem aqui."
+          initialPage.totalCount > 0 ? (
+            <>
+              <span className="font-mono tabular-nums">
+                {initialPage.totalCount} cliente
+                {initialPage.totalCount === 1 ? "" : "s"} registrado
+                {initialPage.totalCount === 1 ? "" : "s"}
+              </span>
+              .
+            </>
+          ) : (
+            "Seus clientes e leads aparecem aqui."
+          )
         }
         hidePrimaryAction
       />

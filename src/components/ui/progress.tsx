@@ -4,6 +4,13 @@ import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
 
 import { cn } from "@/lib/utils"
 
+type IndicatorTone = "structural" | "brand"
+
+/**
+ * Structural (default) = ink fill for product metrics (Passport Yellow Rule).
+ * Brand = Passport Yellow fill — only when the bar itself is the create/progress
+ * of a creation flow; prefer structural for almost all product charts.
+ */
 function Progress({
   className,
   children,
@@ -40,12 +47,18 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
 
 function ProgressIndicator({
   className,
+  tone = "structural",
   ...props
-}: ProgressPrimitive.Indicator.Props) {
+}: ProgressPrimitive.Indicator.Props & { tone?: IndicatorTone }) {
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={cn("h-full bg-primary transition-all", className)}
+      data-tone={tone}
+      className={cn(
+        "h-full transition-all",
+        tone === "brand" ? "bg-primary" : "bg-foreground",
+        className
+      )}
       {...props}
     />
   )
@@ -65,7 +78,7 @@ function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
   return (
     <ProgressPrimitive.Value
       className={cn(
-        "ml-auto text-sm text-muted-foreground tabular-nums",
+        "ml-auto font-mono text-sm text-muted-foreground tabular-nums",
         className
       )}
       data-slot="progress-value"

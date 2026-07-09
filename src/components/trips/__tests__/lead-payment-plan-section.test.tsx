@@ -350,3 +350,99 @@ describe("LeadPaymentPlanSection — create-later CTA", () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe("LeadPaymentPlanSection — mono rule (docs/design.md §3)", () => {
+  it("wraps every summary-chip value (Contratado, Recebido, Saldo) in font-mono tabular-nums", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: makePlan(), archivedPlans: [] }}
+      />,
+    )
+    // Each chip value is the bold paragraph under a muted label.
+    // "R$ 2.000,00" is also rendered by the paid installment row, so
+    // we use getAllByText and assert every match is mono-wrapped.
+    const allMatches = [
+      ...screen.getAllByText("R$ 5.000,00"),
+      ...screen.getAllByText("R$ 2.000,00"),
+      ...screen.getAllByText("R$ 3.000,00"),
+    ]
+    expect(allMatches.length).toBeGreaterThanOrEqual(3)
+    for (const value of allMatches) {
+      const wrapper = value.closest("p")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("font-mono")
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+
+  it("wraps the installment amount in a font-mono tabular-nums element", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: makePlan(), archivedPlans: [] }}
+      />,
+    )
+    // "R$ 2.000,00" appears in both the Recebido chip and the paid
+    // installment row. Assert ALL matches are mono-wrapped — that's
+    // the contract the design rule cares about, regardless of how
+    // many rows happen to display the same number.
+    const matches = screen.getAllByText("R$ 2.000,00")
+    expect(matches.length).toBeGreaterThan(0)
+    for (const amount of matches) {
+      const wrapper = amount.closest("p")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("font-mono")
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+
+  it("wraps the installment due date in a font-mono tabular-nums element", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: makePlan(), archivedPlans: [] }}
+      />,
+    )
+    // All visible due dates should be mono-wrapped
+    const matches = screen.getAllByText("02 jul")
+    expect(matches.length).toBeGreaterThan(0)
+    for (const dueDate of matches) {
+      const wrapper = dueDate.closest("p")
+      expect(wrapper).not.toBeNull()
+      expect(wrapper!.className).toContain("font-mono")
+      expect(wrapper!.className).toContain("tabular-nums")
+    }
+  })
+
+  it("wraps the installment position number in a font-mono tabular-nums element", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: makePlan(), archivedPlans: [] }}
+      />,
+    )
+    const position = screen.getByText("01")
+    expect(position.className).toContain("font-mono")
+    expect(position.className).toContain("tabular-nums")
+  })
+
+  it("wraps the archived plan total in a font-mono tabular-nums element", () => {
+    const archived = makePlan({
+      id: "pp-old",
+      total_cents: 300_000,
+      archived_at: "2026-06-01T00:00:00Z",
+      payment_installments: [],
+    })
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [archived] }}
+      />,
+    )
+    const total = screen.getByText(/3\.000,00/)
+    const wrapper = total.closest("[class*='font-mono']")
+    expect(wrapper).not.toBeNull()
+    expect(wrapper!.className).toContain("tabular-nums")
+  })
+})

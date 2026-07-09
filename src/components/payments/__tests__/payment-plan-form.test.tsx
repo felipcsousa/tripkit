@@ -183,3 +183,32 @@ describe("PaymentPlanForm", () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("PaymentPlanForm — mono rule (docs/design.md §3)", () => {
+  it("renders the locked 'Valor fechado registrado' total inside a font-mono tabular-nums element", () => {
+    render(
+      <PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />,
+    )
+    // The amount appears in both the locked display (top of the
+    // form) and the installment preview row. Pick the locked one
+    // explicitly via its nearest div with `bg-muted`.
+    const lockedContainer = document.querySelector("div.bg-muted")
+    expect(lockedContainer).not.toBeNull()
+    expect(lockedContainer!.className).toContain("font-mono")
+    expect(lockedContainer!.className).toContain("tabular-nums")
+    expect(lockedContainer!.textContent).toMatch(/R\$\s*4\.800,00/)
+  })
+
+  it("renders each installment preview row in a font-mono tabular-nums element", () => {
+    render(
+      <PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />,
+    )
+    const preview = screen.getByTestId("installment-preview")
+    const items = within(preview).getAllByRole("listitem")
+    expect(items.length).toBeGreaterThan(0)
+    for (const item of items) {
+      expect(item.className).toContain("font-mono")
+      expect(item.className).toContain("tabular-nums")
+    }
+  })
+})

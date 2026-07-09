@@ -56,7 +56,7 @@ export function ContactSection({ email, phone, fullName, submissionId, onMutate 
 
   return (
     <section className="border-t border-border-hairline pt-4">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+      <h3 className="mb-3 text-sm font-medium text-muted-foreground">
         Contato
       </h3>
       <div>

@@ -55,4 +55,55 @@ describe("<CustomerIdentity />", () => {
     render(<CustomerIdentity customer={{ ...base, fullName: "Cher", phone: "11" }} />)
     expect(screen.getByText("Cher")).toBeInTheDocument()
   })
+
+  describe("Mono Rule — numerics use font-mono", () => {
+    it("renders the lifetime revenue value with font-mono when revenue > 0", () => {
+      render(
+        <CustomerIdentity
+          customer={{ ...base, lifetimeRevenueCents: 150_000 }}
+        />,
+      )
+      const revenue = screen.getByText("R$ 1.500,00")
+      expect(revenue).toBeInTheDocument()
+      expect(revenue.className).toContain("font-mono")
+    })
+
+    it("renders the phone in font-mono", () => {
+      render(<CustomerIdentity customer={base} />)
+      const phone = screen.getByText(formatPhone(base.phone))
+      expect(phone).toBeInTheDocument()
+      expect(phone.className).toContain("font-mono")
+    })
+
+    it("renders the submissions count in font-mono", () => {
+      render(<CustomerIdentity customer={{ ...base, submissionsCount: 3 }} />)
+      const count = screen.getByText("3")
+      expect(count).toBeInTheDocument()
+      expect(count.className).toContain("font-mono")
+    })
+
+    it("renders the lastActivityAt relative time in font-mono when present", () => {
+      // 2026-01-01 is far enough in the past that formatRelativeTime
+      // yields a "há X ..." string regardless of when the test runs.
+      render(
+        <CustomerIdentity
+          customer={{ ...base, lastActivityAt: "2026-01-01T00:00:00.000Z" }}
+        />,
+      )
+      const rel = Array.from(document.querySelectorAll("*")).find((n) =>
+        /^há /.test((n.textContent ?? "").trim()),
+      )
+      expect(rel).toBeDefined()
+      expect(rel!.className).toContain("font-mono")
+    })
+  })
+
+  describe("hairline section instead of cardwall", () => {
+    it("identity section does NOT wrap content in a bg-card shell", () => {
+      const { container } = render(<CustomerIdentity customer={base} />)
+      const root = container.querySelector("section")
+      expect(root).not.toBeNull()
+      expect(root!.className).not.toMatch(/\bbg-card\b/)
+    })
+  })
 })

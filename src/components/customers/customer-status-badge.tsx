@@ -18,11 +18,29 @@ const STATUS_BADGE: Record<
   vip: { variant: "secondary", className: "bg-info-container text-info" },
 }
 
-export function CustomerStatusBadge({ status }: { status: CustomerStatus }) {
-  const config = STATUS_BADGE[status]
+const FALLBACK = { variant: "outline" as const, className: undefined, label: "Cliente" }
+
+function resolveStatus(status: CustomerStatus | string | null | undefined) {
+  if (status && status in STATUS_BADGE) {
+    const key = status as CustomerStatus
+    return { ...STATUS_BADGE[key], label: LABEL[key] }
+  }
+  return FALLBACK
+}
+
+/**
+ * Status chip for customer list/detail. Unknown statuses fall back to a
+ * neutral outline badge so a bad row cannot blank the entire /travelers tree.
+ */
+export function CustomerStatusBadge({
+  status,
+}: {
+  status: CustomerStatus | string | null | undefined
+}) {
+  const config = resolveStatus(status)
   return (
     <Badge variant={config.variant} className={config.className}>
-      {LABEL[status]}
+      {config.label}
     </Badge>
   )
 }

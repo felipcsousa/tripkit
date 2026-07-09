@@ -296,4 +296,18 @@ describe("ContactSection", () => {
     await user.click(screen.getByRole("button", { name: /editar e-mail/i }))
     expect(screen.getByRole("textbox", { name: /e-mail/i })).toHaveAttribute("data-slot", "input")
   })
+
+  // G3: section heading is a Manrope group label, not a tracked uppercase
+  // eyebrow (docs/design.md §6 Don't: "at most one tracked eyebrow per
+  // logical section" / drawer section chrome uses group-label style).
+  it("renders the 'Contato' heading as a Manrope group label (no tracked uppercase eyebrow)", () => {
+    renderSection()
+    const heading = screen.getByRole("heading", { level: 3, name: /contato/i })
+    const cn = heading.className
+    expect(cn).toContain("text-sm")
+    expect(cn).toContain("font-medium")
+    expect(cn).toContain("text-muted-foreground")
+    expect(cn).not.toContain("uppercase")
+    expect(cn).not.toContain("tracking-[0.2em]")
+  })
 })

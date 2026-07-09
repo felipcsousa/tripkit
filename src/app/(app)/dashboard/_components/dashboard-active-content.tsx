@@ -1,7 +1,6 @@
-import type { DashboardData, DashboardTrip } from "@/domains/dashboard"
+import type { DashboardData } from "@/domains/dashboard"
 import { buildOnboardingSteps, buildOperationalOnboarding } from "@/domains/dashboard"
 import { lossReasonLabel } from "@/domains/leads"
-import { tripGroupStatusLabel } from "@/domains/trips"
 import { formatBRLFromCentsParts, formatBRLCompact } from "@/lib/format"
 import { InsightCallout } from "@/components/ui/insight-callout"
 import { Button } from "@/components/ui/button"
@@ -9,9 +8,9 @@ import Link from "next/link"
 import { DashboardHeroMetric, type SupportingStat } from "./dashboard-hero-metric"
 import { DashboardChecklist } from "./dashboard-checklist"
 import { OperationalOnboardingPanel } from "./operational-onboarding-panel"
+import { toTripSummaryViewsFromDashboardTrips } from "@/components/trips/trip-summary-adapters"
 import {
   DashboardTripsPipeline,
-  type TripRow,
   type PipelineBar,
 } from "./dashboard-trips-pipeline"
 
@@ -71,19 +70,6 @@ function buildHeroProps(data: DashboardData) {
     linkHref: "/receivables",
     supportingStats,
   }
-}
-
-function buildTrips(data: DashboardData): TripRow[] {
-  return data.trips.map((t) => ({
-    id: t.id,
-    name: t.name,
-    destination: t.destination,
-    departureDate: t.departureDate,
-    slotsTotal: t.totalSpots,
-    slotsFilled: t.filledSpots,
-    revenue: t.revenue,
-    statusLabel: tripGroupStatusLabel(t.status),
-  }))
 }
 
 function buildPipeline(data: DashboardData): PipelineBar[] {
@@ -152,7 +138,10 @@ export function DashboardActiveContent({ data }: { data: DashboardData }) {
       <DashboardHeroMetric {...buildHeroProps(data)} />
       <DashboardChecklist title="Passos pra fechar o mês" steps={steps} />
       <OperationalOnboardingPanel state={onboardingState} />
-      <DashboardTripsPipeline trips={buildTrips(data)} pipeline={buildPipeline(data)} />
+      <DashboardTripsPipeline
+        trips={toTripSummaryViewsFromDashboardTrips(data.trips)}
+        pipeline={buildPipeline(data)}
+      />
     </>
   )
 }
