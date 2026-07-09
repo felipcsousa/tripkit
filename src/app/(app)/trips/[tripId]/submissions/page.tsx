@@ -5,10 +5,27 @@ import { getActiveFormFields } from "@/domains/trips/services/form-fields"
 import { requireAgencyAdminRole, AgencyRoleError } from "@/domains/_shared/current-agency"
 import { SubmissionsTab } from "@/views/trips/manage/submissions/SubmissionsTab"
 
-export default async function TripSubmissionsPage({ params }: {
+export default async function TripSubmissionsPage({
+  params,
+  searchParams,
+}: {
   params: Promise<{ tripId: string }>
+  searchParams: Promise<{ submission?: string | string[] }>
 }) {
   const { tripId } = await params
+  // Deep-link wiring (slice C): `?submission=<id>` opens the drawer
+  // for the matching lead on mount. The query value can be a single
+  // string or a repeated array — we honor only the first segment so
+  // a tampered `?submission=a&submission=b` payload can't dictate two
+  // open drawers at once. Empty array / missing key → null → no
+  // drawer on mount. The id flows through to SubmissionsTab via the
+  // `initialSubmissionId` prop and is rendered into the URL via
+  // `router.replace` (no history entry) on every subsequent
+  // open/close (slice C.2).
+  const rawSubmission = (await searchParams).submission
+  const initialSubmissionId = Array.isArray(rawSubmission)
+    ? rawSubmission[0] ?? null
+    : rawSubmission ?? null
   const trip = await getTripGroup(tripId)
   if (!trip) notFound()
   const [submissions, formFields] = await Promise.all([
@@ -33,6 +50,7 @@ export default async function TripSubmissionsPage({ params }: {
       tripStatus={trip.status}
       canCreateManual={canCreateManual}
       formFields={formFields}
+      initialSubmissionId={initialSubmissionId}
     />
   )
 }

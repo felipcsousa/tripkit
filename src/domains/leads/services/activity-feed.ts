@@ -83,3 +83,51 @@ export function findStatusSince(
   }
   return fallback
 }
+
+/**
+ * Extract the closed value (in cents) from the most recent transition
+ * to `won` in `submission_status_history`. The closed value lives in
+ * `metadata.closed_value_cents` per the `WonTransitionMetadata` schema
+ * (`schemas/submission.ts` → `STATUS_EXTRAS`) and is the source of
+ * truth for the value the lead was won at — there is no first-class
+ * `closed_value_cents` column on `trip_submissions`, the
+ * `PaymentPlanBundle`, or the form.
+ *
+ * Returns `null` when:
+ *   - no transition to `won` exists,
+ *   - the most recent `won` row has no `metadata`,
+ *   - the metadata lacks a finite positive number under
+ *     `closed_value_cents`.
+ *
+ * Only the `to_status === 'won'` rows are honored, even when other
+ * transitions happen to carry the key — the helper is semantically
+ * tied to "the lead was actually won with this value".
+ *
+ * Used by the submissions drawer to derive `totalCents` for the
+ * inline create-later payment-plan CTA on an already-won lead.
+ *
+ * Input order: the `selectStatusHistory` repository returns history in
+ * `changed_at DESC` order (newest first, index 0 = newest). The helper
+ * iterates from index 0 so the first `to_status === "won"` match is
+ * the most recent one. If a future caller passes ASC-ordered history,
+ * the helper will still pick a single "won" row deterministically — it
+ * just won't necessarily be the most recent in time, which is fine
+ * because callers must respect the repository contract.
+ */
+export function findClosedValueFromHistory(
+  history: StatusHistoryRow[]
+): number | null {
+  for (let i = 0; i < history.length; i++) {
+    const row = history[i]
+    if (!row) continue
+    if (row.to_status !== "won") continue
+    const metadata = row.metadata
+    if (!metadata || typeof metadata !== "object") return null
+    const raw = (metadata as Record<string, unknown>).closed_value_cents
+    if (typeof raw !== "number") return null
+    if (!Number.isFinite(raw)) return null
+    if (raw <= 0) return null
+    return raw
+  }
+  return null
+}

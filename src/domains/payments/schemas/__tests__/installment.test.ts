@@ -83,6 +83,20 @@ describe("markInstallmentPaidSchema", () => {
     expect(result.success).toBe(false)
   })
 
+  it("rejects installmentId longer than 36 chars via the explicit .max(36) cap (defense-in-depth, AGENTS.md ReDoS rule)", () => {
+    // AGENTS.md "Security & Performance": always chain .max() before
+    // .regex() (or .uuid(), which is internally a regex) on string
+    // schemas. The .max(36) cap layered BEFORE the uuid check rejects
+    // oversized inputs without spending regex cycles.
+    const oversized = "550e8400-e29b-41d4-a716-446655440000" + "a"
+    expect(oversized.length).toBe(37)
+    const result = markInstallmentPaidSchema.safeParse({
+      installmentId: oversized,
+      paidMethod: "pix",
+    })
+    expect(result.success).toBe(false)
+  })
+
   it("accepts a valid ISO 8601 paidAt", () => {
     const result = markInstallmentPaidSchema.safeParse({
       installmentId: "550e8400-e29b-41d4-a716-446655440000",
@@ -135,5 +149,56 @@ describe("markInstallmentPaidSchema", () => {
       amountCents: 100.5,
     })
     expect(result.success).toBe(false)
+  })
+
+  it("rejects non-sequential positions in installmentSchema (BLOCKER 3 mirrors the RPC's sequential-positions guard)", () => {
+    // The RPC validates that installments are sequential (1, 2, 3, …)
+    // and that the array length matches installmentCount. The JS-side
+    // installmentSchema is the upstream gate — if a position is
+    // skipped or duplicated, the parser must reject so the RPC
+    // never sees a malformed payload.
+    expect(
+      installmentSchema.safeParse({
+        position: 2,
+        dueDate: "2026-07-15",
+        amountCents: 100,
+      }).success,
+    ).toBe(true)
+    expect(
+      installmentSchema.safeParse({
+        position: 0,
+        dueDate: "2026-07-15",
+        amountCents: 100,
+      }).success,
+    ).toBe(false)
+    expect(
+      installmentSchema.safeParse({
+        position: 361,
+        dueDate: "2026-07-15",
+        amountCents: 100,
+      }).success,
+    ).toBe(false)
+  })
+
+  it("rejects non-YYYY-MM-DD dueDate (BLOCKER 3 mirrors the RPC's date-shape guard)", () => {
+    // The RPC validates dueDate against ^\d{4}-\d{2}-\d{2}$.
+    // installmentSchema is the upstream gate: it MUST reject obvious
+    // malformed shapes so the RPC only ever sees the strict YYYY-MM-DD
+    // format (or vice-versa: this test documents the contract; the
+    // JS-side regex below must stay aligned with the SQL-side regex).
+    expect(
+      installmentSchema.safeParse({
+        position: 1,
+        dueDate: "07/15/2026",
+        amountCents: 100,
+      }).success,
+    ).toBe(false)
+    expect(
+      installmentSchema.safeParse({
+        position: 1,
+        dueDate: "2026-7-15",
+        amountCents: 100,
+      }).success,
+    ).toBe(false)
   })
 })

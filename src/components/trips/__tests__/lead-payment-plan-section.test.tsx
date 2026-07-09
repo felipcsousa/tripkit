@@ -228,3 +228,125 @@ describe("LeadPaymentPlanSection", () => {
     expect(screen.getByText(/jun/i)).toBeInTheDocument()
   })
 })
+
+describe("LeadPaymentPlanSection — create-later CTA", () => {
+  it("renders a 'Criar plano' CTA when won, no active plan, and canCreatePlan is true", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+        canCreatePlan
+        totalCents={500_000}
+        onCreatePlan={vi.fn()}
+      />
+    )
+    const cta = screen.getByTestId("lead-payment-plan-cta-create")
+    expect(cta).toBeInTheDocument()
+    expect(cta).toHaveTextContent(/criar plano/i)
+    // helper text is still present alongside the CTA (no copy removed)
+    expect(
+      screen.getByText(/crie o plano para acompanhar vencimentos e baixas/i)
+    ).toBeInTheDocument()
+  })
+
+  it("swaps the panel body for the PaymentPlanForm when the CTA is clicked", async () => {
+    const user = userEvent.setup()
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+        canCreatePlan
+        totalCents={500_000}
+        onCreatePlan={vi.fn()}
+      />
+    )
+    await user.click(screen.getByTestId("lead-payment-plan-cta-create"))
+    // The shared form mounts (installment preview is a stable form marker)
+    expect(screen.getByTestId("installment-preview")).toBeInTheDocument()
+    // The CTA is gone once the form is shown
+    expect(
+      screen.queryByTestId("lead-payment-plan-cta-create")
+    ).not.toBeInTheDocument()
+  })
+
+  it("calls onCreatePlan with the form payload on submit", async () => {
+    const onCreatePlan = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+        canCreatePlan
+        totalCents={500_000}
+        onCreatePlan={onCreatePlan}
+      />
+    )
+    await user.click(screen.getByTestId("lead-payment-plan-cta-create"))
+    // Submit the form with its default field values.
+    await user.click(screen.getByRole("button", { name: /^criar plano$/i }))
+    await waitFor(() => expect(onCreatePlan).toHaveBeenCalledTimes(1))
+    const payload = onCreatePlan.mock.calls[0]![0]
+    expect(payload).toMatchObject({
+      depositCents: expect.any(Number),
+      installmentCount: expect.any(Number),
+      firstDueDate: expect.any(String),
+      paymentMethod: expect.any(String),
+    })
+  })
+
+  it("returns to the default helper body when the form is cancelled", async () => {
+    const user = userEvent.setup()
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+        canCreatePlan
+        totalCents={500_000}
+        onCreatePlan={vi.fn()}
+      />
+    )
+    await user.click(screen.getByTestId("lead-payment-plan-cta-create"))
+    expect(screen.getByTestId("installment-preview")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /cancelar/i }))
+    expect(
+      screen.queryByTestId("installment-preview")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/crie o plano para acompanhar vencimentos e baixas/i)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByTestId("lead-payment-plan-cta-create")
+    ).toBeInTheDocument()
+  })
+
+  it("hides the CTA when canCreatePlan is false", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+        canCreatePlan={false}
+        totalCents={500_000}
+        onCreatePlan={vi.fn()}
+      />
+    )
+    expect(
+      screen.queryByTestId("lead-payment-plan-cta-create")
+    ).not.toBeInTheDocument()
+    // The default helper body still renders.
+    expect(
+      screen.getByText(/crie o plano para acompanhar vencimentos e baixas/i)
+    ).toBeInTheDocument()
+  })
+
+  it("hides the CTA by default (no canCreatePlan prop) to preserve existing callers", () => {
+    render(
+      <LeadPaymentPlanSection
+        status="won"
+        paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
+      />
+    )
+    expect(
+      screen.queryByTestId("lead-payment-plan-cta-create")
+    ).not.toBeInTheDocument()
+  })
+})

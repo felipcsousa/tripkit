@@ -11,6 +11,7 @@ import {
   isRevenueStatus,
   mergeActivity,
   findStatusSince,
+  findClosedValueFromHistory,
   statusLabel,
   type LeadNoteRow,
   type StatusHistoryRow,
@@ -18,8 +19,11 @@ import {
   type SubmissionWithTraveler,
 } from "@/domains/leads"
 import { updateSubmissionStatusAction } from "@/domains/leads/actions"
-import { archiveActivePaymentPlanForSubmissionAction } from "@/domains/payments/actions"
-import type { PaymentPlanBundle } from "@/domains/payments"
+import {
+  archiveActivePaymentPlanForSubmissionAction,
+  createPaymentPlanForSubmissionAction,
+} from "@/domains/payments/actions"
+import type { PaymentPlanBundle, PaymentPlanFormFieldsInput } from "@/domains/payments"
 import { isActionError } from "@/domains/_shared/action-result"
 import { showError, showSuccess } from "@/lib/feedback"
 import { LeadDrawerHero } from "./lead-drawer-hero"
@@ -62,6 +66,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [notes, setNotes] = useState<LeadNoteRow[]>([])
   const [userNames, setUserNames] = useState<Record<string, string>>({})
+  const [creatingPlan, setCreatingPlan] = useState(false)
 
   function resetState() {
     setSubmission(null)
@@ -142,6 +147,44 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     }
   }
 
+  async function handleCreatePlan(payload: PaymentPlanFormFieldsInput) {
+    if (!submission) return
+    if (creatingPlan) return
+    // Derive the closed value from the most recent won transition's
+    // metadata. The drawer does not own a first-class `closed_value_cents`
+    // column; the only signal is the `won` history row. Computing it here
+    // (a pure projection from the loaded history) keeps the wiring free
+    // of any extra fetch round-trip — the data is already in `history`.
+    const totalCents = findClosedValueFromHistory(history)
+    if (!totalCents || totalCents <= 0) {
+      // Defensive: the CTA gate should already have hidden the button
+      // when this is true. If we ever reach this branch, refuse to
+      // dispatch the action rather than send a fabricated total.
+      showError("Não foi possível identificar o valor fechado do lead.")
+      return
+    }
+    setCreatingPlan(true)
+    try {
+      const result = await createPaymentPlanForSubmissionAction({
+        submissionId: submission.id,
+        totalCents,
+        paymentPlan: payload,
+      })
+      if (isActionError(result)) {
+        // Surface the sanitized, localized error first; then throw
+        // so the section's submit handler keeps the form mounted
+        // (the section's catch swallows this re-throw — it must not
+        // show a second toast).
+        showError(result.error)
+        throw new Error("createPaymentPlanForSubmissionAction returned error")
+      }
+      showSuccess("Plano de pagamento criado.")
+      await refetch()
+    } finally {
+      setCreatingPlan(false)
+    }
+  }
+
   async function handleBeforeChange(target: SubmissionStatus): Promise<boolean> {
     if (!submission) return false
     if (
@@ -160,6 +203,21 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const currentStatus = submission?.status as SubmissionStatus | undefined
   const statusSince = findStatusSince(history, currentStatus, submission?.submitted_at ?? null)
   const firstName = submission?.travelers.full_name.split(" ")[0] ?? ""
+  // The CTA is offered only when:
+  //   1. the lead is currently `won` (the only status for which a
+  //      create-later plan is meaningful — a "create plan for an
+  //      already-won lead" is the explicit slice-D target),
+  //   2. no active plan already exists (the active-plan guard is
+  //      enforced server-side too, via a partial unique index + the
+  //      RPC's NOT EXISTS check),
+  //   3. we can derive a closed value from the won transition's
+  //      metadata (the only source of truth for `totalCents`).
+  // Role gating lives server-side (the RPC checks `agency_members`).
+  const totalCents = findClosedValueFromHistory(history) ?? 0
+  const canCreatePlan =
+    currentStatus === "won" &&
+    !paymentPlanBundle?.activePlan &&
+    totalCents > 0
 
   return (
     <ResponsiveSurface
@@ -227,6 +285,9 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             paymentPlanBundle={paymentPlanBundle}
             flush
             onRefresh={refetch}
+            canCreatePlan={canCreatePlan}
+            totalCents={totalCents}
+            onCreatePlan={handleCreatePlan}
           />
 
           {pendingExit && (

@@ -61,6 +61,10 @@ Validation runs through `validateStatusMetadata(toStatus, metadata)` against the
 
 Narrowed forms of `TerminalTransitionMetadata` returned by `validateStatusMetadata` overloads when the target status is known at the type level.
 
+### Qualified Lead
+
+A product milestone, not a stored pipeline status and not a new enum value. A submission counts as qualified when its status is `contacted` or `negotiating`; a `won` submission also counts as qualified because a won lead is a qualified lead that was then closed. The existing 5-value pipeline (`new | contacted | negotiating | won | lost`) is unchanged.
+
 ## Status Metadata
 
 ### STATUS_EXTRAS

@@ -26,7 +26,10 @@ vi.mock("@/components/trips/submissions-bulk-action-bar", () => ({
     )
   },
 }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/trips/tg-1/submissions",
+}))
 
 import { SubmissionsTab } from "../SubmissionsTab"
 

@@ -4,11 +4,13 @@ import { useState } from "react"
 import type { PaymentMethod } from "@/domains/payments/schemas/payment-plan"
 import type {
   PaymentPlanBundle,
+  PaymentPlanFormFieldsInput,
   PaymentPlanWithInstallments,
 } from "@/domains/payments"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
+import { PaymentPlanForm } from "@/components/payments/payment-plan-form"
 import { isRevenueStatus } from "@/domains/leads"
 import { payInstallment } from "@/domains/payments/actions"
 import { isActionError } from "@/domains/_shared/action-result"
@@ -25,6 +27,30 @@ interface LeadPaymentPlanSectionProps {
    * stays usable in tests / dead-paths where there is no owning drawer.
    */
   onRefresh?: () => void | Promise<void>
+  /**
+   * Gates the inline "Criar plano" create-later CTA on the
+   * `NoPlanPanel`. Defaults to `false` so every existing caller that
+   * does not pass it keeps the plain helper-text panel. The owning
+   * surface passes `true` only when the current operator is allowed to
+   * create a plan for an already-won lead.
+   */
+  canCreatePlan?: boolean
+  /**
+   * Closed value (in cents) the plan is created against. Forwarded to
+   * the shared `PaymentPlanForm` so its cross-field rules (deposit <=
+   * total, etc.) and installment preview use the right total. Defaults
+   * to `0`; the form's `makePaymentPlanFormFieldsSchema(0)` then
+   * refuses any non-zero deposit, surfacing a localized error instead
+   * of silently generating an impossible plan.
+   */
+  totalCents?: number
+  /**
+   * Invoked with the form payload when the operator submits the inline
+   * create-later form. The owning surface performs the actual
+   * server-action call + refetch. Defaults to a no-op so the section
+   * stays render-safe without a parent handler.
+   */
+  onCreatePlan?: (payload: PaymentPlanFormFieldsInput) => void | Promise<void>
 }
 
 const INSTALLMENT_STATUS_LABELS: Record<string, string> = {
@@ -38,6 +64,9 @@ export function LeadPaymentPlanSection({
   paymentPlanBundle,
   flush,
   onRefresh = () => {},
+  canCreatePlan = false,
+  totalCents = 0,
+  onCreatePlan = () => {},
 }: LeadPaymentPlanSectionProps) {
   if (!isRevenueStatus(status)) return null
 
@@ -49,7 +78,12 @@ export function LeadPaymentPlanSection({
       {activePlan ? (
         <ActivePlanPanel plan={activePlan} flush={flush} onRefresh={onRefresh} />
       ) : (
-        <NoPlanPanel flush={flush} />
+        <NoPlanPanel
+          flush={flush}
+          canCreatePlan={canCreatePlan}
+          totalCents={totalCents}
+          onCreatePlan={onCreatePlan}
+        />
       )}
       {archivedPlans.length > 0 && (
         <ArchivedPlansPanel plans={archivedPlans} flush={flush} />
@@ -187,12 +221,67 @@ function InstallmentRow({
   )
 }
 
-function NoPlanPanel({ flush }: { flush?: boolean }) {
+function NoPlanPanel({
+  flush,
+  canCreatePlan,
+  totalCents,
+  onCreatePlan,
+}: {
+  flush?: boolean
+  canCreatePlan: boolean
+  totalCents: number
+  onCreatePlan: (payload: PaymentPlanFormFieldsInput) => void | Promise<void>
+}) {
+  const [showForm, setShowForm] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(payload: PaymentPlanFormFieldsInput) {
+    setSubmitting(true)
+    try {
+      await onCreatePlan(payload)
+      // Only collapse on success. If `onCreatePlan` throws (the
+      // owning surface signals failure after surfacing its own
+      // localized error toast), keep the form mounted so the
+      // operator can fix the input and retry without losing their
+      // typed values.
+      setShowForm(false)
+    } catch {
+      // Swallow: the owning surface already surfaced the
+      // sanitized error via its feedback module. We intentionally
+      // do not re-show it here to avoid double toasts.
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <Panel title="Ganho sem plano" flush={flush}>
-      <p className="text-sm text-muted-foreground">
-        Crie o plano para acompanhar vencimentos e baixas.
-      </p>
+      {showForm ? (
+        <PaymentPlanForm
+          totalCents={totalCents}
+          onSubmit={handleSubmit}
+          onCancel={() => setShowForm(false)}
+          isSubmitting={submitting}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {canCreatePlan && (
+            <div>
+              <Button
+                data-testid="lead-payment-plan-cta-create"
+                size="sm"
+                onClick={() => setShowForm(true)}
+                className="min-h-11 md:min-h-9"
+              >
+                Criar plano
+              </Button>
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Crie o plano para acompanhar vencimentos e baixas.
+          </p>
+        </div>
+      )}
     </Panel>
   )
 }

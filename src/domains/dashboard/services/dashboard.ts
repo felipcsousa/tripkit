@@ -36,6 +36,35 @@ export interface DashboardMetrics {
   leadConversionRate: number | null
   pipelineValueCents: number
   lossBreakdown: Array<{ reason: LossReason; count: number }>
+  /**
+   * Submissions whose status is `contacted`, `negotiating`, or `won`.
+   * Drives `M4_firstQualifiedLead` in the operational-onboarding
+   * module. `won` is included because a won submission is a qualified
+   * submission that was then closed (the cascade in §4.2 of the spec).
+   */
+  qualifiedCount: number
+}
+
+export interface DashboardDeepLinkTarget {
+  tripId: string
+  submissionId: string
+}
+
+/**
+ * Per-milestone deep-link targets. When a target is set for a lead-
+ * related milestone, the operational-onboarding next-action (and the
+ * milestone's own href) carries `?submission=<id>` so the operator
+ * lands directly on the right submission with the drawer open. When
+ * unset, the href falls back to the trip-level submissions list.
+ *
+ * Each field is independent — an agency may have a `firstCapturedLead`
+ * but no `firstWonLead` yet (the milestones come in order).
+ */
+export interface DashboardDeepLinkTargets {
+  firstCapturedLead?: DashboardDeepLinkTarget
+  firstQualifiedLead?: DashboardDeepLinkTarget
+  firstWonLead?: DashboardDeepLinkTarget
+  firstPaymentPlan?: DashboardDeepLinkTarget
 }
 
 export interface DashboardData {
@@ -44,6 +73,23 @@ export interface DashboardData {
   upcomingInstallments: ReceivableView[]
   wonWithoutPlanCount: number
   isFirstRun: boolean
+  /**
+   * Shape (b) of the spec's `M6_firstPaymentPlan` signal: true once
+   * the agency has closed at least one lead and has no
+   * won-without-plan submissions outstanding. Per spec §4.3 we prefer
+   * the simple boolean over writing a fresh `hasAnyActivePlan` query.
+   */
+  firstPlanCreated: boolean
+  /**
+   * Newest qualifying submission id + trip id for each lead-related
+   * operational milestone. Drives the `?submission=` query param on
+   * the dashboard's next-action deep link. `loadDashboardData` always
+   * populates this; callers that compose `DashboardData` by hand
+   * (e.g. test fixtures using `as unknown as DashboardData`) may
+   * omit it — `buildOperationalOnboarding` falls back to the
+   * trip-level submission list when no targets are available.
+   */
+  deepLinkTargets?: DashboardDeepLinkTargets
 }
 
 export type NowProvider = () => Date
@@ -54,9 +100,91 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
 const INTERESTED_STATUSES = new Set(["new", "contacted", "negotiating", "pending_followup"])
 const ACTIVE_LEAD_STATUSES = new Set(["new", "contacted", "negotiating"])
+const QUALIFIED_STATUSES = new Set(["contacted", "negotiating", "won"])
 
 function isPublishedTrip(status: string): boolean {
   return status !== "draft"
+}
+
+/**
+ * Pick the newest submission (by `submitted_at`) that matches a predicate.
+ * Used to populate `deepLinkTargets` so the dashboard's next-action deep
+ * link lands the operator on the most recently relevant lead.
+ */
+function pickNewestQualifyingSubmission(
+  submissions: CurrentStateRow[],
+  predicate: (status: string) => boolean
+): CurrentStateRow | null {
+  let newest: CurrentStateRow | null = null
+  for (const sub of submissions) {
+    if (!predicate(sub.status)) continue
+    if (
+      newest === null ||
+      (sub.submitted_at ?? "") > (newest.submitted_at ?? "")
+    ) {
+      newest = sub
+    }
+  }
+  return newest
+}
+
+/**
+ * Build the per-milestone `deepLinkTargets` from submissions already
+ * loaded. Each milestone's predicate mirrors the cascade in
+ * `buildOperationalOnboarding` so a target only appears when the
+ * milestone could actually be current.
+ */
+function buildDeepLinkTargets(
+  submissions: CurrentStateRow[],
+  wonWithoutPlan: { id: string; trip_group_id: string }[]
+): DashboardDeepLinkTargets {
+  const targets: DashboardDeepLinkTargets = {}
+
+  // "Captured" covers both fresh (new/pending_followup) and won
+  // leads (a won lead is a captured lead that was closed).
+  const captured = pickNewestQualifyingSubmission(submissions, (s) =>
+    ["new", "pending_followup", "contacted", "negotiating", "won"].includes(s)
+  )
+  if (captured) {
+    targets.firstCapturedLead = {
+      tripId: captured.trip_group_id,
+      submissionId: captured.submission_id,
+    }
+  }
+
+  // "Qualified" is contacted, negotiating, or won (per the existing
+  // QUALIFIED_STATUSES constant in this module).
+  const qualified = pickNewestQualifyingSubmission(submissions, (s) =>
+    ["contacted", "negotiating", "won"].includes(s)
+  )
+  if (qualified) {
+    targets.firstQualifiedLead = {
+      tripId: qualified.trip_group_id,
+      submissionId: qualified.submission_id,
+    }
+  }
+
+  // "Won" submissions only.
+  const won = pickNewestQualifyingSubmission(submissions, (s) => s === "won")
+  if (won) {
+    targets.firstWonLead = {
+      tripId: won.trip_group_id,
+      submissionId: won.submission_id,
+    }
+  }
+
+  // First outstanding payment plan target — the newest won submission
+  // that does NOT already have an active plan (same order as
+  // `wonWithoutPlanCount`).
+  const firstUnplanned = wonWithoutPlan[0]
+  if (firstUnplanned) {
+    targets.firstPaymentPlan = {
+      tripId: firstUnplanned.trip_group_id,
+      submissionId: firstUnplanned.id,
+    }
+  }
+
+  return targets
 }
 
 function readNumber(metadata: Record<string, unknown> | null, key: string): number {
@@ -113,6 +241,7 @@ function aggregateAgencySubmissions(
   let newLeads = 0
   let closedPax = 0
   let pendingFollowUps = 0
+  let qualifiedCount = 0
   let monthlyRevenueCents = 0
 
   let pipelineValueCents = 0
@@ -169,6 +298,10 @@ function aggregateAgencySubmissions(
       newLeads += 1
     }
 
+    if (QUALIFIED_STATUSES.has(sub.status)) {
+      qualifiedCount += 1
+    }
+
     if (sub.status === "negotiating") {
       pipelineValueCents += readNumber(sub.metadata, "quoted_value_cents")
     }
@@ -202,6 +335,7 @@ function aggregateAgencySubmissions(
     newLeads,
     closedPax,
     pendingFollowUps,
+    qualifiedCount,
     monthlyRevenueCents,
     pipelineValueCents,
     revenueLast30dCents,
@@ -218,6 +352,15 @@ export async function loadDashboardData(
     return emptyDashboard()
   }
 
+  // `wonWithoutPlanLoaded` captures whether the won-without-plan query
+  // actually returned. The `.catch` below would otherwise hand back `[]`,
+  // which would make `firstPlanCreated` flip to `true` whenever the
+  // query failed AND closedPax >= 1 (a false positive: we don't know
+  // whether plans exist). Using `.then(ok)` to flip the flag before
+  // any downstream consumer reads it closes the loop without
+  // affecting parallelism (the four promises still resolve in
+  // parallel; the `.then` is microtask-scoped).
+  let wonWithoutPlanLoaded = false
   const [tripRows, allSubmissions, upcomingInstallments, wonWithoutPlan] = await Promise.all([
     listTripGroups(agencyId, undefined).catch((err) => {
       console.warn("[dashboard] listTripGroups failed", err)
@@ -231,10 +374,15 @@ export async function loadDashboardData(
       console.warn("[dashboard] selectInstallmentsForAgency failed", err)
       return [] as ReceivableView[]
     }),
-    selectWonSubmissionsWithoutActivePlan(agencyId, { limit: 50 }).catch((err) => {
-      console.warn("[dashboard] selectWonSubmissionsWithoutActivePlan failed", err)
-      return []
-    }),
+    selectWonSubmissionsWithoutActivePlan(agencyId, { limit: 50 })
+      .then((rows) => {
+        wonWithoutPlanLoaded = true
+        return rows
+      })
+      .catch((err) => {
+        console.warn("[dashboard] selectWonSubmissionsWithoutActivePlan failed", err)
+        return []
+      }),
   ])
 
   const displayedTripIds = new Set(tripRows.map((t) => t.id))
@@ -285,10 +433,17 @@ export async function loadDashboardData(
       leadConversionRate: agg.leadConversionRate,
       pipelineValueCents: agg.pipelineValueCents,
       lossBreakdown: agg.lossBreakdown,
+      qualifiedCount: agg.qualifiedCount,
     },
     upcomingInstallments,
     wonWithoutPlanCount: wonWithoutPlan.length,
     isFirstRun: pipelineCount === 0 && agg.newLeads === 0 && agg.pendingFollowUps === 0 && agg.closedPax === 0,
+    firstPlanCreated:
+      wonWithoutPlanLoaded && agg.closedPax >= 1 && wonWithoutPlan.length === 0,
+    deepLinkTargets: buildDeepLinkTargets(
+      allSubmissions as CurrentStateRow[],
+      wonWithoutPlan
+    ),
   }
 }
 
@@ -306,9 +461,12 @@ function emptyDashboard(): DashboardData {
       leadConversionRate: null,
       pipelineValueCents: 0,
       lossBreakdown: [],
+      qualifiedCount: 0,
     },
     upcomingInstallments: [],
     wonWithoutPlanCount: 0,
     isFirstRun: true,
+    firstPlanCreated: false,
+    deepLinkTargets: {},
   }
 }

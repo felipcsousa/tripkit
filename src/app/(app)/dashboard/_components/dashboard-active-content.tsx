@@ -1,5 +1,5 @@
 import type { DashboardData, DashboardTrip } from "@/domains/dashboard"
-import { buildOnboardingSteps } from "@/domains/dashboard"
+import { buildOnboardingSteps, buildOperationalOnboarding } from "@/domains/dashboard"
 import { lossReasonLabel } from "@/domains/leads"
 import { tripGroupStatusLabel } from "@/domains/trips"
 import { formatBRLFromCentsParts, formatBRLCompact } from "@/lib/format"
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { DashboardHeroMetric, type SupportingStat } from "./dashboard-hero-metric"
 import { DashboardChecklist } from "./dashboard-checklist"
+import { OperationalOnboardingPanel } from "./operational-onboarding-panel"
 import {
   DashboardTripsPipeline,
   type TripRow,
@@ -124,6 +125,7 @@ function buildPipeline(data: DashboardData): PipelineBar[] {
 
 export function DashboardActiveContent({ data }: { data: DashboardData }) {
   const steps = buildOnboardingSteps(data)
+  const onboardingState = buildOperationalOnboarding(data, new Date())
 
   return (
     <>
@@ -149,6 +151,7 @@ export function DashboardActiveContent({ data }: { data: DashboardData }) {
       )}
       <DashboardHeroMetric {...buildHeroProps(data)} />
       <DashboardChecklist title="Passos pra fechar o mês" steps={steps} />
+      <OperationalOnboardingPanel state={onboardingState} />
       <DashboardTripsPipeline trips={buildTrips(data)} pipeline={buildPipeline(data)} />
     </>
   )

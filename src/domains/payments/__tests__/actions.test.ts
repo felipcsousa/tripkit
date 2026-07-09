@@ -5,6 +5,7 @@ const getCurrentAgencyIdMock = vi.fn()
 const revalidatePathMock = vi.fn()
 const invalidateCustomerAffectedPathsMock = vi.fn()
 const archiveActivePaymentPlanMock = vi.fn()
+const createPaymentPlanForSubmissionMock = vi.fn()
 const selectSubmissionContextMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
@@ -24,6 +25,8 @@ vi.mock("@/domains/_shared/cache-tags", () => ({
 vi.mock("@/domains/payments/repositories/payment-plans", () => ({
   archiveActivePaymentPlanForSubmission: (...args: unknown[]) =>
     archiveActivePaymentPlanMock(...args),
+  createPaymentPlanForSubmission: (...args: unknown[]) =>
+    createPaymentPlanForSubmissionMock(...args),
 }))
 vi.mock("@/domains/leads/repositories/submissions", () => ({
   selectSubmissionContext: (...args: unknown[]) =>
@@ -33,6 +36,7 @@ vi.mock("@/domains/leads/repositories/submissions", () => ({
 import {
   payInstallment,
   archiveActivePaymentPlanForSubmissionAction,
+  createPaymentPlanForSubmissionAction,
 } from "@/domains/payments/actions"
 
 const INSTALLMENT_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -311,6 +315,255 @@ describe("archiveActivePaymentPlanForSubmissionAction", () => {
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.error).toBe(STATIC_ERRORS.generic)
+    }
+  })
+})
+
+describe("createPaymentPlanForSubmissionAction", () => {
+  // Explicit typing on `paymentMethod` keeps the literal union
+  // (`PaymentMethod` = "pix" | "credit_card" | ...) so the test
+  // payload matches the action's Zod schema at compile time. Without
+  // the `as const` assertion, TypeScript widens `"pix"` to `string`
+  // and the input object no longer satisfies
+  // `PaymentPlanFormFieldsInput`.
+  const validPlan: {
+    depositCents: number
+    installmentCount: number
+    firstDueDate: string
+    paymentMethod: "pix" | "credit_card" | "boleto" | "transfer" | "cash" | "other"
+    notes: string
+  } = {
+    depositCents: 0,
+    installmentCount: 3,
+    firstDueDate: "2026-07-02",
+    paymentMethod: "pix",
+    notes: "Observação",
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getCurrentAgencyIdMock.mockResolvedValue(AGENCY_ID)
+    createPaymentPlanForSubmissionMock.mockResolvedValue({
+      planId: "770e8400-e29b-41d4-a716-446655440000",
+    })
+    selectSubmissionContextMock.mockResolvedValue({
+      traveler_id: "tv-1",
+      trip_group_id: "tg-1",
+      trip_groups: { agency_id: AGENCY_ID },
+    })
+  })
+
+  it("calls the repository with submission + totalCents + plan fields, revalidates /receivables, and uses the submission's trip_id for the dashboard invalidation (M6 CR5)", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.planId).toBe(
+        "770e8400-e29b-41d4-a716-446655440000",
+      )
+    }
+    expect(createPaymentPlanForSubmissionMock).toHaveBeenCalledWith({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      depositCents: 0,
+      installmentCount: 3,
+      firstDueDate: "2026-07-02",
+      paymentMethod: "pix",
+      notes: "Observação",
+      agencyId: AGENCY_ID,
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({
+      tripId: "tg-1",
+    })
+    expect(selectSubmissionContextMock).toHaveBeenCalledWith(SUBMISSION_ID)
+  })
+
+  it("forwards null notes when the form payload omits notes", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: {
+        ...validPlan,
+        notes: undefined,
+      },
+    })
+
+    expect(result.ok).toBe(true)
+    const repoCall = createPaymentPlanForSubmissionMock.mock
+      .calls[0]?.[0] as { notes?: string | null; agencyId?: string }
+    expect(repoCall.notes).toBeUndefined()
+  })
+
+  it("forwards agencyId to the repository (BLOCKER 1: RPC agency parity check)", async () => {
+    // BLOCKER 1: the create RPC now receives p_agency_id and asserts
+    // it equals the submission's resolved agency (P0001 if not). The
+    // action already computes agencyId via getCurrentAgencyId; the fix
+    // is to forward it to the repository. Without this forwarding the
+    // RPC would have no way to enforce cross-tenant parity and a
+    // caller could forge a submission_id belonging to another
+    // agency (the membership check inside the RPC is gated by the
+    // caller-provided agency_id, so omitting it removes that gate).
+    await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    const repoCall = createPaymentPlanForSubmissionMock.mock
+      .calls[0]?.[0] as { agencyId?: string }
+    expect(repoCall.agencyId).toBe(AGENCY_ID)
+  })
+
+  it("falls back to the broad invalidation when selectSubmissionContext fails (best-effort, mirrors archive pattern)", async () => {
+    selectSubmissionContextMock.mockRejectedValueOnce(new Error("db down"))
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
+  })
+
+  it("returns invalid_input on bad uuid submissionId", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: "not-a-uuid",
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.invalid_input)
+    expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
+  })
+
+  it("returns invalid_input on non-positive totalCents (closed value is required)", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 0,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.invalid_input)
+    expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
+  })
+
+  it("returns invalid_input when paymentPlan fails form validation (e.g. deposit > total)", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 100_000,
+      paymentPlan: {
+        ...validPlan,
+        depositCents: 200_000,
+      },
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.invalid_input)
+    expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
+  })
+
+  it("returns unauthenticated when getCurrentAgencyId returns null", async () => {
+    getCurrentAgencyIdMock.mockResolvedValueOnce(null)
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.unauthenticated)
+    expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
+  })
+
+  it("returns generic error when the repository throws (raw error is NOT leaked to the client)", async () => {
+    createPaymentPlanForSubmissionMock.mockRejectedValueOnce(
+      new Error("totally unexpected db panic with internal SQL hint"),
+    )
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.generic)
+      // Raw error text MUST NOT appear in the user-facing string.
+      expect(result.error).not.toMatch(/SQL|panic|internal/i)
+    }
+  })
+
+  it("returns not_found when the RPC signals P0002 (submission not won / not found)", async () => {
+    createPaymentPlanForSubmissionMock.mockRejectedValueOnce({
+      code: "P0002",
+      message: "Submission not in 'won' status",
+    })
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.not_found)
+      expect(result.error).not.toMatch(/won/i)
+    }
+  })
+
+  it("returns forbidden when the RPC signals 42501 (not a member of the agency)", async () => {
+    createPaymentPlanForSubmissionMock.mockRejectedValueOnce({
+      code: "42501",
+      message: "Not authorized",
+    })
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.forbidden)
+  })
+
+  it("returns the generic static error when the RPC rejects the client-supplied totalCents (P0001, BLOCKER 2)", async () => {
+    // BLOCKER 2: the RPC now derives total_cents server-side from the
+    // most recent `won` row in `submission_status_history.metadata
+    // .closed_value_cents`. If the client-supplied p_plan.totalCents
+    // does not match (e.g., a forged total), the RPC raises P0001.
+    // P0001 is intentionally NOT in the action's NOT_FOUND or FORBIDDEN
+    // allowlists (errors.ts), so it falls through to the generic
+    // static message — the raw "plan total_cents does not match
+    // metadata.closed_value_cents" string MUST NOT leak to the client
+    // (it's a server-side invariant, not a user-facing diagnostic).
+    createPaymentPlanForSubmissionMock.mockRejectedValueOnce({
+      code: "P0001",
+      message: "plan total_cents does not match metadata.closed_value_cents",
+    })
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.generic)
+      // Raw mismatch text MUST NOT appear in the user-facing string.
+      expect(result.error).not.toMatch(/total_cents|metadata|closed_value/i)
     }
   })
 })

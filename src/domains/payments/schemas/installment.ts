@@ -48,7 +48,7 @@ const isoDateTimeSchema = z
   )
 
 export const markInstallmentPaidSchema = z.object({
-  installmentId: z.string().uuid(),
+  installmentId: z.string().max(36).uuid(),
   paidAt: isoDateTimeSchema.optional(),
   paidMethod: paymentMethodSchema,
   receiptUrl: receiptUrlSchema,
@@ -58,10 +58,10 @@ export const markInstallmentPaidSchema = z.object({
 export type MarkInstallmentPaidInput = z.infer<typeof markInstallmentPaidSchema>
 
 export const InstallmentListItemSchema = z.object({
-  id: z.string().uuid().max(64),
-  tripGroupId: z.string().uuid().max(64),
+  id: z.string().max(36).uuid(),
+  tripGroupId: z.string().max(36).uuid(),
   tripName: z.string().max(200),
-  paymentPlanId: z.string().uuid().max(64),
+  paymentPlanId: z.string().max(36).uuid(),
   position: z.number().int().min(1).max(360),
   dueDate: z.string().max(40),
   // Same ceiling as the upstream positiveCents (1e11 cents = R$ 1B) so a

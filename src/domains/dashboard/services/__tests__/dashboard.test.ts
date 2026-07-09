@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   getCurrentAgencyId: vi.fn(),
   listTripGroups: vi.fn(),
   selectAgencyCurrentState: vi.fn(),
+  selectInstallmentsForAgency: vi.fn(),
+  selectWonSubmissionsWithoutActivePlan: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
@@ -20,6 +22,16 @@ vi.mock("@/domains/trips/services/trip-groups", () => ({
 vi.mock("@/domains/leads/repositories/current-state", () => ({
   selectAgencyCurrentState: (...args: unknown[]) =>
     mocks.selectAgencyCurrentState(...args),
+}))
+
+vi.mock("@/domains/payments/repositories/payment-installments", () => ({
+  selectInstallmentsForAgency: (...args: unknown[]) =>
+    mocks.selectInstallmentsForAgency(...args),
+}))
+
+vi.mock("@/domains/payments/repositories/payment-plans", () => ({
+  selectWonSubmissionsWithoutActivePlan: (...args: unknown[]) =>
+    mocks.selectWonSubmissionsWithoutActivePlan(...args),
 }))
 
 import { loadDashboardData } from "../dashboard"
@@ -64,6 +76,13 @@ describe("loadDashboardData", () => {
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
     mocks.selectAgencyCurrentState.mockReset()
+    // Defaults for the payments-domain mocks: behave like the empty
+    // fallback the loader gets when these queries throw in non-test
+    // runs. Tests that need different behavior override per-test.
+    mocks.selectInstallmentsForAgency.mockReset()
+    mocks.selectInstallmentsForAgency.mockResolvedValue([])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockReset()
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([])
   })
 
   it("returns zeros and isFirstRun=true when the user has no agency", async () => {
@@ -193,6 +212,10 @@ describe("loadDashboardData (nowProvider, single-pass, party_size fallback)", ()
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
     mocks.selectAgencyCurrentState.mockReset()
+    mocks.selectInstallmentsForAgency.mockReset()
+    mocks.selectInstallmentsForAgency.mockResolvedValue([])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockReset()
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([])
   })
 
   it("falls back to party_size=1 when the column is null", async () => {
@@ -371,6 +394,10 @@ describe("loadDashboardData (unified metrics: pipeline, conversion, loss breakdo
     mocks.getCurrentAgencyId.mockReset()
     mocks.listTripGroups.mockReset()
     mocks.selectAgencyCurrentState.mockReset()
+    mocks.selectInstallmentsForAgency.mockReset()
+    mocks.selectInstallmentsForAgency.mockResolvedValue([])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockReset()
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([])
   })
 
   it("prefers metadata->>closed_value_cents over price×party_size", async () => {
@@ -501,5 +528,94 @@ describe("loadDashboardData (unified metrics: pipeline, conversion, loss breakdo
     setupSubmissions([])
     const data = await loadDashboardData()
     expect(data.isFirstRun).toBe(false)
+  })
+})
+
+describe("loadDashboardData — firstPlanCreated query failure handling", () => {
+  beforeEach(() => {
+    subIdCounter = 0
+    mocks.getCurrentAgencyId.mockReset()
+    mocks.listTripGroups.mockReset()
+    mocks.selectAgencyCurrentState.mockReset()
+    mocks.selectInstallmentsForAgency.mockReset()
+    mocks.selectInstallmentsForAgency.mockResolvedValue([])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockReset()
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([])
+  })
+
+  it("when selectWonSubmissionsWithoutActivePlan rejects, firstPlanCreated is false (no false positive)", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "won", party_size: 1 }),
+    ])
+    // Simulate a failure on the payments-domain query — the loader
+    // already swallows the error and treats it as "no won-without-plan
+    // submissions outstanding". Without a success flag, that defaults
+    // `firstPlanCreated` to `true` — the bug we are fixing.
+    mocks.selectWonSubmissionsWithoutActivePlan.mockRejectedValue(
+      new Error("cookies unavailable")
+    )
+
+    const data = await loadDashboardData()
+
+    // closedPax is 1, so a naive impl would set firstPlanCreated=true.
+    // With the fix, the failed query means we don't know whether plans
+    // exist — must stay false.
+    expect(data.metrics.closedPax).toBe(1)
+    expect(data.firstPlanCreated).toBe(false)
+  })
+
+  it("firstPlanCreated is true when the query succeeds AND closedPax>=1 AND no won-without-plan rows", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "won", party_size: 1 }),
+    ])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([])
+
+    const data = await loadDashboardData()
+    expect(data.firstPlanCreated).toBe(true)
+  })
+
+  it("firstPlanCreated is false when the query succeeds AND wonWithoutPlan has at least one row", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "won", party_size: 1 }),
+    ])
+    mocks.selectWonSubmissionsWithoutActivePlan.mockResolvedValue([
+      {
+        id: "sub-no-plan",
+        trip_group_id: "trip-1",
+        traveler_id: "trav-1",
+        status: "won",
+        submitted_at: "2026-01-01T00:00:00.000Z",
+        travelers: { id: "trav-1", full_name: "Traveler" },
+        trip_groups: { name: "Trip" },
+      },
+    ])
+
+    const data = await loadDashboardData()
+    expect(data.firstPlanCreated).toBe(false)
+  })
+
+  it("firstPlanCreated is false when closedPax is 0 regardless of query status", async () => {
+    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.listTripGroups.mockResolvedValue([makeTripRow()])
+    setupSubmissions([
+      makeSubmission({ status: "new" }),
+    ])
+    // Even if the query fails, no leads have been closed yet, so
+    // firstPlanCreated must stay false. Guards against a backwards
+    // regression where the flag flips to false-positive-true when the
+    // test is restructured.
+    mocks.selectWonSubmissionsWithoutActivePlan.mockRejectedValue(
+      new Error("cookies unavailable")
+    )
+
+    const data = await loadDashboardData()
+    expect(data.metrics.closedPax).toBe(0)
+    expect(data.firstPlanCreated).toBe(false)
   })
 })

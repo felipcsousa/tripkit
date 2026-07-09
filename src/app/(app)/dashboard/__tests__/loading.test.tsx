@@ -84,4 +84,46 @@ describe("DashboardLoading — mirrors page.tsx + DashboardActiveContent", () =>
     const withShadow = container.querySelectorAll("[class*='shadow-']")
     expect(withShadow).toHaveLength(0)
   })
+
+  /**
+   * Slice E.1 parity: the operational-onboarding panel was added between
+   * the checklist and the trips pipeline in `dashboard-active-content.tsx`
+   * (slice B). The loading skeleton must mirror that slot so the route
+   * transition does not flash a missing section. The plan §E.1 calls for
+   * a Panel-shaped skeleton and a next-action-shaped skeleton (rounded-full)
+   * inside the same hairline section as the rest of the dashboard
+   * skeletons. `rounded-full` is unique to the next-action affordance
+   * across the loading tree — no other `Skeleton` uses it — so the
+   * assertion can be exact.
+   */
+  it("renders the operational-onboarding panel skeleton block (slice E.1 parity)", () => {
+    const { container } = render(<DashboardLoading />)
+
+    // The next-action affordance skeleton uses `rounded-full`. There
+    // must be exactly one in the loading tree.
+    const nextActionSkeletons = container.querySelectorAll(
+      "[data-slot='skeleton'].rounded-full"
+    )
+    expect(nextActionSkeletons.length).toBe(1)
+
+    // The next-action skeleton must live inside a hairline section
+    // (the same `border-t border-border-hairline py-6 md:py-8`
+    // wrapper the panel itself uses).
+    const nextAction = nextActionSkeletons[0]
+    const panelSection = nextAction.closest("section.border-border-hairline")
+    expect(panelSection).not.toBeNull()
+
+    // The hairline section must also carry the panel's `py-6 md:py-8`
+    // wrapper (style parity, not just structural parity).
+    expect(panelSection!.className).toMatch(/\bpy-6\b/)
+    expect(panelSection!.className).toMatch(/\bmd:py-8\b/)
+
+    // The panel section must contain more than just the next-action
+    // skeleton — it must also include Panel-shaped header + body
+    // skeletons so the layout doesn't collapse to a single dot.
+    const panelSectionSkeletons = panelSection!.querySelectorAll(
+      "[data-slot='skeleton']"
+    )
+    expect(panelSectionSkeletons.length).toBeGreaterThanOrEqual(3)
+  })
 })

@@ -12,7 +12,7 @@ No cycle is active. The most recent shipped cycles were the
 - `design-alignment-audit` — PR #51 (commit `928e083`)
 - `opencode-agent-routing` — chore (commit `96fd651`)
 - `form-builder-editorial` — PR #43 (commit `fa7c3a9`; previously archived but a
-  duplicate copy of the plan/work lived under `feature-work/` and was deleted)
+  duplicate copy of the plan/work worked under `feature-work/` and was deleted)
 
 The next agent to start a cycle replaces the body above with an entry of
 the form:

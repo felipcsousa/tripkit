@@ -44,7 +44,7 @@ export type {
   ActivityEntry,
   StatusHistoryRow,
 } from "./services/activity-feed"
-export { mergeActivity, findStatusSince } from "./services/activity-feed"
+export { mergeActivity, findStatusSince, findClosedValueFromHistory } from "./services/activity-feed"
 export {
   createLeadNoteSchema,
   updateLeadNoteSchema,

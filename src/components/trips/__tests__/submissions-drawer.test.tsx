@@ -20,9 +20,12 @@ vi.mock("next/navigation", () => ({
 }))
 
 const archivePlanMock = vi.fn()
+const createPaymentPlanMock = vi.fn()
 vi.mock("@/domains/payments/actions", () => ({
   archiveActivePaymentPlanForSubmissionAction: (...args: unknown[]) =>
     archivePlanMock(...args),
+  createPaymentPlanForSubmissionAction: (...args: unknown[]) =>
+    createPaymentPlanMock(...args),
 }))
 
 const showErrorMock = vi.fn()
@@ -44,6 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   mockUpdate.mockReset()
   archivePlanMock.mockReset()
+  createPaymentPlanMock.mockReset()
   showErrorMock.mockReset()
   showSuccessMock.mockReset()
 })
@@ -712,5 +716,263 @@ describe("SubmissionsDrawer — refetch refreshes others + formFields (M5)", () 
       expect(screen.getByText("New Label")).toBeInTheDocument()
     })
     expect(screen.getByText("Outro pacote")).toBeInTheDocument()
+  })
+})
+
+describe("SubmissionsDrawer — inline create-later payment-plan CTA (Slice D wiring)", () => {
+  // The history below carries `closed_value_cents: 480_000` on the
+  // most-recent (index 0 in DESC order) transition to "won". The
+  // drawer's wiring must surface that value into the CTA so the
+  // form's cross-field rules + installment preview use it.
+  const wonWithoutPlanHistory = [
+    {
+      id: "h-won",
+      submission_id: "s-won",
+      from_status: "negotiating",
+      to_status: "won",
+      changed_by_user_id: null,
+      changed_at: "2026-06-20T10:00:00Z",
+      metadata: { closed_value_cents: 480_000 },
+    },
+    {
+      id: "h-neg",
+      submission_id: "s-won",
+      from_status: "contacted",
+      to_status: "negotiating",
+      changed_by_user_id: null,
+      changed_at: "2026-06-15T10:00:00Z",
+      metadata: null,
+    },
+  ]
+
+  const wonWithoutPlanSubmission = {
+    id: "s-won",
+    trip_group_id: "t-won",
+    traveler_id: "tr-won",
+    status: "won" as const,
+    notes: null,
+    custom_field_values: {},
+    submitted_at: "2026-06-15T15:00:00Z",
+    created_at: "2026-06-15T15:00:00Z",
+    updated_at: "2026-06-15T15:00:00Z",
+    travelers: { id: "tr-won", full_name: "Won Lead", email: "w@x.com", phone: "11988887777" },
+  }
+
+  function renderWonWithoutPlan() {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: wonWithoutPlanSubmission,
+        others: [],
+        history: wonWithoutPlanHistory,
+        notes: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+      }),
+    } as Response)
+    render(
+      <SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />,
+    )
+  }
+
+  it("renders the 'Criar plano' CTA on a won lead without an active plan when closed_value_cents is present in history", async () => {
+    renderWonWithoutPlan()
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Won Lead", level: 2 })
+      ).toBeInTheDocument()
+    })
+
+    expect(
+      screen.getByTestId("lead-payment-plan-cta-create")
+    ).toBeInTheDocument()
+  })
+
+  it("does NOT render the CTA when the won lead's history has no closed_value_cents (cannot derive totalCents)", async () => {
+    // Override the history to omit the closed value (e.g. the row
+    // predates the WonTransitionMetadata schema). Without a total,
+    // the form's `makePaymentPlanFormFieldsSchema(0)` would refuse
+    // any non-zero deposit — surfacing a confusing error. The CTA
+    // stays hidden so the operator does not see a broken form.
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        submission: wonWithoutPlanSubmission,
+        others: [],
+        history: [
+          {
+            id: "h-won",
+            submission_id: "s-won",
+            from_status: "negotiating",
+            to_status: "won",
+            changed_by_user_id: null,
+            changed_at: "2026-06-20T10:00:00Z",
+            metadata: null,
+          },
+        ],
+        notes: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+      }),
+    } as Response)
+
+    render(
+      <SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />,
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Won Lead", level: 2 })
+      ).toBeInTheDocument()
+    })
+
+    expect(
+      screen.queryByTestId("lead-payment-plan-cta-create")
+    ).not.toBeInTheDocument()
+    // Helper text remains so the operator still sees the section
+    expect(
+      screen.getByText(/crie o plano para acompanhar vencimentos e baixas/i)
+    ).toBeInTheDocument()
+  })
+
+  it("calls createPaymentPlanForSubmissionAction with submissionId + totalCents + form payload when the form is submitted, then refetches and shows success", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    // First fetch: initial load.
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        submission: wonWithoutPlanSubmission,
+        others: [],
+        history: wonWithoutPlanHistory,
+        notes: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+      }),
+    } as Response)
+    // Second fetch: refetch after plan creation. The plan is now active.
+    const activePlan = {
+      id: "plan-new",
+      submission_id: "s-won",
+      total_cents: 480_000,
+      currency: "BRL",
+      deposit_cents: 0,
+      installment_count: 3,
+      first_due_date: "2026-07-01",
+      payment_method: "pix",
+      notes: null,
+      archived_at: null,
+      created_at: "2026-07-01T00:00:00Z",
+      payment_installments: [],
+    }
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        submission: wonWithoutPlanSubmission,
+        others: [],
+        history: wonWithoutPlanHistory,
+        notes: [],
+        paymentPlan: { activePlan, archivedPlans: [] },
+      }),
+    } as Response)
+
+    createPaymentPlanMock.mockResolvedValue({
+      ok: true,
+      data: { planId: "plan-new" },
+    })
+
+    const user = userEvent.setup()
+    render(
+      <SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />,
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Won Lead", level: 2 })
+      ).toBeInTheDocument()
+    })
+
+    // Open the form
+    await user.click(screen.getByTestId("lead-payment-plan-cta-create"))
+    await waitFor(() => {
+      expect(screen.getByTestId("installment-preview")).toBeInTheDocument()
+    })
+
+    // Submit the form (default values pass the schema).
+    await user.click(screen.getByRole("button", { name: /^criar plano$/i }))
+
+    await waitFor(() => {
+      expect(createPaymentPlanMock).toHaveBeenCalledTimes(1)
+    })
+
+    const callArgs = createPaymentPlanMock.mock.calls[0]?.[0] as {
+      submissionId: string
+      totalCents: number
+      paymentPlan: { paymentMethod: string }
+    }
+    expect(callArgs.submissionId).toBe("s-won")
+    // totalCents MUST be the closed_value_cents from the history row,
+    // NOT a fabricated fallback like the trip price × party size.
+    expect(callArgs.totalCents).toBe(480_000)
+    expect(callArgs.paymentPlan.paymentMethod).toBe("pix")
+
+    // Success toast (static localized string — no raw error leaking).
+    await waitFor(() => {
+      expect(showSuccessMock).toHaveBeenCalledWith(
+        expect.stringMatching(/plano criado|criado/i),
+      )
+    })
+
+    // Refetch: the bundle now carries an active plan.
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: /plano de pagamento/i })
+      ).toBeInTheDocument()
+    })
+    // The CTA is gone now that the bundle has an active plan.
+    expect(
+      screen.queryByTestId("lead-payment-plan-cta-create")
+    ).not.toBeInTheDocument()
+  })
+
+  it("surfaces a sanitized error via showError when the action returns ok=false and does NOT refetch", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    fetchSpy.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: wonWithoutPlanSubmission,
+        others: [],
+        history: wonWithoutPlanHistory,
+        notes: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+      }),
+    } as Response)
+
+    createPaymentPlanMock.mockResolvedValueOnce({
+      ok: false,
+      error: "Você não tem permissão para essa ação.",
+    })
+
+    const user = userEvent.setup()
+    render(
+      <SubmissionsDrawer tripId="t-won" submissionId="s-won" onClose={vi.fn()} />,
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Won Lead", level: 2 })
+      ).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByTestId("lead-payment-plan-cta-create"))
+    await user.click(screen.getByRole("button", { name: /^criar plano$/i }))
+
+    await waitFor(() => {
+      expect(createPaymentPlanMock).toHaveBeenCalledTimes(1)
+    })
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Você não tem permissão para essa ação.",
+      )
+    })
+    // The form stays open so the operator can retry / change the input.
+    expect(screen.getByTestId("installment-preview")).toBeInTheDocument()
   })
 })

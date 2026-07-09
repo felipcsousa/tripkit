@@ -1,6 +1,11 @@
 import "server-only"
+import { z } from "zod"
 import { createClient } from "@/integrations/supabase/server"
-import type { PaymentMethod } from "@/domains/payments/schemas/payment-plan"
+import { generateInstallments } from "@/domains/payments/services/generate-installments"
+import {
+  DEFAULT_CURRENCY,
+  type PaymentMethod,
+} from "@/domains/payments/schemas/payment-plan"
 
 interface ActivePlanRow {
   submission_id: string
@@ -243,4 +248,102 @@ export async function archiveActivePaymentPlanForSubmission(input: {
     },
   )
   if (error) throw error
+}
+
+/**
+ * Input shape for `createPaymentPlanForSubmission`. Mirrors the
+ * form-side `PaymentPlanFormFieldsInput` + the three fields the form
+ * does not own (`submissionId`, `totalCents`, `agencyId`).
+ *
+ * - `totalCents` is forwarded by the caller because the closed value
+ *   lives on the won-lead's status history metadata, not on the form,
+ *   and is needed to assert the cross-field rules (`deposit <= total`,
+ *   etc.) the RPC enforces.
+ * - `agencyId` is forwarded so the RPC can assert submission ↔ agency
+ *   parity (P0001 if mismatch — mirrors `archive_active_payment_plan_for_submission`
+ *   at migration 20260702190910). Without this parameter the RPC has
+ *   no way to validate the caller-supplied submission actually
+ *   belongs to the caller's agency.
+ */
+export interface CreatePaymentPlanForSubmissionInput {
+  submissionId: string
+  totalCents: number
+  agencyId: string
+  depositCents: number
+  installmentCount: number
+  firstDueDate: string
+  paymentMethod: PaymentMethod
+  notes?: string
+}
+
+/**
+ * UUID-narrowed return shape for the create-plan RPC. The DB function
+ * returns `uuid`; we keep the boundary tight so callers receive a
+ * typed payload without `as string` casts at every site (mirrors the
+ * `transition-to-won.ts` pattern).
+ */
+const rpcReturnSchema = z.string().uuid()
+
+/** YYYY-MM-DD slice from a Date — the create-plan RPC consumes date-only strings. */
+function toIsoDate(d: Date): string {
+  return d.toISOString().substring(0, 10)
+}
+
+/**
+ * Create a payment plan for an already-won submission. Calls the
+ * `create_payment_plan_for_submission` RPC, which asserts:
+ *   - the submission is currently `status = 'won'`,
+ *   - the caller's `agencyId` matches the submission's resolved
+ *     agency (P0001 if mismatch — defense-in-depth against cross-
+ *     tenant attempts; the JS-side `getCurrentAgencyId` is the
+ *     authoritative source of the caller's agency),
+ *   - the caller is a member of the submission's agency
+ *     (reads `auth.uid()` server-side, mirroring
+ *     `archive_active_payment_plan_for_submission`),
+ *   - no active plan already exists for the submission
+ *     (partial unique index also protects).
+ *
+ * The RPC does NOT mutate `trip_submissions.status` and does NOT
+ * insert a `submission_status_history` row — unlike
+ * `transition_to_won_with_payment_plan`. This is the only safe path to
+ * add a plan to an already-won lead, because reusing the transition
+ * RPC would write a spurious `won → won` audit row.
+ */
+export async function createPaymentPlanForSubmission(
+  input: CreatePaymentPlanForSubmissionInput,
+): Promise<{ planId: string }> {
+  const installments = generateInstallments({
+    totalCents: input.totalCents,
+    depositCents: input.depositCents,
+    installmentCount: input.installmentCount,
+    firstDueDate: new Date(input.firstDueDate),
+    today: new Date(),
+  })
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc(
+    "create_payment_plan_for_submission",
+    {
+      p_submission_id: input.submissionId,
+      p_agency_id: input.agencyId,
+      p_plan: {
+        totalCents: input.totalCents,
+        currency: DEFAULT_CURRENCY,
+        depositCents: input.depositCents,
+        installmentCount: input.installmentCount,
+        firstDueDate: input.firstDueDate,
+        paymentMethod: input.paymentMethod,
+        notes: input.notes ?? null,
+      },
+      p_installments: installments.map((i) => ({
+        position: i.position,
+        dueDate: toIsoDate(i.dueDate),
+        amountCents: i.amountCents,
+      })),
+    },
+  )
+  if (error) throw error
+
+  const planId = rpcReturnSchema.parse(data)
+  return { planId }
 }

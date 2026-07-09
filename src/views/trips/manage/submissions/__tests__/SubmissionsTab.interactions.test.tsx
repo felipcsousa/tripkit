@@ -49,7 +49,10 @@ vi.mock("@/components/trips/submission-row", () => ({
     )
   },
 }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: refreshSpy }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: refreshSpy, replace: vi.fn() }),
+  usePathname: () => "/trips/tg-1/submissions",
+}))
 
 vi.mock("@/domains/leads/actions", () => ({
   bulkUpdateSubmissionStatusAction: (...args: unknown[]) => bulkActionMock(...args),

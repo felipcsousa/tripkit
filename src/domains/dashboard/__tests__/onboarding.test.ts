@@ -16,11 +16,14 @@ function makeData(overrides: Partial<DashboardData["metrics"]> = {}, trips: Dash
       leadConversionRate: null,
       pipelineValueCents: 0,
       lossBreakdown: [],
+      qualifiedCount: 0,
       ...overrides,
     },
     upcomingInstallments: [],
     wonWithoutPlanCount: 0,
     isFirstRun: false,
+    firstPlanCreated: false,
+    deepLinkTargets: {},
   }
 }
 

@@ -69,7 +69,7 @@ export function applyPaymentPlanCrossFieldRules(
 
 export const createPaymentPlanSchema = z
   .object({
-    submissionId: z.string().uuid(),
+    submissionId: z.string().max(36).uuid(),
     totalCents: POSITIVE_CENTS_BOUND,
     depositCents: z.number().int().nonnegative().max(MAX_PAYMENT_CENTS),
     installmentCount: z
@@ -151,7 +151,55 @@ export function makePaymentPlanFormFieldsSchema(totalCents: number) {
  * action module.
  */
 export const archivePlanInputSchema = z.object({
-  submissionId: z.string().uuid(),
+  submissionId: z.string().max(36).uuid(),
 })
 
 export type ArchivePlanInput = z.infer<typeof archivePlanInputSchema>
+
+/**
+ * Wire shape for `createPaymentPlanForSubmissionAction`. Combines the
+ * form-side `paymentPlanFormFieldsSchema` payload with the two fields
+ * the form does not own: `submissionId` (uuid) and `totalCents`
+ * (closed value, derived from the won-lead's status history
+ * metadata by the calling surface). The cross-field rules from
+ * `createPaymentPlanSchema` apply (deposit <= total, deposit == total
+ * with multi-installment). The action is the only place `totalCents`
+ * is sourced from the won-lead metadata and joined with the user-typed
+ * fields — keeping the schema adjacent to `createPaymentPlanSchema`
+ * ensures the server's authoritative error messages stay in lock-step
+ * with the form's `makePaymentPlanFormFieldsSchema(totalCents)`.
+ *
+ * The action schema is intentionally separate from
+ * `createPaymentPlanSchema` so a future RPC-level relaxation does
+ * not accidentally weaken the action's input contract.
+ *
+ * Note: named without the "Action" suffix so the client-safe barrel
+ * (`@/domains/payments`) does not leak the server-only concept.
+ * The schema itself is client-safe; only the naming previously
+ * implied otherwise.
+ */
+export const createPaymentPlanForSubmissionSchema = z
+  .object({
+    submissionId: z.string().max(36).uuid(),
+    totalCents: POSITIVE_CENTS_BOUND,
+    paymentPlan: paymentPlanFormFieldsSchema,
+  })
+  // Cross-field rules are applied here (the same rules the form-side
+  // `makePaymentPlanFormFieldsSchema(totalCents)` applies) because the
+  // action has access to `totalCents` at the top level. Keeping them
+  // co-located with the form's rules guarantees identical pt-BR error
+  // copy and prevents a future drift between client + server messages.
+  .superRefine((input, ctx) =>
+    applyPaymentPlanCrossFieldRules(
+      {
+        depositCents: input.paymentPlan.depositCents,
+        installmentCount: input.paymentPlan.installmentCount,
+        totalCents: input.totalCents,
+      },
+      ctx,
+    ),
+  )
+
+export type CreatePaymentPlanForSubmissionInput = z.infer<
+  typeof createPaymentPlanForSubmissionSchema
+>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Inbox, Share2, UserPlus, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { SubmissionRow } from "@/components/trips/submission-row"
@@ -21,6 +21,11 @@ interface Props {
   tripStatus: TripGroupStatus
   canCreateManual: boolean
   formFields: FormFieldRow[]
+  // Deep-link seam (slice C): the page reads `?submission=<id>` from
+  // `searchParams` and forwards the first segment here so the drawer
+  // opens on mount when the URL carries the query. `null` / `undefined`
+  // keeps the drawer closed on mount — the canonical "no link" shape.
+  initialSubmissionId?: string | null
 }
 
 type SourceFilter = "all" | "public_form" | "manual"
@@ -63,10 +68,36 @@ function countBySource(submissions: SubmissionWithTraveler[]): Record<SourceFilt
   )
 }
 
-export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCreateManual, formFields }: Props) {
+// Deep-link seam (slice C): build the `?submission=<id>` URL by
+// encoding only the id fragment against the trusted pathname from
+// `usePathname()`. We never accept a full URL from any caller (the
+// id is always a UUID-shaped string from the data layer), so the
+// only untrusted surface is the id itself — `encodeURIComponent`
+// neutralizes spaces / ampersands / quotes / angle brackets that a
+// maliciously-crafted `?submission=…` payload could try to inject.
+// `pathname` is also validated to start with `/` and contain no
+// protocol prefix before we concatenate.
+function buildSubmissionUrl(pathname: string, id: string): string {
+  const safePath = pathname.startsWith("/") ? pathname : "/"
+  return `${safePath}?submission=${encodeURIComponent(id)}`
+}
+
+export function SubmissionsTab({
+  tripId,
+  initialSubmissions,
+  tripStatus,
+  canCreateManual,
+  formFields,
+  initialSubmissionId = null,
+}: Props) {
   const router = useRouter()
+  const pathname = usePathname()
   const reduceMotion = useReducedMotion()
-  const [openId, setOpenId] = useState<string | null>(null)
+  // Deep-link seam (slice C): when the page is reached at
+  // `/trips/<id>/submissions?submission=<id>`, `initialSubmissionId`
+  // arrives as a string and seeds `openId` so the drawer opens on
+  // mount. The page already coerced array/missing shapes to `null`.
+  const [openId, setOpenId] = useState<string | null>(initialSubmissionId)
   const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(null)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [query, setQuery] = useState("")
@@ -289,7 +320,15 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
             <SubmissionRow
               key={s.id}
               submission={s}
-              onOpen={setOpenId}
+              onOpen={(id) => {
+                setOpenId(id)
+                // Slice C: reflect the open drawer in the URL via
+                // `router.replace` (not `push`) so the back button
+                // returns to the previous real route, not the
+                // drawer state. URL state is request-time, so this
+                // also makes the page refresh-aware on refresh.
+                router.replace(buildSubmissionUrl(pathname, id), { scroll: false })
+              }}
               selected={visibleSelectedIds.has(s.id)}
               onToggleSelect={toggleSelect}
             />
@@ -319,7 +358,17 @@ export function SubmissionsTab({ tripId, initialSubmissions, tripStatus, canCrea
       <SubmissionsDrawer
         tripId={tripId}
         submissionId={openId}
-        onClose={() => { setOpenId(null); router.refresh() }}
+        onClose={() => {
+          setOpenId(null)
+          // Slice C: strip the `?submission=` query when the drawer
+          // closes. `router.replace` (not `push`) keeps the back
+          // button on the real previous route, never on the drawer
+          // state. `refresh` preserves the pre-slice behavior of
+          // pulling fresh server data after a drawer session (it
+          // mirrors the manual-lead close path below).
+          router.replace(pathname, { scroll: false })
+          router.refresh()
+        }}
       />
 
       {showCreateButton && (

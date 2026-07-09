@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   createPaymentPlanSchema,
+  createPaymentPlanForSubmissionSchema,
   makePaymentPlanFormFieldsSchema,
   MAX_PAYMENT_CENTS,
 } from "../payment-plan"
@@ -120,6 +121,24 @@ describe("createPaymentPlanSchema", () => {
     const result = createPaymentPlanSchema.safeParse({
       ...validPayload,
       submissionId: "not-a-uuid",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects submissionId longer than 36 chars via the explicit .max(36) cap (defense-in-depth, AGENTS.md ReDoS rule)", () => {
+    // AGENTS.md "Security & Performance": always chain .max() before
+    // .regex() on string schemas to fail fast on oversized inputs and
+    // prevent ReDoS. UUIDs are exactly 36 chars; any longer string
+    // cannot be a valid UUID. The .max(36) cap layered BEFORE the
+    // uuid regex rejects oversized inputs without spending regex
+    // cycles. A valid UUID prefix + one extra char (37 chars) is
+    // rejected — the same string would also fail .uuid() so this is
+    // a defense-in-depth regression guard, not a behavior change.
+    const oversized = "550e8400-e29b-41d4-a716-446655440000" + "a"
+    expect(oversized.length).toBe(37)
+    const result = createPaymentPlanSchema.safeParse({
+      ...validPayload,
+      submissionId: oversized,
     })
     expect(result.success).toBe(false)
   })
@@ -245,5 +264,50 @@ describe("makePaymentPlanFormFieldsSchema", () => {
       (i) => i.message === "Entrada não pode exceder o valor total."
     )
     expect(issue?.path).toEqual(["depositCents"])
+  })
+})
+
+// Regression for BLOCKER 5: the action-schema export was renamed from
+// `createPaymentPlanForSubmissionActionSchema` to
+// `createPaymentPlanForSubmissionSchema` so the client-safe barrel
+// stops leaking the server-only "Action" suffix. The renamed export
+// must still validate the same shape, and the client-safe surface
+// (`@/domains/payments`) must re-export the renamed symbol under the
+// new name.
+describe("createPaymentPlanForSubmissionSchema (renamed from ...ActionSchema)", () => {
+  it("exports the renamed symbol from the schema module", () => {
+    // The named export must exist with the new name. Importing it at
+    // the top of this file would have failed TypeScript compilation
+    // before the rename — exercising the symbol here guarantees the
+    // export is reachable at runtime.
+    expect(typeof createPaymentPlanForSubmissionSchema.safeParse).toBe(
+      "function",
+    )
+  })
+
+  it("accepts the same valid wire shape as the action consumes", () => {
+    const result = createPaymentPlanForSubmissionSchema.safeParse({
+      submissionId: "550e8400-e29b-41d4-a716-446655440000",
+      totalCents: 480_000,
+      paymentPlan: {
+        depositCents: 0,
+        installmentCount: 3,
+        firstDueDate: "2026-07-02",
+        paymentMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("is re-exported from the client-safe payments barrel under the new name", async () => {
+    // The barrel must surface the renamed symbol (without the "Action"
+    // suffix) so client code never reaches into a server-only path.
+    const barrel = await import("@/domains/payments")
+    expect(barrel.createPaymentPlanForSubmissionSchema).toBeDefined()
+    // And the old name MUST NOT leak into the client-safe surface.
+    expect(
+      (barrel as unknown as Record<string, unknown>)
+        .createPaymentPlanForSubmissionActionSchema,
+    ).toBeUndefined()
   })
 })

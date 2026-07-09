@@ -58,6 +58,34 @@ describe("InstallmentListItemSchema", () => {
     ).toThrow()
   })
 
+  it("rejects id longer than 36 chars via the explicit .max(36) cap on uuid fields (defense-in-depth, AGENTS.md ReDoS rule)", () => {
+    // UUIDs are exactly 36 chars. The legacy schema had `.max(64)` AFTER
+    // `.uuid()` (wrong order per AGENTS.md) and a too-loose ceiling. The
+    // fixed schema layers `.max(36)` BEFORE `.uuid()` so a pathologically
+    // long input cannot spend regex cycles before being rejected.
+    const oversized = "11111111-1111-4111-8111-111111111111" + "a"
+    expect(oversized.length).toBe(37)
+    expect(() =>
+      InstallmentListItemSchema.parse({ ...VALID, id: oversized })
+    ).toThrow()
+  })
+
+  it("rejects tripGroupId longer than 36 chars via the explicit .max(36) cap (defense-in-depth)", () => {
+    const oversized = "22222222-2222-4222-8222-222222222222" + "a"
+    expect(oversized.length).toBe(37)
+    expect(() =>
+      InstallmentListItemSchema.parse({ ...VALID, tripGroupId: oversized })
+    ).toThrow()
+  })
+
+  it("rejects paymentPlanId longer than 36 chars via the explicit .max(36) cap (defense-in-depth)", () => {
+    const oversized = "33333333-3333-4333-8333-333333333333" + "a"
+    expect(oversized.length).toBe(37)
+    expect(() =>
+      InstallmentListItemSchema.parse({ ...VALID, paymentPlanId: oversized })
+    ).toThrow()
+  })
+
   it("rejects tripName longer than 200 chars", () => {
     expect(() =>
       InstallmentListItemSchema.parse({ ...VALID, tripName: "x".repeat(201) })

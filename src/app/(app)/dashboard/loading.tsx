@@ -86,6 +86,24 @@ export default function DashboardLoading() {
         </div>
       </section>
 
+      {/* OperationalOnboardingPanel — slice E.1 parity (single next-action
+          affordance; mirrors the panel rendered between the checklist and
+          the trips pipeline in `dashboard-active-content.tsx`). Renders
+          `null` when every milestone is complete — the panel itself has
+          no skeleton in that branch, but the slot is reserved. */}
+      <section className="border-t border-border-hairline py-6 md:py-8">
+        <div className="rounded-2xl bg-card md:px-6">
+          <div className="flex items-baseline justify-between border-b border-border-subtle px-5 py-3 md:px-0">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-3 w-20 rounded-full" />
+          </div>
+          <div className="space-y-2 px-5 py-4 md:px-0">
+            <Skeleton className="h-4 w-full max-w-md" />
+            <Skeleton className="h-4 w-full max-w-sm" />
+          </div>
+        </div>
+      </section>
+
       {/* DashboardTripsPipeline (Suas viagens + Pipeline) */}
       <section className="grid grid-cols-1 gap-8 border-t border-border-hairline py-8 md:grid-cols-[1.5fr_1fr] md:gap-12 md:py-10">
         <div>
