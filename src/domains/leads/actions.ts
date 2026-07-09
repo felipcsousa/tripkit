@@ -468,7 +468,6 @@ export async function bulkUpdateSubmissionStatusAction(
     }
 
     const supabase = await createClient()
-    const userId = await getCurrentUserId()
 
     // Up-front agency check via selectBulkSubmissionRows. RLS still gates
     // the actual writes (we depend on the trip_submissions and
@@ -555,7 +554,6 @@ export async function bulkUpdateSubmissionStatusAction(
       p_submission_ids: parsed.submissionIds,
       p_to_status: parsed.toStatus,
       p_metadata: parsed.metadata,
-      p_user_id: userId,
     })
     if (rpcErr) {
       console.error("bulkUpdateSubmissionStatusAction RPC failed:", rpcErr)

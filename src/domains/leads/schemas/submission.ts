@@ -28,7 +28,7 @@ export const publicSubmissionPayloadSchema = z.object({
 })
 
 export const updateSubmissionStatusSchema = z.object({
-  submissionId: z.string().uuid(),
+  submissionId: z.string().max(36).uuid(),
   toStatus: submissionStatusEnum,
 })
 
@@ -60,9 +60,9 @@ export const BULK_SELECTION_MAX = 200
  *   the action via `validateStatusMetadata`.
  */
 export const bulkUpdateSubmissionStatusSchema = z.object({
-  tripId: z.string().uuid(),
+  tripId: z.string().max(36).uuid(),
   toStatus: submissionStatusEnum,
-  submissionIds: z.array(z.string().uuid()).min(1).max(BULK_SELECTION_MAX),
+  submissionIds: z.array(z.string().max(36).uuid()).min(1).max(BULK_SELECTION_MAX),
   metadata: statusTransitionMetadataSchema,
 })
 

@@ -74,7 +74,10 @@ export const tripGroupCursorSchema = z.object({
     .string()
     .max(10)
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
-  id: z.string().uuid(),
+  // Fail-fast .max(36) before .uuid(): this cursor is interpolated into a
+  // PostgREST `.or()` filter (see repositories/trip-groups.ts). Capping the
+  // length bounds the regex engine on attacker-supplied input per AGENTS.md.
+  id: z.string().max(36).uuid(),
 })
 
 export function tripGroupStatusLabel(status: TripGroupStatus): string {

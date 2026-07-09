@@ -45,7 +45,7 @@
       "git clean*": "deny",
       "git push*": "ask",
       "git commit*": "ask",
-      "supabase db push*": "deny",
+      "supabase db push*": "ask",
       "supabase migration up*": "deny"
     }
   },

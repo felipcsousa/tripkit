@@ -151,9 +151,16 @@ describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw 
       expect.objectContaining({
         p_submission_ids: [SUB_1, SUB_2],
         p_to_status: "contacted",
-        p_user_id: "user-1",
       })
     )
+    // Regression (thermonuclear review): the RPC MUST NOT receive a
+    // caller-supplied p_user_id. Identity comes from auth.uid() inside
+    // the SECURITY DEFINER function (migration 20260708120000), so a
+    // spoofed user_id can no longer attribute the audit trail to
+    // another member. Asserting absence here catches a regression if
+    // someone re-adds the parameter.
+    const rpcPayload = rpcMock.mock.calls[0][1] as Record<string, unknown>
+    expect(rpcPayload).not.toHaveProperty("p_user_id")
     expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({
       tripId: TRIP_ID,
     })
