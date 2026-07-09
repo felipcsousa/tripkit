@@ -4,9 +4,9 @@ import { AnonymousHome } from "@/views/landing/anonymous-home"
 import { getMaybeUser } from "@/domains/_shared/get-maybe-user"
 
 export const metadata: Metadata = {
-  title: "TripKit — Da captação ao recebimento, sem planilha",
+  title: "TripKit — Pare de fechar grupo na planilha",
   description:
-    "Formulário público com a sua marca, pipeline de interessados e controle de recebíveis para agências de viagem.",
+    "Formulário com a sua marca, pipeline de interessados e recebíveis com vencimento. Para agências de viagens em grupo. Sem cartão para começar.",
 }
 
 export default async function Home() {

@@ -25,6 +25,7 @@ import LoginPage from "../page"
 describe("LoginPage reason banner", () => {
   beforeEach(() => {
     searchParams.delete("reason")
+    searchParams.delete("mode")
     useActionStateMock.mockReset()
   })
 
@@ -46,6 +47,7 @@ describe("LoginPage reason banner", () => {
 describe("LoginPage email preservation on error", () => {
   beforeEach(() => {
     searchParams.delete("reason")
+    searchParams.delete("mode")
     useActionStateMock.mockReset()
   })
 
@@ -59,7 +61,8 @@ describe("LoginPage email preservation on error", () => {
     expect((container.querySelector("input[name=email]") as HTMLInputElement).value).toBe("user@example.com")
   })
 
-  it("preserves the email after a failed signup (never the password)", () => {
+  it("preserves signup fields after a failed signup (never the password)", () => {
+    searchParams.set("mode", "signup")
     useActionStateMock.mockReturnValue([
       { error: "Dados inválidos.", values: { email: "user@example.com", fullName: "Maria", agencyName: "Viagens Brasil" } },
       vi.fn(),
@@ -68,5 +71,19 @@ describe("LoginPage email preservation on error", () => {
     const { container } = render(<LoginPage />)
     expect((container.querySelector("input[name=email]") as HTMLInputElement).value).toBe("user@example.com")
     expect((container.querySelector("input[name=password]") as HTMLInputElement).value).toBe("")
+    expect((container.querySelector("input[name=fullName]") as HTMLInputElement).value).toBe("Maria")
+  })
+
+  it("opens in signup mode when mode=signup is in the query string", () => {
+    searchParams.set("mode", "signup")
+    useActionStateMock.mockReturnValue([null, vi.fn(), false])
+    const { container } = render(<LoginPage />)
+    expect(container.querySelector("input[name=fullName]")).toBeTruthy()
+    expect(container.querySelector("input[name=agencyName]")).toBeTruthy()
+    expect(container.querySelector("h1")?.textContent).toMatch(/^criar conta$/i)
+    const submit = container.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement | null
+    expect(submit?.textContent).toMatch(/criar conta e montar o form/i)
   })
 })

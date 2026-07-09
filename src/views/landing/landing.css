@@ -1,0 +1,195 @@
+/* Marketing landing motion — progressive enhancement.
+   Content is always fully visible; motion only amplifies. */
+
+/* ── Hero title: settle, never hide ─────────────────────────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero-title {
+    animation: landing-hero-title 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .landing-hero-italic {
+    animation: landing-hero-italic 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+  }
+
+  .landing-hero-cta {
+    animation: landing-hero-cta 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+  }
+}
+
+@keyframes landing-hero-title {
+  from {
+    transform: translate3d(0, 0.55rem, 0);
+    letter-spacing: -0.015em;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    letter-spacing: -0.03em;
+  }
+}
+
+@keyframes landing-hero-italic {
+  from {
+    transform: translate3d(0, 0.35rem, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes landing-hero-cta {
+  from {
+    transform: translate3d(0, 0.4rem, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ── Desk: settled defaults (fallback = final state) ────────────────────── */
+
+.landing-desk {
+  --desk-back-x: 10px;
+  --desk-back-y: -6px;
+  --desk-mid-x: 5px;
+  --desk-mid-y: -3px;
+  --desk-slip-y: 0px;
+  --desk-slip-rot: -1.5deg;
+}
+
+.landing-desk .desk-layer-back {
+  transform: translate3d(var(--desk-back-x), var(--desk-back-y), 0);
+}
+
+.landing-desk .desk-layer-mid {
+  transform: translate3d(var(--desk-mid-x), var(--desk-mid-y), 0);
+}
+
+.landing-desk .desk-slip {
+  transform: translate3d(0, var(--desk-slip-y), 0) rotate(var(--desk-slip-rot));
+}
+
+/* Scroll-driven settle when supported */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-desk .desk-layer-back {
+      animation: landing-desk-back linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+
+    .landing-desk .desk-layer-mid {
+      animation: landing-desk-mid linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 50%;
+    }
+
+    .landing-desk .desk-front {
+      animation: landing-desk-front linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+
+    .landing-desk .desk-slip {
+      animation: landing-desk-slip linear both;
+      animation-timeline: view();
+      animation-range: entry 15% cover 55%;
+    }
+  }
+}
+
+@keyframes landing-desk-back {
+  from {
+    transform: translate3d(22px, -18px, 0);
+  }
+  to {
+    transform: translate3d(10px, -6px, 0);
+  }
+}
+
+@keyframes landing-desk-mid {
+  from {
+    transform: translate3d(14px, -12px, 0);
+  }
+  to {
+    transform: translate3d(5px, -3px, 0);
+  }
+}
+
+@keyframes landing-desk-front {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes landing-desk-slip {
+  from {
+    transform: translate3d(-8px, 18px, 0) rotate(-3.5deg);
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+}
+
+/* ── Sticky ink stack ───────────────────────────────────────────────────── */
+
+.landing-ink-stack {
+  position: relative;
+}
+
+.landing-ink-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  display: flex;
+  min-height: min(88vh, 52rem);
+  align-items: center;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.landing-ink-overlay {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  color: var(--foreground);
+  border-top: 1px solid var(--border-hairline);
+  /* soft lift over ink as it covers */
+  box-shadow: 0 -24px 48px -32px rgb(17 17 17 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-ink-sticky {
+    position: relative;
+    min-height: 0;
+  }
+
+  .landing-ink-overlay {
+    box-shadow: none;
+  }
+}
+
+/* ── Editorial figures: hairline grow on view (optional amplify) ────────── */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-figure-rule {
+      transform-origin: left center;
+      animation: landing-rule-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 40%;
+    }
+  }
+}
+
+@keyframes landing-rule-draw {
+  from {
+    transform: scaleX(0.15);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

@@ -1,12 +1,8 @@
 # Current Cycle
 
-cycle: design-critique-audit
-plan: feature-work/design-critique-audit/plan.md
-branch: felipcsousa/design-critique-audit
-critique: feature-work/design-critique-audit/critique-2026-07-09.md
-status: DAG complete (G1–G4, R1–R4). Dogfood 5/5 pass-fail. Thermonuclear review written.
-artifacts:
-  - feature-work/design-critique-audit/plan.md
-  - feature-work/design-critique-audit/dogfood-2026-07-09.md
-  - feature-work/design-critique-audit/thermonuclear-review-2026-07-09.md
-prior: design-alignment-audit (PR #51)
+cycle: logged-out-redesign
+branch: felipcsousa/Site-Redesign
+spec: docs/superpowers/specs/2026-07-09-logged-out-redesign-design.md
+critique: .impeccable/critique/2026-07-09T17-51-26Z__src-views-landing.md
+status: Implemented (home + blog + auth chrome). Visual dogfood screenshots under .dogfood/sessions/logged-out-redesign/
+prior: design-critique-audit (authenticated surface)
