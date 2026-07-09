@@ -63,4 +63,20 @@ describe("RevenueExitConfirmDialog", () => {
     await user.keyboard("{Escape}")
     expect(onCancel).toHaveBeenCalled()
   })
+
+  it("uses the destructive-solid button variant on the Confirmar action (P0)", () => {
+    // docs/design.md §5: confirmation modal CTAs must use the
+    // `destructive-solid` variant (`bg-destructive
+    // text-destructive-foreground`) — NOT `destructive`
+    // (`bg-destructive/10 text-destructive`), which is reserved for
+    // inline row destructive actions. The previous rendering used
+    // `variant="destructive"` and was a P0 visual bug.
+    render(<RevenueExitConfirmDialog {...baseProps} />)
+    const confirmButton = screen.getByRole("button", { name: /confirmar/i })
+    expect(confirmButton.className).toContain("text-destructive-foreground")
+    // The solid bg token is the unqualified `bg-destructive`, not the
+    // soft tint `bg-destructive/10` reserved for inline row destructive.
+    expect(confirmButton.className).toContain("bg-destructive")
+    expect(confirmButton.className).not.toContain("bg-destructive/10")
+  })
 })

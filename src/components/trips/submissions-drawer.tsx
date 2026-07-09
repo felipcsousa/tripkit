@@ -223,7 +223,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     <ResponsiveSurface
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      contentClassName="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col bg-background"
+      contentClassName="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col"
     >
       {loading && (
         <div className="flex flex-col gap-5 px-3 md:px-6 py-5 md:py-6">
@@ -347,7 +347,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                       <div className="min-w-0">
                         <p className="font-medium truncate text-foreground">{o.trip_groups.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          manifestou {new Date(o.submitted_at).toLocaleDateString("pt-BR")}
+                          manifestou <span className="font-mono">{new Date(o.submitted_at).toLocaleDateString("pt-BR")}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">

@@ -20,6 +20,21 @@ describe("MarkAsPaidDialog action verb", () => {
   })
 })
 
+describe("MarkAsPaidDialog — surface ownership (ResponsiveConfirm)", () => {
+  it("renders inside the ResponsiveConfirm wrapper (data-slot='responsive-confirm')", () => {
+    // The previous implementation used Sheet directly with desktop
+    // centering hacks. The surface decision (Sheet vs Dialog) now
+    // belongs to ResponsiveConfirm, so the confirm surface carries
+    // the responsive-confirm test hook rather than appearing as a
+    // naked Sheet.
+    const { container } = render(<MarkAsPaidDialog {...baseProps} />)
+    const wrapper = container.querySelector(
+      "[data-slot='responsive-confirm']"
+    )
+    expect(wrapper).not.toBeNull()
+  })
+})
+
 describe("MarkAsPaidDialog — mono rule (docs/design.md §3)", () => {
   it("wraps the Valor amount in a font-mono tabular-nums element", () => {
     render(<MarkAsPaidDialog {...baseProps} />)

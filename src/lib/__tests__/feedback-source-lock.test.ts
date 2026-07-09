@@ -5,9 +5,11 @@ import { join } from "node:path"
 const SRC_ROOT = join(process.cwd(), "src")
 const ALLOWED_FILES = new Set<string>([
   "src/lib/feedback.ts",
-  // The single <Toaster /> mount lives in the root layout. It's the
-  // only legitimate sonner import outside the feedback module.
-  "src/app/layout.tsx",
+  // The central <Toaster /> mount owns the sonner <Toaster /> component
+  // import. Every toast() call funnels through `lib/feedback.ts`; every
+  // <Toaster /> mount funnels through `components/ui/toaster.tsx`. These
+  // are the only two legitimate sonner consumers.
+  "src/components/ui/toaster.tsx",
 ])
 
 function walk(dir: string, out: string[]): string[] {
@@ -58,13 +60,13 @@ function collectSonnerImports(): Array<{ file: string; match: string }> {
 }
 
 describe("feedback source lock", () => {
-  it("forbids direct imports from sonner outside src/lib/feedback.ts", () => {
+  it("forbids direct imports from sonner outside the feedback module and toaster mount", () => {
     const hits = collectSonnerImports()
     if (hits.length > 0) {
       const message = hits.map((h) => `  ${h.file}\n    ${h.match}`).join("\n")
       throw new Error(
-        `Direct imports from "sonner" are forbidden outside src/lib/feedback.ts.\n` +
-          `Use the centralized feedback module instead. Found:\n${message}`
+        `Direct imports from "sonner" are forbidden outside src/lib/feedback.ts and src/components/ui/toaster.tsx.\n` +
+          `Use the centralized feedback module (for toast calls) or the central Toaster component (for the <Toaster /> mount) instead. Found:\n${message}`
       )
     }
     expect(hits).toEqual([])

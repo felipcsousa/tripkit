@@ -2,13 +2,9 @@
 
 import { Button } from "@/components/ui/button"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  ResponsiveConfirm,
+  ResponsiveConfirmFooter,
+} from "@/components/ui/responsive-confirm"
 
 interface Props {
   /**
@@ -28,17 +24,24 @@ interface Props {
 
 /**
  * Confirmation dialog the lead drawer shows when the user tries to
- * leave "Ganho" while an active payment plan exists. Uses the shared
- * Sheet primitive (Base UI Dialog) so the dialog gets focus trap,
- * escape handling, backdrop, and ARIA wiring for free — the previous
- * plain `<div role="alertdialog">` rendered with no focus management
- * and no Escape close, which both accessibility and Test Review M12
- * flagged.
+ * leave "Ganho" while an active payment plan exists. Renders through
+ * `ResponsiveConfirm` so the surface gets focus trap, escape handling,
+ * backdrop, and ARIA wiring without the old Sheet-with-`!important`
+ * desktop-center hack. Cancellations are irreversible for open
+ * installments — the dialog passes `destructive` so the chrome
+ * carries the destructive border, and the Confirm button uses the
+ * `destructive-solid` variant per `docs/design.md` §5
+ * ("`bg-destructive text-destructive-foreground` for confirmation
+ * modals").
  */
 export function RevenueExitConfirmDialog({ onCancel, onConfirm, saving }: Props) {
   return (
-    <Sheet
+    <ResponsiveConfirm
       open
+      destructive
+      title="Confirmar saída de Ganho"
+      description="Ao sair de Ganho, parcelas pendentes serão canceladas e o plano será arquivado. Pagamentos já registrados serão mantidos."
+      showCloseButton={false}
       // Escape / backdrop close while a save is in flight must not
       // call onCancel — it would unmount the dialog and the save
       // promise would resolve into a toast on a dead component. The
@@ -51,36 +54,24 @@ export function RevenueExitConfirmDialog({ onCancel, onConfirm, saving }: Props)
         onCancel()
       }}
     >
-      <SheetContent
-        side="bottom"
-        className="gap-0 md:max-w-md md:!start-1/2 md:!end-auto md:!bottom-auto md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl border border-destructive/30 bg-background"
-      >
-        <SheetHeader className="p-5 pb-0">
-          <SheetTitle>Confirmar saída de Ganho</SheetTitle>
-          <SheetDescription>
-            Ao sair de Ganho, parcelas pendentes serão canceladas e o plano
-            será arquivado. Pagamentos já registrados serão mantidos.
-          </SheetDescription>
-        </SheetHeader>
-        <SheetFooter className="mt-0 md:flex-row gap-2 px-5 pb-5 pt-4">
-          <Button
-            variant="ghost"
-            onClick={onCancel}
-            disabled={saving}
-            className="flex-1"
-          >
-            Cancelar
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={saving}
-            className="flex-1"
-          >
-            {saving ? "Confirmando…" : "Confirmar"}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      <ResponsiveConfirmFooter className="flex-row gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Button
+          variant="ghost"
+          onClick={onCancel}
+          disabled={saving}
+          className="flex-1"
+        >
+          Cancelar
+        </Button>
+        <Button
+          variant="destructive-solid"
+          onClick={onConfirm}
+          disabled={saving}
+          className="flex-1"
+        >
+          {saving ? "Confirmando…" : "Confirmar"}
+        </Button>
+      </ResponsiveConfirmFooter>
+    </ResponsiveConfirm>
   )
 }
