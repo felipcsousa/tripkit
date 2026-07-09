@@ -15,17 +15,20 @@ permissions:
   contents: read
   pull-requests: write
 
+# Shared Node setup for quality jobs. Each job installs independently so the
+# three quality tracks can run in parallel (wall-clock ≈ slowest job, not sum).
+env:
+  # Placeholder PUBLIC Supabase env (no secrets) so the production build's
+  # boot-time validation passes in CI. Real values are injected at runtime
+  # on Guara Cloud, never in the workflow.
+  NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-publishable-key
+
 jobs:
-  quality:
-    name: Lint · Typecheck · Tests · Build
+  lint:
+    name: Lint · Typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      # Placeholder PUBLIC Supabase env (no secrets) so the production build's
-      # boot-time validation passes in CI. Real values are injected at runtime
-      # on Guara Cloud, never in the workflow.
-      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-publishable-key
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,13 +38,70 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test:coverage
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    # Coverage on main is the slow path (~5 min historically); keep headroom.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # PRs: fast suite without coverage instrumentation (feedback target).
+      # main: enforce coverage thresholds (lines/statements/functions ≥ 75%,
+      # branches ≥ 70%) so the gate is not dropped, only moved off the PR path.
+      - name: Run tests (PR — no coverage)
+        if: github.event_name == 'pull_request'
+        run: npm run test
+      - name: Run tests with coverage (main)
+        if: github.event_name == 'push'
+        run: npm run test:coverage
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
       - run: npm run build
       # Informational only: surfaces production-dep vulnerabilities without
       # gating (do not block merges on pre-existing advisories).
       - name: Security audit (production deps, non-blocking)
         continue-on-error: true
         run: npm audit --audit-level=high --omit=dev
+
+  # Single aggregate status for branch protection and for the review job.
+  # Keeps one required check even though quality work is parallelized.
+  quality:
+    name: Quality
+    needs: [lint, test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    # Aggregation only (sub-second). Cap well below the 360m GHA default so a
+    # stuck runner cannot hold the required check open indefinitely.
+    timeout-minutes: 5
+    steps:
+      - name: Require green lint, test, and build
+        run: |
+          echo "lint=${{ needs.lint.result }}"
+          echo "test=${{ needs.test.result }}"
+          echo "build=${{ needs.build.result }}"
+          if [ "${{ needs.lint.result }}" != "success" ] \
+            || [ "${{ needs.test.result }}" != "success" ] \
+            || [ "${{ needs.build.result }}" != "success" ]; then
+            echo "::error::Quality gate failed (see lint / test / build jobs)."
+            exit 1
+          fi
+          echo "Quality gate passed."
 
   # AI code review runs ONLY after the quality gate is green, and only on PRs
   # (not on pushes to main, where there is no diff to review). It inherits the

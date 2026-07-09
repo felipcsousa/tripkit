@@ -133,9 +133,11 @@ minute locally).
    the code or under `__tests__/`).
 2. Run the targeted spec: `npx vitest run path/to/file.test.ts`.
 3. Run the full quality gate before pushing: `npm run check`.
-4. Push, open a PR, wait for CI (lint + test:coverage + build).
+4. Push, open a PR, wait for CI (parallel: lint · typecheck, tests without
+   coverage, build). Coverage thresholds are enforced on pushes to `main`
+   via `npm run test:coverage`.
 
-Coverage thresholds (enforced in CI by `npm run test:coverage`):
+Coverage thresholds (enforced on `main` by `npm run test:coverage`):
 
 - Lines / statements / functions: **≥ 75%**
 - Branches: **≥ 70%**

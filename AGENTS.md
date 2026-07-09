@@ -110,20 +110,18 @@ Worktree policy:
 
 ### CI Pipeline Defaults
 
-Recommended default pipeline:
-1. Install dependencies (`npm ci` or equivalent).
-2. Lint (`npm run lint`).
-3. Test with coverage enforcement (`npm run test:coverage`).
-4. Build (`npm run build`).
-5. Security audit for production deps.
+Quality work runs in **parallel jobs** after `npm ci` (lint · typecheck,
+tests, build). An aggregate `Quality` job succeeds only when all three
+are green (stable required check for branch protection).
 
-Keep feedback under 5 minutes. Use placeholder env vars (no secrets).
+| Event | Tests | Goal |
+| ----- | ----- | ---- |
+| `pull_request` | `npm run test` (no coverage) | Fast PR feedback (target wall-clock under ~3 min) |
+| `push` to `main` | `npm run test:coverage` | Enforce coverage thresholds on the default branch |
 
-### Branch Protection Defaults
-
-- Require PR for changes to protected branches.
-- Require CI passing before merge.
-- Require review for significant changes.
+Also on every quality run: lint, typecheck, production build, and a
+non-blocking production-deps security audit. Use placeholder env vars
+(no secrets).
 
 ## Coding Style & Naming Conventions
 
@@ -285,8 +283,8 @@ when adding or refactoring authenticated screens.
   - **Security**: regression tests for schema validation, open redirect prevention, RLS, server action safety.
   - **Skeleton/loading states**: verify skeleton structure matches real layout.
 - Test setup: auto-cleanup, clear mocks, mock browser APIs (ResizeObserver, matchMedia), set placeholder env vars.
-- Coverage scope: includes `src/**/*.{ts,tsx}` and excludes `src/components/ui/**` (shadcn primitives, vendor-style), `src/**/*.test.{ts,tsx}`, `src/**/__tests__/**`, `src/**/index.ts`, and Next/TS config files. Thresholds are enforced in CI: `lines/statements/functions ≥ 75%`, `branches ≥ 70%`.
-- Before PR: run `npm run test:coverage` and `npm run build`.
+- Coverage scope: includes `src/**/*.{ts,tsx}` and excludes `src/components/ui/**` (shadcn primitives, vendor-style), `src/**/*.test.{ts,tsx}`, `src/**/__tests__/**`, `src/**/index.ts`, and Next/TS config files. Thresholds (`lines/statements/functions ≥ 75%`, `branches ≥ 70%`) are enforced on `main` via `npm run test:coverage`, not on every PR.
+- Before PR: run `npm run check` and `npm run build`. Run `npm run test:coverage` when you change a large surface area or before risky merges so `main` does not fail the coverage gate.
 
 ## Commit & Pull Request Guidelines
 
@@ -313,7 +311,7 @@ Each automated agent works in isolated git worktrees and submits PRs that go thr
 - New product code imports point to `@/domains/*`, not legacy shims in `@/lib/*`.
 - Legacy shims remain until all consumers are migrated.
 - Tests cover any moved helper that carries business logic.
-- `npm run lint`, `npm run test:coverage`, and `npm run build` all pass.
+- `npm run lint`, `npm run test`, and `npm run build` all pass (`test:coverage` when the change is large or before merge to `main`).
 - No changes to schema, env vars, generated types, RLS, microcopy, or design are included in the refactor.
 
 ## Database Migrations
