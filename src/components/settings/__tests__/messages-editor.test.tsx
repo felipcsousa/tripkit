@@ -6,11 +6,14 @@ import { MessagesEditor } from "../messages-editor"
 
 afterEach(() => cleanup())
 
+const emptyValue = { success: null, closed: null, deadline_passed: null }
+
 describe("MessagesEditor", () => {
   it("renders all 3 message fields with labels", () => {
     render(
       <MessagesEditor
-        value={{ success: null, closed: null, deadline_passed: null }}
+        agencyName="R4 Agency"
+        value={emptyValue}
         onChange={() => {}}
       />
     )
@@ -19,21 +22,46 @@ describe("MessagesEditor", () => {
     expect(screen.getByLabelText(/prazo expirado/i)).toBeInTheDocument()
   })
 
-  it("shows default PT-BR placeholders when value is null", () => {
+  it("uses canonical success placeholder with agency name", () => {
     render(
       <MessagesEditor
-        value={{ success: null, closed: null, deadline_passed: null }}
+        agencyName="R4 Agency"
+        value={emptyValue}
         onChange={() => {}}
       />
     )
-    const successTextarea = screen.getByLabelText(/mensagem de sucesso/i)
-    expect(successTextarea).toHaveAttribute("placeholder")
-    expect(successTextarea.getAttribute("placeholder")).toMatch(/receb/i)
+    expect(screen.getByLabelText(/mensagem de sucesso/i)).toHaveAttribute(
+      "placeholder",
+      "Interesse enviado para R4 Agency."
+    )
+  })
+
+  it("shows domain defaults as placeholders when value is null", () => {
+    render(
+      <MessagesEditor
+        agencyName="TripKit"
+        value={emptyValue}
+        onChange={() => {}}
+      />
+    )
+    expect(screen.getByLabelText(/mensagem de sucesso/i)).toHaveAttribute(
+      "placeholder",
+      "Interesse enviado para TripKit."
+    )
+    expect(screen.getByLabelText(/inscrições encerradas/i)).toHaveAttribute(
+      "placeholder",
+      "As inscrições para esta viagem foram encerradas."
+    )
+    expect(screen.getByLabelText(/prazo expirado/i)).toHaveAttribute(
+      "placeholder",
+      "O prazo para manifestar interesse nesta viagem já passou."
+    )
   })
 
   it("shows character counter with neutral styling when < 280", () => {
     render(
       <MessagesEditor
+        agencyName="R4 Agency"
         value={{ success: "hello", closed: null, deadline_passed: null }}
         onChange={() => {}}
       />
@@ -45,7 +73,8 @@ describe("MessagesEditor", () => {
     const user = userEvent.setup()
     render(
       <MessagesEditor
-        value={{ success: null, closed: null, deadline_passed: null }}
+        agencyName="R4 Agency"
+        value={emptyValue}
         onChange={() => {}}
       />
     )
@@ -59,7 +88,8 @@ describe("MessagesEditor", () => {
   it("disables textareas when disabled prop is true", () => {
     render(
       <MessagesEditor
-        value={{ success: null, closed: null, deadline_passed: null }}
+        agencyName="R4 Agency"
+        value={emptyValue}
         onChange={() => {}}
         disabled
       />

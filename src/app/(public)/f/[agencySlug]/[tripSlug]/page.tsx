@@ -1,7 +1,11 @@
 import { notFound } from "next/navigation"
 import { Lock, Clock } from "lucide-react"
 import { getPublicFormBundle } from "@/domains/trips/services/public-form"
-import { publicBrandingSchema, type PublicBranding } from "@/domains/agencies"
+import {
+  publicBrandingSchema,
+  resolveMessage,
+  type PublicBranding,
+} from "@/domains/agencies"
 import { PublicInterestForm } from "@/components/trips/public-interest-form"
 import { formatDate } from "@/lib/format"
 
@@ -31,7 +35,7 @@ export default async function PublicFormPage({ params }: {
         </div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{trip.name}</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          {messages?.closed ?? "As inscrições para esta viagem foram encerradas."}
+          {resolveMessage(messages, "closed", trip.agencies?.name ?? "")}
         </p>
       </div>
     )
@@ -44,7 +48,7 @@ export default async function PublicFormPage({ params }: {
         </div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{trip.name}</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          {messages?.deadline_passed ?? "O prazo para manifestar interesse nesta viagem já passou."}
+          {resolveMessage(messages, "deadline_passed", trip.agencies?.name ?? "")}
         </p>
       </div>
     )

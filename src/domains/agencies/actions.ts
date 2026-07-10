@@ -4,98 +4,97 @@ import "server-only"
 
 import { publicBrandingSchema, type PublicBranding } from "./schemas/branding"
 import { applyAccentContrast } from "./services/agencies"
+import { normalizePublicBranding } from "./services/normalize-branding"
 import {
   deleteAgencyLogo,
   uploadAgencyLogo,
 } from "./services/storage"
 import { updateAgencyPublicBranding } from "./repositories/agencies"
 import { runAction } from "@/domains/_shared/run-action"
-import {
-  requireAgencyAdminRole,
-  requireAgencyContext,
-} from "@/domains/_shared/current-agency"
+import { requireAgencyAdminRole } from "@/domains/_shared/current-agency"
 
-type ActionError = { error: string }
-type ActionOk = { ok: true }
-export type ActionResult = ActionOk | ActionError
+export type PublishAgencyBrandingInput = {
+  branding: PublicBranding
+  /** When true, final logo is null regardless of branding.logo (used for oldPath delete). */
+  removeLogo?: boolean
+}
 
-type UploadOk = { ok: true; url: string; storagePath: string }
-type UploadResult = UploadOk | ActionError
+export type PublishAgencyBrandingResult =
+  | { ok: true; branding: PublicBranding }
+  | { error: string; uploadedLogo?: { value: string; storagePath: string } }
 
-export async function updateAgencyBrandingAction(
-  input: PublicBranding
-): Promise<ActionResult> {
-  return runAction("updateAgencyBrandingAction", async () => {
+/**
+ * Single publish path for agency branding (B1).
+ * Owns final logo derivation: removeLogo | uploaded file | branding.logo.
+ */
+export async function publishAgencyBrandingAction(
+  input: PublishAgencyBrandingInput,
+  formData?: FormData
+): Promise<PublishAgencyBrandingResult> {
+  return runAction("publishAgencyBrandingAction", async () => {
     const agencyId = await requireAgencyAdminRole()
 
-    const parsed = publicBrandingSchema.safeParse(input)
+    let uploadedLogo: { value: string; storagePath: string } | null = null
+
+    const file = formData?.get("file")
+    if (file instanceof File) {
+      const uploadResult = await uploadAgencyLogo(agencyId, file)
+      if (!uploadResult.ok) {
+        return {
+          error: "Não foi possível enviar o logo. Nada foi publicado.",
+        }
+      }
+      uploadedLogo = {
+        value: uploadResult.url,
+        storagePath: uploadResult.storagePath,
+      }
+    }
+
+    // Action is the single source of truth for final logo (S3).
+    const logo = input.removeLogo
+      ? null
+      : uploadedLogo
+        ? uploadedLogo
+        : (input.branding.logo ?? null)
+
+    const final = applyAccentContrast(
+      normalizePublicBranding({ ...input.branding, logo })
+    )
+
+    const parsed = publicBrandingSchema.safeParse(final)
     if (!parsed.success) {
       return { error: "Dados inválidos." }
     }
 
-    const finalBranding = applyAccentContrast(parsed.data)
-    await updateAgencyPublicBranding(agencyId, finalBranding)
-
-    return { ok: true as const }
-  }) as Promise<ActionResult>
-}
-
-export async function uploadAgencyLogoAction(
-  formData: FormData
-): Promise<UploadResult> {
-  return runAction("uploadAgencyLogoAction", async () => {
-    const agencyId = await requireAgencyAdminRole()
-    const file = formData.get("file")
-
-    if (!(file instanceof File)) {
-      return { error: "Nenhum arquivo selecionado." }
-    }
-
-    const result = await uploadAgencyLogo(agencyId, file)
-    if (!result.ok) {
-      return { error: result.error }
-    }
-
-    return {
-      ok: true as const,
-      url: result.url,
-      storagePath: result.storagePath,
-    }
-  }) as Promise<UploadResult>
-}
-
-export async function removeAgencyLogoAction(input: {
-  storagePath: string
-}): Promise<ActionResult> {
-  return runAction("removeAgencyLogoAction", async () => {
-    if (!input.storagePath) {
-      return { error: "Caminho do logo ausente." }
-    }
-    // Must verify admin role + return the agency_id from the session.
-    // Using getCurrentAgencyId() alone would let any agency member delete
-    // the agency's logo — Storage RLS prevents the cross-agency write but
-    // still authorizes the in-agency caller (RLS = per-agency, not
-    // per-role). RLS is the backstop; the role check is the front line.
-    const ctx = await requireAgencyContext()
-    const agencyId = ctx.agencyId
-
-    // Defense-in-depth: ensure the path belongs to the caller's agency.
-    if (!input.storagePath.startsWith(`${agencyId}/`)) {
-      console.error(
-        "[removeAgencyLogoAction] storage path does not belong to caller agency",
-        {
-          agencyId,
-          pathPrefix: input.storagePath.slice(0, 6),
+    try {
+      await updateAgencyPublicBranding(agencyId, final)
+    } catch (err) {
+      if (uploadedLogo) {
+        return {
+          error:
+            "O logo foi enviado, mas a publicação falhou. Tente Salvar de novo.",
+          uploadedLogo,
         }
-      )
-      return { error: "Logo não encontrado." }
+      }
+      throw err
     }
 
-    const result = await deleteAgencyLogo(input.storagePath)
-    if (!result.ok) {
-      return { error: result.error }
+    const oldPath = input.branding.logo?.storagePath
+    if (oldPath && (input.removeLogo || Boolean(uploadedLogo))) {
+      if (!oldPath.startsWith(`${agencyId}/`)) {
+        console.error(
+          "[publishAgencyBrandingAction] skip delete: path not under caller agency",
+          { agencyId, pathPrefix: oldPath.slice(0, 12) }
+        )
+      } else {
+        try {
+          await deleteAgencyLogo(oldPath)
+        } catch {
+          // best-effort cleanup
+        }
+      }
     }
 
-    return { ok: true as const }
-  }) as Promise<ActionResult>
+    return { ok: true as const, branding: final }
+  }) as Promise<PublishAgencyBrandingResult>
 }

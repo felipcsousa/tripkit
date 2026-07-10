@@ -1,15 +1,14 @@
 "use client"
 
 import { useId } from "react"
-import type { Messages } from "@/domains/agencies"
+import {
+  defaultClosedMessage,
+  defaultDeadlinePassedMessage,
+  defaultSuccessMessage,
+  type Messages,
+} from "@/domains/agencies"
 
 const MAX_CHARS = 280
-
-const DEFAULTS = {
-  success: "Recebemos sua manifestação! Em breve entraremos em contato.",
-  closed: "As inscrições para esta viagem foram encerradas.",
-  deadline_passed: "O prazo para manifestar interesse nesta viagem já passou.",
-} as const
 
 type FieldKey = keyof Messages
 
@@ -36,6 +35,7 @@ const FIELDS: Array<{
 ]
 
 type MessagesEditorProps = {
+  agencyName: string
   value: Messages
   onChange: (messages: Messages) => void
   disabled?: boolean
@@ -81,6 +81,7 @@ function MessageField({
         placeholder={placeholder}
         disabled={disabled}
         rows={4}
+        maxLength={MAX_CHARS}
         aria-describedby={`${helperId} ${counterId}`}
         aria-invalid={isOver}
         className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 resize-y aria-[invalid=true]:border-destructive"
@@ -88,7 +89,7 @@ function MessageField({
       <p
         id={counterId}
         aria-live="polite"
-        className={`text-xs tabular-nums text-right ${
+        className={`text-xs font-mono tabular-nums text-right ${
           isOver ? "text-destructive" : "text-muted-foreground"
         }`}
       >
@@ -98,7 +99,22 @@ function MessageField({
   )
 }
 
-export function MessagesEditor({ value, onChange, disabled }: MessagesEditorProps) {
+function placeholdersFor(agencyName: string): Record<FieldKey, string> {
+  return {
+    success: defaultSuccessMessage(agencyName),
+    closed: defaultClosedMessage(),
+    deadline_passed: defaultDeadlinePassedMessage(),
+  }
+}
+
+export function MessagesEditor({
+  agencyName,
+  value,
+  onChange,
+  disabled,
+}: MessagesEditorProps) {
+  const placeholders = placeholdersFor(agencyName)
+
   return (
     <div className="space-y-5">
       {FIELDS.map(({ key, label, helper }) => (
@@ -108,7 +124,7 @@ export function MessagesEditor({ value, onChange, disabled }: MessagesEditorProp
           label={label}
           helper={helper}
           value={value[key] ?? ""}
-          placeholder={DEFAULTS[key]}
+          placeholder={placeholders[key]}
           disabled={disabled}
           onChange={(next) => onChange({ ...value, [key]: next })}
         />

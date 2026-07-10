@@ -35,9 +35,7 @@ export function applyAccentContrast(
     ...branding,
     accent: {
       bg: branding.accent.bg,
-      fg: computeAccentForeground(
-        branding.accent.bg as `#${string}`
-      ),
+      fg: computeAccentForeground(branding.accent.bg),
     },
   }
 }

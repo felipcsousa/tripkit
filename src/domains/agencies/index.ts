@@ -19,4 +19,20 @@ export type {
   PublicBranding,
 } from "./schemas/branding"
 
-export { computeAccentForeground } from "./services/contrast"
+export {
+  computeAccentForeground,
+  contrastRatio,
+  isLowContrastPair,
+  relativeLuminance,
+} from "./services/contrast"
+
+export {
+  defaultSuccessMessage,
+  defaultClosedMessage,
+  defaultDeadlinePassedMessage,
+  resolveMessage,
+} from "./services/message-defaults"
+
+export type { MessageKey } from "./services/message-defaults"
+
+export { normalizePublicBranding } from "./services/normalize-branding"

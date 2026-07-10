@@ -7,7 +7,7 @@ import { type FormFieldRow, type FormFieldValue, type PublicTripGroup } from "@/
 import { publicSubmissionPayloadSchema } from "@/domains/leads"
 import { submitPublicInterestAction } from "@/domains/leads/actions"
 import { isActionError } from "@/domains/_shared/action-result"
-import { type PublicBranding } from "@/domains/agencies"
+import { resolveMessage, type PublicBranding } from "@/domains/agencies"
 import { formatPhoneBR } from "@/lib/contact"
 import { CustomFieldValuesSection } from "./custom-field-values-section"
 import { useCustomFieldValidation } from "@/hooks/use-custom-field-validation"
@@ -91,7 +91,7 @@ export function PublicInterestForm({ trip, fields, agencySlug, branding, message
           <CheckCircle2 className="size-7 text-success" aria-hidden="true" />
         </div>
         <h2 className="mt-4 text-lg font-semibold">
-          {messages?.success ?? `Interesse enviado para ${trip.agencies?.name ?? "a agência"}.`}
+          {resolveMessage(messages, "success", trip.agencies?.name ?? "")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           A agência recebe os dados agora e entra em contato pelo email ou telefone informados.

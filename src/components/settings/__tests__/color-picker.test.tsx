@@ -82,14 +82,16 @@ describe("ColorPicker", () => {
     expect(onChange).toHaveBeenCalledWith("#2563EB")
   })
 
-  it("marks the #16A34A swatch as aria-disabled (low-contrast known limitation)", async () => {
+  it("allows selecting the #16A34A swatch (low-contrast warning lives on the form)", async () => {
     const user = userEvent.setup()
-    render(<ColorPicker value="#FFCC24" onChange={() => {}} />)
+    const onChange = vi.fn()
+    render(<ColorPicker value="#FFCC24" onChange={onChange} />)
     await user.click(screen.getByLabelText(/cor atual/i))
     const dialog = await screen.findByRole("dialog")
-    const greenSwatch = dialog.querySelector<HTMLButtonElement>('button[aria-label^="Cor #16A34A"]')
+    const greenSwatch = dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #16A34A"]')
     expect(greenSwatch).not.toBeNull()
-    expect(greenSwatch!).toBeDisabled()
-    expect(greenSwatch!).toHaveAttribute("aria-disabled", "true")
+    expect(greenSwatch!).not.toBeDisabled()
+    await user.click(greenSwatch!)
+    expect(onChange).toHaveBeenCalledWith("#16A34A")
   })
 })

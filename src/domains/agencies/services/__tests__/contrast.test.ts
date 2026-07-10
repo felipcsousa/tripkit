@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest"
-import { computeAccentForeground } from "../contrast"
+import {
+  computeAccentForeground,
+  isLowContrastPair,
+} from "../contrast"
 
 describe("computeAccentForeground", () => {
   it("returns white (#FFFFFF) for dark backgrounds", () => {
@@ -31,5 +34,15 @@ describe("computeAccentForeground", () => {
   it("always returns uppercase output", () => {
     expect(computeAccentForeground("#000000")).toMatch(/^#[0-9A-F]{6}$/)
     expect(computeAccentForeground("#FFFFFF")).toMatch(/^#[0-9A-F]{6}$/)
+  })
+})
+
+describe("isLowContrastPair", () => {
+  it("flags #16A34A with white fg as low contrast for AA text", () => {
+    expect(isLowContrastPair("#FFFFFF", "#16A34A")).toBe(true)
+  })
+
+  it("accepts #111111 on #FFCC24", () => {
+    expect(isLowContrastPair("#111111", "#FFCC24")).toBe(false)
   })
 })

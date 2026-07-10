@@ -1,15 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const createClientMock = vi.fn()
 const requireAdminMock = vi.fn()
-const requireContextMock = vi.fn()
-const getCurrentAgencyIdMock = vi.fn()
 const uploadLogoMock = vi.fn()
 const deleteLogoMock = vi.fn()
+const updateBrandingMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
-  createClient: () => createClientMock(),
+  createClient: vi.fn(),
 }))
 vi.mock("@/domains/_shared/errors", () => ({
   AgencyRoleError: class extends Error {
@@ -21,138 +19,248 @@ vi.mock("@/domains/_shared/errors", () => ({
 }))
 vi.mock("@/domains/_shared/current-agency", () => ({
   requireAgencyAdminRole: () => requireAdminMock(),
-  requireAgencyContext: () => requireContextMock(),
-  getCurrentAgencyId: () => getCurrentAgencyIdMock(),
-  AgencyRoleError: class extends Error {
-    constructor() {
-      super("Sem permissão para editar a identidade visual.")
-      this.name = "AgencyRoleError"
-    }
-  },
 }))
 vi.mock("../services/storage", () => ({
   uploadAgencyLogo: (...args: unknown[]) => uploadLogoMock(...args),
   deleteAgencyLogo: (...args: unknown[]) => deleteLogoMock(...args),
 }))
+vi.mock("../repositories/agencies", () => ({
+  updateAgencyPublicBranding: (...args: unknown[]) => updateBrandingMock(...args),
+  selectAgencyBranding: vi.fn(),
+}))
 
-import {
-  updateAgencyBrandingAction,
-  uploadAgencyLogoAction,
-  removeAgencyLogoAction,
-} from "../actions"
+import { publishAgencyBrandingAction } from "../actions"
 import { AgencyRoleError } from "@/domains/_shared/errors"
 
-describe("updateAgencyBrandingAction", () => {
+const baseBranding = {
+  logo: null as null | { value: string; storagePath: string | null },
+  accent: { bg: "#FFCC24", fg: "#1A1A1A" },
+  copy: null as null,
+}
+
+describe("publishAgencyBrandingAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     requireAdminMock.mockResolvedValue("agency-1")
+    updateBrandingMock.mockResolvedValue(undefined)
+    deleteLogoMock.mockResolvedValue({ ok: true })
   })
 
-  it("returns ok:true when valid branding is saved", async () => {
-    const updateChain = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    }
-    const fromMock = vi.fn().mockReturnValue({
-      update: vi.fn().mockReturnValue(updateChain),
-    })
-    createClientMock.mockReturnValue({ from: fromMock })
-
-    const result = await updateAgencyBrandingAction({
-      logo: null,
-      accent: { bg: "#FFCC24", fg: "#1A1A1A" },
-      copy: null,
+  it("publishes with file: uploads then updates DB and returns branding with new logo", async () => {
+    uploadLogoMock.mockResolvedValue({
+      ok: true,
+      url: "https://example.com/new-logo.png",
+      storagePath: "agency-1/logo-new.png",
     })
 
-    expect(result).toEqual({ ok: true })
+    const formData = new FormData()
+    formData.append(
+      "file",
+      new File([new Uint8Array(100)], "new.png", { type: "image/png" })
+    )
+
+    const result = await publishAgencyBrandingAction(
+      {
+        branding: {
+          ...baseBranding,
+          logo: {
+            value: "https://example.com/old.png",
+            storagePath: "agency-1/logo-old.png",
+          },
+        },
+      },
+      formData
+    )
+
+    expect(uploadLogoMock).toHaveBeenCalledWith("agency-1", expect.any(File))
+    expect(updateBrandingMock).toHaveBeenCalledWith(
+      "agency-1",
+      expect.objectContaining({
+        logo: {
+          value: "https://example.com/new-logo.png",
+          storagePath: "agency-1/logo-new.png",
+        },
+      })
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      branding: {
+        logo: {
+          value: "https://example.com/new-logo.png",
+          storagePath: "agency-1/logo-new.png",
+        },
+      },
+    })
+    expect(deleteLogoMock).toHaveBeenCalledWith("agency-1/logo-old.png")
   })
 
-  it("returns localized error when user lacks permission", async () => {
+  it("does not update DB when upload fails", async () => {
+    uploadLogoMock.mockResolvedValue({
+      ok: false,
+      error: "Não foi possível enviar o arquivo. Tente novamente.",
+    })
+
+    const formData = new FormData()
+    formData.append(
+      "file",
+      new File([new Uint8Array(100)], "bad.png", { type: "image/png" })
+    )
+
+    const result = await publishAgencyBrandingAction(
+      { branding: baseBranding },
+      formData
+    )
+
+    expect(updateBrandingMock).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      error: "Não foi possível enviar o logo. Nada foi publicado.",
+    })
+  })
+
+  it("returns uploadedLogo when DB fails after successful upload", async () => {
+    uploadLogoMock.mockResolvedValue({
+      ok: true,
+      url: "https://example.com/new-logo.png",
+      storagePath: "agency-1/logo-new.png",
+    })
+    updateBrandingMock.mockRejectedValue(new Error("db down"))
+
+    const formData = new FormData()
+    formData.append(
+      "file",
+      new File([new Uint8Array(100)], "new.png", { type: "image/png" })
+    )
+
+    const result = await publishAgencyBrandingAction(
+      { branding: baseBranding },
+      formData
+    )
+
+    expect(result).toEqual({
+      error:
+        "O logo foi enviado, mas a publicação falhou. Tente Salvar de novo.",
+      uploadedLogo: {
+        value: "https://example.com/new-logo.png",
+        storagePath: "agency-1/logo-new.png",
+      },
+    })
+  })
+
+  it("removeLogo true sets logo null and deletes old path after success", async () => {
+    const result = await publishAgencyBrandingAction({
+      branding: {
+        ...baseBranding,
+        logo: {
+          value: "https://example.com/old.png",
+          storagePath: "agency-1/logo-old.png",
+        },
+      },
+      removeLogo: true,
+    })
+
+    expect(uploadLogoMock).not.toHaveBeenCalled()
+    expect(updateBrandingMock).toHaveBeenCalledWith(
+      "agency-1",
+      expect.objectContaining({ logo: null })
+    )
+    expect(deleteLogoMock).toHaveBeenCalledWith("agency-1/logo-old.png")
+    expect(result).toMatchObject({
+      ok: true,
+      branding: { logo: null },
+    })
+  })
+
+  it("with no file only updates DB", async () => {
+    const result = await publishAgencyBrandingAction({
+      branding: {
+        ...baseBranding,
+        logo: {
+          value: "https://example.com/keep.png",
+          storagePath: "agency-1/logo-keep.png",
+        },
+      },
+    })
+
+    expect(uploadLogoMock).not.toHaveBeenCalled()
+    expect(deleteLogoMock).not.toHaveBeenCalled()
+    expect(updateBrandingMock).toHaveBeenCalledWith(
+      "agency-1",
+      expect.objectContaining({
+        logo: {
+          value: "https://example.com/keep.png",
+          storagePath: "agency-1/logo-keep.png",
+        },
+      })
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      branding: {
+        logo: {
+          value: "https://example.com/keep.png",
+          storagePath: "agency-1/logo-keep.png",
+        },
+      },
+    })
+  })
+
+  it("normalizes whitespace success copy to null before update", async () => {
+    const result = await publishAgencyBrandingAction({
+      branding: {
+        ...baseBranding,
+        logo: null,
+        copy: {
+          success: "  ",
+          closed: "",
+          deadline_passed: "ok",
+        },
+      },
+    })
+
+    expect(updateBrandingMock).toHaveBeenCalledWith(
+      "agency-1",
+      expect.objectContaining({
+        copy: {
+          success: null,
+          closed: null,
+          deadline_passed: "ok",
+        },
+      })
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      branding: {
+        copy: {
+          success: null,
+          closed: null,
+          deadline_passed: "ok",
+        },
+      },
+    })
+  })
+
+  it("returns permission error when admin role is denied", async () => {
     requireAdminMock.mockRejectedValue(new AgencyRoleError())
 
-    const result = await updateAgencyBrandingAction({
-      logo: null,
-      accent: null,
-      copy: null,
-    })
+    const result = await publishAgencyBrandingAction({ branding: baseBranding })
 
     expect(result).toEqual({
       error: "Sem permissão para editar a identidade visual.",
     })
   })
 
-  it("returns localized error when branding is invalid", async () => {
-    const result = await updateAgencyBrandingAction({
-      logo: null,
-      accent: { bg: "not-a-hex", fg: "#000000" },
-      copy: null,
+  it("does not delete foreign-prefix old logo paths", async () => {
+    await publishAgencyBrandingAction({
+      branding: {
+        ...baseBranding,
+        logo: {
+          value: "https://example.com/x.png",
+          storagePath: "other-agency/logo.png",
+        },
+      },
+      removeLogo: true,
     })
 
-    expect("error" in result).toBe(true)
-    if ("error" in result) {
-      expect(result.error).toBe("Dados inválidos.")
-    }
-  })
-})
-
-describe("uploadAgencyLogoAction", () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    requireAdminMock.mockResolvedValue("agency-1")
-  })
-
-  it("delegates to uploadAgencyLogo service", async () => {
-    uploadLogoMock.mockResolvedValue({
-      ok: true,
-      url: "https://example.com/l.png",
-      storagePath: "agency-1/l.png",
-    })
-
-    const formData = new FormData()
-    formData.append(
-      "file",
-      new File([new Uint8Array(100)], "l.png", { type: "image/png" })
-    )
-
-    const result = await uploadAgencyLogoAction(formData)
-
-    expect(result).toEqual({
-      ok: true,
-      url: "https://example.com/l.png",
-      storagePath: "agency-1/l.png",
-    })
-  })
-})
-
-describe("removeAgencyLogoAction", () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    // removeAgencyLogoAction calls requireAgencyContext (admin/owner only),
-    // not the older requireAgencyAdminRole shim.
-    requireContextMock.mockResolvedValue({
-      userId: "user-1",
-      agencyId: "agency-1",
-      role: "owner",
-    })
-  })
-
-  it("delegates to deleteAgencyLogo service", async () => {
-    deleteLogoMock.mockResolvedValue({ ok: true })
-
-    const result = await removeAgencyLogoAction({
-      storagePath: "agency-1/l.png",
-    })
-
-    expect(result).toEqual({ ok: true })
-  })
-
-  it("returns localized error when storagePath is missing", async () => {
-    const result = await removeAgencyLogoAction({
-      storagePath: "",
-    })
-
-    expect("error" in result).toBe(true)
-    if ("error" in result) {
-      expect(result.error).toBe("Caminho do logo ausente.")
-    }
+    expect(updateBrandingMock).toHaveBeenCalled()
+    expect(deleteLogoMock).not.toHaveBeenCalled()
   })
 })

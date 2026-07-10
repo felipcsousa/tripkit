@@ -1,5 +1,6 @@
 import { PublicFormHeader } from "@/components/trips/public-form-header"
-import type { PublicBranding } from "@/domains/agencies"
+import { resolveMessage, type PublicBranding } from "@/domains/agencies"
+import type { PreviewMode } from "@/components/settings/preview-mode"
 
 type MockPublicFormProps = {
   agencyName: string
@@ -8,6 +9,7 @@ type MockPublicFormProps = {
   tripDestination: string
   tripDate: string
   coverImageUrl?: string | null
+  previewMode?: PreviewMode
 }
 
 /**
@@ -25,11 +27,10 @@ function isSafeImageUrl(url: string): boolean {
 }
 
 /**
- * Read-only mock of the public form, designed to live inside the device frame
- * preview in the agency settings page. It reuses `PublicFormHeader` for the
- * branded header and renders the form fields in a visually consistent way,
- * but is a server component (no state, no submit) so it can be embedded
- * directly inside the settings form without coupling to `PublicInterestForm`.
+ * Read-only mock of the public form for the agency settings preview.
+ * Reuses `PublicFormHeader` for the branded header. Supports preview modes
+ * so operators can verify success / closed / deadline copy without leaving
+ * the settings page.
  */
 export function MockPublicForm({
   agencyName,
@@ -38,19 +39,40 @@ export function MockPublicForm({
   tripDestination,
   tripDate,
   coverImageUrl,
+  previewMode = "form",
 }: MockPublicFormProps) {
   const hasAccent = Boolean(branding?.accent)
+  const copy = branding?.copy
 
   const buttonClass = hasAccent
     ? "inline-flex h-9 w-full items-center justify-center rounded-md px-3 text-[13px] font-medium transition-colors bg-[var(--agency-accent)] text-[var(--agency-accent-fg)]"
     : "inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground"
 
-  const inputFocusClass = hasAccent
-    ? "focus-within:ring-[var(--agency-accent)]"
-    : "focus-within:ring-ring"
+  if (previewMode !== "form") {
+    const message = resolveMessage(copy, previewMode, agencyName)
+    const title =
+      previewMode === "success"
+        ? "Interesse enviado"
+        : previewMode === "closed"
+          ? "Inscrições encerradas"
+          : "Prazo expirado"
 
+    return (
+      <div className="flex h-full flex-col bg-background">
+        <PublicFormHeader agency={{ name: agencyName, branding }} />
+        <div className="flex flex-1 flex-col items-start justify-center gap-3 px-5 py-8">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {title}
+          </p>
+          <p className="text-sm leading-relaxed text-foreground text-pretty">{message}</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Decorative preview only — not interactive (no real inputs; whole surface inert).
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className="flex h-full flex-col bg-background" inert aria-hidden="true">
       <PublicFormHeader agency={{ name: agencyName, branding }} />
 
       <div className="flex-1 overflow-y-auto">
@@ -73,7 +95,7 @@ export function MockPublicForm({
           </div>
 
           <div className="space-y-2 rounded-lg border border-border bg-card p-4">
-            <div className={inputFocusClass}>
+            <div>
               <label className="text-[11px] font-medium text-muted-foreground">
                 Nome completo
               </label>
@@ -82,7 +104,7 @@ export function MockPublicForm({
               </div>
             </div>
 
-            <div className={inputFocusClass}>
+            <div>
               <label className="text-[11px] font-medium text-muted-foreground">
                 Email
               </label>
@@ -91,7 +113,7 @@ export function MockPublicForm({
               </div>
             </div>
 
-            <div className={`${inputFocusClass} ring-2 ring-offset-2 ring-offset-card rounded-md`}>
+            <div>
               <label className="text-[11px] font-medium text-muted-foreground">
                 Telefone
               </label>
@@ -100,7 +122,7 @@ export function MockPublicForm({
               </div>
             </div>
 
-            <button type="button" className={buttonClass}>
+            <button type="button" tabIndex={-1} className={buttonClass} aria-hidden="true">
               Enviar interesse
             </button>
           </div>

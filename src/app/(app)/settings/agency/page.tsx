@@ -25,8 +25,9 @@ export default async function SettingsAgencyPage() {
   return (
     <div className="space-y-6 md:space-y-8">
       <PageHeader
-        title="Personalização da página pública"
-        description="Como sua agência aparece para os viajantes no link público de captação."
+        editorial
+        title="Como o viajante te vê"
+        description="Logo, cor de destaque e mensagens do formulário público de captação."
       />
       <AgencyBrandingForm
         agencyId={view.agencyId}

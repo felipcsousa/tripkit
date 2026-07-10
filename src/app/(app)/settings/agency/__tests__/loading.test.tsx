@@ -42,4 +42,13 @@ describe("SettingsAgencyLoading — mirrors SettingsAgencyPage without double pa
     const withShadow = container.querySelectorAll("[class*='shadow-']")
     expect(withShadow).toHaveLength(0)
   })
+
+  it("mirrors hairline form structure without Panel cards", () => {
+    const { container } = render(<SettingsAgencyLoading />)
+    const root = container.firstElementChild as HTMLElement
+    // No max-w-5xl wrapper that would disagree with the live page
+    expect(root.className).not.toMatch(/\bmax-w-5xl\b/)
+    // Hairline section present between form blocks
+    expect(container.querySelector(".border-border-hairline")).not.toBeNull()
+  })
 })

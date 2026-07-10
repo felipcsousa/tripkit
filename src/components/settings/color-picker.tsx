@@ -15,18 +15,16 @@ type ColorPickerProps = {
 /**
  * Curated palette aligned with the TripKit design system. `#16A34A` has
  * WCAG luma 0.27 — the foreground contrast algorithm returns white text
- * (ratio 3.28, fails AA small-text). It stays in the palette for brand
- * recognition but is rendered `aria-disabled` so users get a tooltip
- * warning before clicking. See docs/dogfood/agency-personalization.md.
+ * (ratio ~3.28, fails AA small-text). It stays selectable; the parent form
+ * surfaces a low-contrast warning when this (or any free-form) pair fails AA.
  */
 const CURATED_SWATCHES: ReadonlyArray<{
   hex: `#${string}`
   name: string
-  ariaDisabled?: boolean
 }> = [
   { hex: "#FFCC24", name: "Amarelo TripKit" },
   { hex: "#F5B800", name: "Amarelo profundo" },
-  { hex: "#16A34A", name: "Verde (contraste baixo)", ariaDisabled: true },
+  { hex: "#16A34A", name: "Verde" },
   { hex: "#B54708", name: "Rust" },
   { hex: "#D92D20", name: "Vermelho" },
   { hex: "#2563EB", name: "Azul" },
@@ -77,7 +75,7 @@ export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps)
           <Popover.Trigger
             disabled={disabled}
             aria-label={`Cor atual ${value ?? "não definida"}. Abrir seletor de cor.`}
-            className="size-10 rounded-l-lg border border-border"
+            className="min-h-11 min-w-11 size-11 md:size-10 md:min-h-10 md:min-w-10 rounded-l-lg border border-border"
             style={{ backgroundColor: value ?? "#FFCC24" }}
           />
           <Popover.Portal>
@@ -92,14 +90,9 @@ export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps)
                       <button
                         key={swatch.hex}
                         type="button"
-                        disabled={swatch.ariaDisabled || disabled}
-                        aria-disabled={swatch.ariaDisabled || undefined}
-                        aria-label={`Cor ${swatch.hex}${swatch.ariaDisabled ? " (contraste baixo, clique no HSL para escolher)" : ""}`}
-                        title={
-                          swatch.ariaDisabled
-                            ? "Contraste baixo (texto branco sobre este verde fica ilegível). Use o HSL abaixo para escolher um verde similar."
-                            : swatch.name
-                        }
+                        disabled={disabled}
+                        aria-label={`Cor ${swatch.hex}`}
+                        title={swatch.name}
                         data-active={value === swatch.hex || undefined}
                         onClick={() => handleSwatchClick(swatch.hex)}
                         className="grid place-items-center min-h-11 min-w-11 rounded-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover disabled:cursor-not-allowed disabled:hover:scale-100 data-[active]:ring-2 data-[active]:ring-ring"

@@ -1,5 +1,6 @@
 import { MockPublicForm } from "@/components/settings/mock-public-form"
 import type { PublicBranding } from "@/domains/agencies"
+import type { PreviewMode } from "@/components/settings/preview-mode"
 
 type DeviceFrameMockProps = {
   agencyName: string
@@ -8,13 +9,14 @@ type DeviceFrameMockProps = {
   tripDestination: string
   tripDate: string
   coverImageUrl?: string | null
+  previewMode?: PreviewMode
 }
 
 /**
- * Phone-shaped device frame containing a mock of the public form page.
- * Renders as a tall, narrow device (aspect ~9:16) with rounded corners and
- * a small status-bar notch. Lives in the right column of the settings page
- * so the user can see exactly what their branding choices produce.
+ * Quiet paper-scale preview of the public form. Flat surface (no product
+ * shadow, no iOS chrome) — depth comes from tonal layering per design.md.
+ * Lives in the right column of the agency settings page so the operator
+ * sees branding choices without demo-device theater.
  */
 export function DeviceFrameMock({
   agencyName,
@@ -23,18 +25,15 @@ export function DeviceFrameMock({
   tripDestination,
   tripDate,
   coverImageUrl,
+  previewMode = "form",
 }: DeviceFrameMockProps) {
   return (
     <div className="flex justify-center">
       <div
-        className="relative w-full max-w-[280px] overflow-hidden rounded-[40px] border border-border bg-card shadow-[0_8px_30px_rgba(0,0,0,0.04)] ring-1 ring-foreground/5"
+        className="relative w-full max-w-[280px] overflow-hidden rounded-xl border border-border bg-card"
         data-testid="device-frame"
       >
-        <div className="absolute left-1/2 top-2 z-10 flex h-[22px] w-[80px] -translate-x-1/2 items-center justify-center rounded-full bg-foreground/90 px-3 text-[9px] font-medium text-background">
-          <span className="opacity-70">9:41</span>
-        </div>
-
-        <div className="h-[640px] w-full pt-7">
+        <div className="h-[560px] w-full sm:h-[600px]">
           <MockPublicForm
             agencyName={agencyName}
             branding={branding}
@@ -42,10 +41,9 @@ export function DeviceFrameMock({
             tripDestination={tripDestination}
             tripDate={tripDate}
             coverImageUrl={coverImageUrl}
+            previewMode={previewMode}
           />
         </div>
-
-        <div className="absolute bottom-1.5 left-1/2 h-1 w-24 -translate-x-1/2 rounded-full bg-foreground/20" />
       </div>
     </div>
   )
