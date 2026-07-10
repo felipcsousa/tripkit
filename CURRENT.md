@@ -1,8 +1,8 @@
 # Current Cycle
 
-cycle: logged-out-redesign
-branch: felipcsousa/Site-Redesign
-spec: docs/superpowers/specs/2026-07-09-logged-out-redesign-design.md
-critique: .impeccable/critique/2026-07-09T17-51-26Z__src-views-landing.md
-status: Implemented (home + blog + auth chrome). Visual dogfood screenshots under .dogfood/sessions/logged-out-redesign/
-prior: design-critique-audit (authenticated surface)
+cycle: improve-receivables
+branch: felipcsousa/improve-receivables
+spec: docs/superpowers/specs/2026-07-10-receivables-high-impact-gaps-design.md
+plan: feature-work/improve-receivables/plan.md
+status: Spec locked + implementation plan ready (grill-me A / A1-cobrança / E1 / P1 / L1)
+prior: logged-out-redesign

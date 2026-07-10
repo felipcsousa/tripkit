@@ -26,6 +26,7 @@ import {
 import { selectSubmissionContext } from "@/domains/leads/repositories/submissions"
 import {
   normalizePaymentError,
+  PaymentConflictError,
   PaymentForbiddenError,
   PaymentNotFoundError,
   PaymentUnauthenticatedError,
@@ -39,6 +40,8 @@ const STATIC_ERRORS = {
   not_found: "Registro não encontrado.",
   invalid_input: "Dados inválidos.",
   forbidden: "Você não tem permissão para essa ação.",
+  conflict:
+    "Não foi possível registrar. A parcela pode já ter sido paga ou cancelada.",
   generic: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 
@@ -55,6 +58,9 @@ function toActionError(error: unknown): string {
   }
   if (normalized instanceof PaymentNotFoundError) {
     return STATIC_ERRORS.not_found
+  }
+  if (normalized instanceof PaymentConflictError) {
+    return STATIC_ERRORS.conflict
   }
   return STATIC_ERRORS.generic
 }

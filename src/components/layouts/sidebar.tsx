@@ -30,6 +30,9 @@ const navItems = [
   { href: "/trips", label: "Viagens", icon: Users },
   { href: "/travelers", label: "Clientes", icon: Contact },
   { href: "/receivables", label: "Recebíveis", icon: Wallet },
+  // Same primary entry as mobile bottom-nav so "Agência" is not a surprise
+  // on small screens (settings also remains in the account menu).
+  { href: "/settings/agency", label: "Agência", icon: Building2 },
 ]
 
 interface SidebarProps {

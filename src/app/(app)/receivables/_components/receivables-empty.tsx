@@ -3,20 +3,19 @@
 import { Wallet } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 
-type ReceivablesEmptyKind = "no-data" | "no-results"
+type ReceivablesEmptyKind = "no-work" | "queue-empty-with-panel"
 
 interface ReceivablesEmptyProps {
   kind: ReceivablesEmptyKind
-  onClearFilters?: () => void
 }
 
-export function ReceivablesEmpty({ kind, onClearFilters }: ReceivablesEmptyProps) {
-  if (kind === "no-data") {
+export function ReceivablesEmpty({ kind }: ReceivablesEmptyProps) {
+  if (kind === "queue-empty-with-panel") {
     return (
       <EmptyState
         icon={<Wallet className="size-4" />}
-        title="Você ainda não tem recebíveis."
-        description="Quando um interessado virar viajante, o plano de pagamento aparece aqui."
+        title="Nenhuma parcela a cobrar agora."
+        description="Há clientes confirmados sem cronograma — use Criar plano no alerta acima."
       />
     )
   }
@@ -24,19 +23,8 @@ export function ReceivablesEmpty({ kind, onClearFilters }: ReceivablesEmptyProps
   return (
     <EmptyState
       icon={<Wallet className="size-4" />}
-      title="Nenhum resultado para os filtros."
-      description="Ajuste os filtros para ver mais recebíveis."
-      action={
-        onClearFilters ? (
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="min-h-11 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            Limpar filtros
-          </button>
-        ) : null
-      }
+      title="Nada a cobrar no momento."
+      description="Quando houver parcelas em aberto ou clientes sem plano, eles aparecem aqui."
     />
   )
 }

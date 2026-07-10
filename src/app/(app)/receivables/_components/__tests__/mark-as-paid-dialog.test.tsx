@@ -1,7 +1,23 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { render, screen, cleanup } from "@testing-library/react"
+
+const { useIsMobileMock } = vi.hoisted(() => ({
+  useIsMobileMock: vi.fn(),
+}))
+
+vi.mock("@/hooks/use-is-mobile", () => ({
+  useIsMobile: () => useIsMobileMock(),
+}))
+
 import { MarkAsPaidDialog } from "../mark-as-paid-dialog"
+
+afterEach(cleanup)
+
+beforeEach(() => {
+  useIsMobileMock.mockReset()
+  useIsMobileMock.mockReturnValue(false)
+})
 
 const baseProps = {
   open: true,
@@ -32,6 +48,40 @@ describe("MarkAsPaidDialog — surface ownership (ResponsiveConfirm)", () => {
       "[data-slot='responsive-confirm']"
     )
     expect(wrapper).not.toBeNull()
+  })
+
+  it("BUG-001: on desktop uses Dialog (not bottom Sheet) so the panel stays in viewport", () => {
+    useIsMobileMock.mockReturnValue(false)
+    const { baseElement } = render(<MarkAsPaidDialog {...baseProps} />)
+    const dialog = baseElement.querySelector("[data-slot='dialog-content']")
+    const sheet = baseElement.querySelector("[data-slot='sheet-content']")
+    expect(dialog).not.toBeNull()
+    expect(sheet).toBeNull()
+    // Bulletproof centering: inset-0 + m-auto + h-fit (no left:0 + -50% translate clash)
+    expect(dialog!.className).toMatch(/\binset-0\b/)
+    expect(dialog!.className).toMatch(/\bm-auto\b/)
+    expect(dialog!.className).toMatch(/\bh-fit\b/)
+    expect(dialog!.className).not.toMatch(/-translate-x-1\/2/)
+  })
+
+  it("on mobile still uses a bottom sheet", () => {
+    useIsMobileMock.mockReturnValue(true)
+    const { baseElement } = render(<MarkAsPaidDialog {...baseProps} />)
+    const sheet = baseElement.querySelector(
+      "[data-slot='sheet-content']",
+    ) as HTMLElement | null
+    expect(sheet).not.toBeNull()
+    expect(sheet!.getAttribute("data-side")).toBe("bottom")
+  })
+
+  it("states that method, full amount, and payment date are fixed for this version", () => {
+    const { baseElement } = render(<MarkAsPaidDialog {...baseProps} />)
+    const text = baseElement.textContent ?? ""
+    expect(text).toMatch(/valor integral/i)
+    expect(text).toMatch(/Pix/)
+    expect(text).toMatch(/Nesta versão/)
+    expect(text).toMatch(/próxima versão/)
+    expect(text).toMatch(/fixo/)
   })
 })
 

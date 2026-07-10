@@ -149,6 +149,27 @@ export function formatLocalDate(
   return fmt.format(d)
 }
 
+/**
+ * Civil calendar month bounds for `today` in `timeZone` as `YYYY-MM-DD`.
+ *
+ * Month-end uses a noon-UTC anchor so west-of-UTC zones (e.g. America/Sao_Paulo)
+ * do not roll midnight UTC on the last day back into the previous civil day.
+ */
+export function civilMonthBoundsInTimeZone(
+  today: Date,
+  timeZone: string = APP_TIME_ZONE,
+): { monthStart: string; monthEnd: string } {
+  const todayLocal = formatLocalDate(today, timeZone)
+  const [year, month] = todayLocal.split("-").map(Number)
+  const monthStart = `${year}-${String(month).padStart(2, "0")}-01`
+  // `month` is 1..12; Date.UTC month is 0-indexed, day 0 → last day of prior month.
+  const monthEnd = formatLocalDate(
+    new Date(Date.UTC(year, month, 0, 12)),
+    timeZone,
+  )
+  return { monthStart, monthEnd }
+}
+
 /** Returns true if the given ISO date (YYYY-MM-DD) falls in the same YYYY-MM as the reference, in APP_TIME_ZONE. */
 export function isSameMonthAs(
   isoDate: string,

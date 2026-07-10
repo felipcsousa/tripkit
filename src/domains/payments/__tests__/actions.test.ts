@@ -48,41 +48,109 @@ const STATIC_ERRORS = {
   not_found: "Registro não encontrado.",
   invalid_input: "Dados inválidos.",
   forbidden: "Você não tem permissão para essa ação.",
+  conflict:
+    "Não foi possível registrar. A parcela pode já ter sido paga ou cancelada.",
   generic: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 
 interface MockClient {
   from: ReturnType<typeof vi.fn>
+  selectMock: ReturnType<typeof vi.fn>
+  selectEqCalls: Array<[string, unknown]>
 }
 
+/**
+ * Supabase mock for payInstallment's repository path:
+ * - Read:  .select().eq().eq().is().single()
+ * - Update: .update().eq().eq().select().maybeSingle()
+ * - Re-read (zero-row update): .select().eq().eq().maybeSingle()
+ */
 function makeClient(opts: {
   amountCents?: number | null
   throwOnUpdateEq?: unknown
-  travelerId?: string | null
+  updateData?: { id: string } | null
+  /** Status returned by the post-update re-read (default canceled → conflict). */
+  rereadStatus?: string
+  rereadArchivedAt?: string | null
 } = {}): MockClient {
-  const { amountCents = 100_00, throwOnUpdateEq, travelerId = null } = opts
-  const selectSingle = vi
-    .fn()
-    .mockResolvedValue({ data: { amount_cents: amountCents }, error: null })
-  const selectMaybeSingle = vi
-    .fn()
-    .mockResolvedValue({ data: { traveler_id: travelerId }, error: null })
-  // Two query shapes are used across `payInstallment`:
-  //   1. read paid installment: `.select().eq().eq().single()`
-  //   2. lookup traveler for cache invalidation: `.select().eq().maybeSingle()`
-  // Both chains share a terminal `{ single, maybeSingle }` so the mock
-  // works regardless of which `.eq()` depth the code stops at.
-  const terminal = { single: selectSingle, maybeSingle: selectMaybeSingle }
-  const selectEq2 = vi.fn().mockReturnValue(terminal)
-  const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2, ...terminal })
-  const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
+  const {
+    amountCents = 100_00,
+    throwOnUpdateEq,
+    updateData = { id: INSTALLMENT_ID },
+    rereadStatus = "canceled",
+    rereadArchivedAt = null,
+  } = opts
 
-  // The update is constrained by a single `.eq("id", ...)` — the agency
-  // gate is the read, so the update does not repeat the embedded agency
-  // filter. `throwOnUpdateEq` fires on that sole update `.eq`.
+  const selectEqCalls: Array<[string, unknown]> = []
+  let selectCallCount = 0
+
+  function makeFilterChain(terminal: {
+    single: () => Promise<{ data: unknown; error: unknown }>
+    maybeSingle: () => Promise<{ data: unknown; error: unknown }>
+  }) {
+    const filters = {
+      eq: vi.fn(),
+      is: vi.fn(),
+      single: terminal.single,
+      maybeSingle: terminal.maybeSingle,
+    }
+    filters.eq.mockImplementation((col: string, val: unknown) => {
+      selectEqCalls.push([col, val])
+      return filters
+    })
+    filters.is.mockImplementation(() => filters)
+    return filters
+  }
+
+  const selectMock = vi.fn().mockImplementation(() => {
+    selectCallCount += 1
+    if (selectCallCount === 1) {
+      const row =
+        amountCents == null
+          ? null
+          : { amount_cents: amountCents, status: "pending" }
+      return makeFilterChain({
+        single: () => Promise.resolve({ data: row, error: null }),
+        maybeSingle: () => Promise.resolve({ data: row, error: null }),
+      })
+    }
+    // Re-read after zero-row update (idempotency / conflict discrimination).
+    return makeFilterChain({
+      single: () =>
+        Promise.resolve({
+          data: {
+            status: rereadStatus,
+            payment_plans: {
+              agency_id: AGENCY_ID,
+              archived_at: rereadArchivedAt,
+            },
+          },
+          error: null,
+        }),
+      maybeSingle: () =>
+        Promise.resolve({
+          data: {
+            status: rereadStatus,
+            payment_plans: {
+              agency_id: AGENCY_ID,
+              archived_at: rereadArchivedAt,
+            },
+          },
+          error: null,
+        }),
+    })
+  })
+
+  // Pay update: `.update().eq("id").eq("status","pending").select("id").maybeSingle()`
+  const updateMaybeSingle = vi.fn().mockImplementation(() => {
+    if (throwOnUpdateEq) throw throwOnUpdateEq
+    return Promise.resolve({ data: updateData, error: null })
+  })
+  const updateSelect = vi.fn().mockReturnValue({ maybeSingle: updateMaybeSingle })
+  const updateEq2 = vi.fn().mockReturnValue({ select: updateSelect })
   const updateEq1 = vi.fn().mockImplementation(() => {
     if (throwOnUpdateEq) throw throwOnUpdateEq
-    return Promise.resolve({ error: null })
+    return { eq: updateEq2 }
   })
   const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
 
@@ -90,7 +158,7 @@ function makeClient(opts: {
     select: selectMock,
     update: updateMock,
   })
-  return { from }
+  return { from, selectMock, selectEqCalls }
 }
 
 describe("payInstallment action", () => {
@@ -124,50 +192,27 @@ describe("payInstallment action", () => {
     // was deleted because no repository wraps a query in unstable_cache
     // with those tags (cookies() inside the cache scope is forbidden in
     // Next 16). payInstallment must invalidate the path layer only.
-    const selectSingle = vi.fn().mockResolvedValue({
-      data: { amount_cents: 100_00, traveler_id: "trav-99" },
-      error: null,
-    })
-    const terminal = { single: selectSingle }
-    const selectEq2 = vi.fn().mockReturnValue(terminal)
-    const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2, ...terminal })
-    const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
-    const updateEq1 = vi.fn().mockResolvedValue({ error: null })
-    const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
-    const fromMock = vi.fn().mockReturnValue({
-      select: selectMock,
-      update: updateMock,
-    })
-    createClientMock.mockImplementation(() => ({ from: fromMock }))
+    const client = makeClient()
+    createClientMock.mockImplementation(() => client)
 
-    const result = await payInstallment({ installmentId: INSTALLMENT_ID, paidMethod: "pix" })
+    const result = await payInstallment({
+      installmentId: INSTALLMENT_ID,
+      paidMethod: "pix",
+    })
     expect(result.ok).toBe(true)
     expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
-    // Only ONE select call is issued (the read inside the repository);
-    // the previous lookup that re-read the installment just for
-    // traveler_id is gone.
-    expect(selectMock).toHaveBeenCalledTimes(1)
+    // Only ONE select call is issued on the happy path (the gated read);
+    // no second lookup for traveler_id.
+    expect(client.selectMock).toHaveBeenCalledTimes(1)
   })
 
   it("forwards agencyId to the repository for defense-in-depth", async () => {
-    const selectSingle = vi
-      .fn()
-      .mockResolvedValue({ data: { amount_cents: 100_00 }, error: null })
-    const selectEq2 = vi.fn().mockReturnValue({ single: selectSingle })
-    const selectEq1 = vi.fn().mockReturnValue({ eq: selectEq2 })
-    const selectMock = vi.fn().mockReturnValue({ eq: selectEq1 })
-    const updateEq1 = vi.fn().mockResolvedValue({ error: null })
-    const updateMock = vi.fn().mockReturnValue({ eq: updateEq1 })
-    const fromMock = vi.fn().mockReturnValue({
-      select: selectMock,
-      update: updateMock,
-    })
-    createClientMock.mockImplementationOnce(() => ({ from: fromMock }))
+    const client = makeClient()
+    createClientMock.mockImplementationOnce(() => client)
 
     await payInstallment({ installmentId: INSTALLMENT_ID, paidMethod: "pix" })
 
-    const allCalls = [...selectEq1.mock.calls, ...selectEq2.mock.calls]
-    const agencyCall = allCalls.find(
+    const agencyCall = client.selectEqCalls.find(
       (c) => c[0] === "payment_plans.agency_id"
     )
     expect(agencyCall).toBeDefined()
@@ -229,6 +274,36 @@ describe("payInstallment action", () => {
     })
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error).toBe("Você não tem permissão para essa ação.")
+  })
+
+  it("returns conflict when the installment is no longer pending", async () => {
+    // Zero-row update + re-read status=canceled → PaymentConflictError.
+    // (Already-paid re-read is idempotent success — see repository tests.)
+    createClientMock.mockImplementationOnce(() =>
+      makeClient({ updateData: null, rereadStatus: "canceled" })
+    )
+    const result = await payInstallment({
+      installmentId: INSTALLMENT_ID,
+      paidMethod: "pix",
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.conflict)
+    }
+  })
+
+  it("returns ok when re-read finds already paid (idempotent mark-as-paid)", async () => {
+    createClientMock.mockImplementationOnce(() =>
+      makeClient({ updateData: null, rereadStatus: "paid" })
+    )
+    const result = await payInstallment({
+      installmentId: INSTALLMENT_ID,
+      paidMethod: "pix",
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.installmentId).toBe(INSTALLMENT_ID)
+    }
   })
 
   it("returns generic error on unknown failure", async () => {

@@ -2,7 +2,10 @@ import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 import type { Database } from "@/integrations/supabase/types"
 import type { ReceivableView } from "@/domains/payments/types"
-import { PaymentNotFoundError } from "@/domains/payments/errors"
+import {
+  PaymentConflictError,
+  PaymentNotFoundError,
+} from "@/domains/payments/errors"
 
 export type PaymentInstallmentRow =
   Database["public"]["Tables"]["payment_installments"]["Row"]
@@ -16,6 +19,8 @@ export async function selectInstallmentsForAgency(
     tripGroupId?: string
     dateFrom?: string
     dateTo?: string
+    /** Optional row cap (e.g. overdue list UI). Oldest due first via order. */
+    limit?: number
   } = {}
 ): Promise<ReceivableView[]> {
   const supabase = await createClient()
@@ -40,8 +45,60 @@ export async function selectInstallmentsForAgency(
   if (filters.dateTo) {
     query = query.lte("due_date", filters.dateTo)
   }
+  if (filters.limit != null) {
+    query = query.limit(filters.limit)
+  }
 
   const { data, error } = await query
+  if (error) throw error
+  return (data ?? []) as unknown as ReceivableView[]
+}
+
+/**
+ * Full overdue totals for hero/KPI chips via SQL SUM/COUNT (no row payload).
+ * List path stays capped separately; this aggregate is O(1) payload size.
+ */
+export async function selectOverdueTotalsForAgency(
+  agencyId: string
+): Promise<{ count: number; amountCents: number }> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("overdue_installment_totals", {
+    p_agency_id: agencyId,
+  })
+  if (error) throw error
+  const row = Array.isArray(data) ? data[0] : data
+  if (!row) return { count: 0, amountCents: 0 }
+  return {
+    count: Number(row.count ?? 0),
+    amountCents: Number(row.amount_cents ?? 0),
+  }
+}
+
+/**
+ * Paid installments whose `paid_at` falls in the given civil month
+ * (America/Sao_Paulo). Independent of `due_date` — an installment due in
+ * May and paid in July belongs here when loading July.
+ *
+ * Brazil no longer observes DST, so month bounds use a fixed -03:00 offset:
+ *   monthStart 00:00:00-03:00 … monthEnd 23:59:59.999-03:00
+ */
+export async function selectPaidInstallmentsForAgencyInMonth(
+  agencyId: string,
+  range: { monthStart: string; monthEnd: string }
+): Promise<ReceivableView[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("payment_installments_with_status")
+    .select(
+      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name))"
+    )
+    .eq("payment_plans.agency_id", agencyId)
+    .is("payment_plans.archived_at", null)
+    .eq("effective_status", "paid")
+    .gte("paid_at", `${range.monthStart}T00:00:00-03:00`)
+    .lte("paid_at", `${range.monthEnd}T23:59:59.999-03:00`)
+    .order("paid_at", { ascending: false })
+
   if (error) throw error
   return (data ?? []) as unknown as ReceivableView[]
 }
@@ -86,38 +143,37 @@ export async function updateInstallmentAsPaid(
   input: UpdateInstallmentPaidInput
 ): Promise<void> {
   const supabase = await createClient()
-  // Read the installment with the parent plan's agency_id, scoping the lookup
-  // to the caller's agency as defense-in-depth on top of RLS. Cross-agency
-  // installment ids return no rows and surface as PaymentNotFoundError so
-  // the client cannot probe the existence of installments outside its
-  // tenant.
+  // Read the installment with the parent plan's agency_id + active-plan
+  // gate (archived_at IS NULL). Cross-agency ids and archived plans
+  // return no rows → PaymentNotFoundError so the client cannot probe
+  // installments outside its tenant or pay against archived plans.
   //
   // Note: payment_installments does NOT have a traveler_id column —
-  // traveler_id lives on payment_plans. The previous code shipped
-  // `.select("amount_cents, traveler_id, ...")` which would fail at
-  // runtime with 42703 ("column payment_installments.traveler_id does
-  // not exist"). Drop the bad column and the unused return value (no
-  // caller reads it after the YAGNI removal of the traveler cache-tag
-  // invalidator).
+  // traveler_id lives on payment_plans.
+  // maybeSingle so archived / missing rows do not surface raw PostgREST
+  // PGRST116 — map to PaymentNotFoundError like the rest of the domain.
   const { data: existing, error: readErr } = await supabase
     .from("payment_installments")
-    .select("amount_cents, payment_plans!inner(agency_id)")
+    .select("amount_cents, status, payment_plans!inner(agency_id, archived_at)")
     .eq("id", input.installmentId)
     .eq("payment_plans.agency_id", input.agencyId)
-    .single()
+    .is("payment_plans.archived_at", null)
+    .maybeSingle()
   if (readErr) throw readErr
-  const row = existing as { amount_cents: number } | null
+  const row = existing as { amount_cents: number; status: string } | null
   const amount = row?.amount_cents
   if (!amount) throw new PaymentNotFoundError("Installment not found.")
 
-  // The read above is the authoritative agency gate: it scoped the
-  // lookup with `.eq("payment_plans!inner(agency_id)", agencyId)` via a
-  // SELECT (PostgREST reliably applies embedded filters on reads), and a
-  // cross-agency id returns no row → PaymentNotFoundError. Applying the
-  // same embedded filter on an UPDATE is unreliable for mutations, so the
-  // update trusts the installment id that was already read + verified.
-  // RLS on payment_installments is the backstop for any direct write.
-  const { error } = await supabase
+  // The read above is the authoritative agency + active-plan gate
+  // (PostgREST applies embedded filters reliably on reads). Applying
+  // the same embedded filter on an UPDATE is unreliable for mutations,
+  // so the update trusts the installment id already verified. RLS is
+  // the backstop for any direct write.
+  //
+  // Status is gated to `pending` so concurrent pay/cancel cannot
+  // clobber a non-pending row. Zero matching rows → re-read for
+  // idempotent already-paid success vs conflict.
+  const { data: updated, error } = await supabase
     .from("payment_installments")
     .update({
       status: "paid",
@@ -128,5 +184,47 @@ export async function updateInstallmentAsPaid(
       notes: input.notes,
     })
     .eq("id", input.installmentId)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle()
   if (error) throw error
+  if (updated) return
+
+  // Zero-row update: re-read without the archived filter so we can
+  // distinguish already-paid (idempotent success) from canceled /
+  // archived-plan (conflict). Agency scope still applies.
+  const { data: current, error: rereadErr } = await supabase
+    .from("payment_installments")
+    .select("status, payment_plans!inner(agency_id, archived_at)")
+    .eq("id", input.installmentId)
+    .eq("payment_plans.agency_id", input.agencyId)
+    .maybeSingle()
+  if (rereadErr) throw rereadErr
+  if (!current) {
+    throw new PaymentNotFoundError("Installment not found.")
+  }
+
+  type RereadRow = {
+    status: string
+    payment_plans:
+      | { agency_id: string; archived_at: string | null }
+      | { agency_id: string; archived_at: string | null }[]
+      | null
+  }
+  const currentRow = current as RereadRow
+  const plan = Array.isArray(currentRow.payment_plans)
+    ? currentRow.payment_plans[0]
+    : currentRow.payment_plans
+
+  if (plan?.archived_at) {
+    throw new PaymentConflictError("Payment plan is archived")
+  }
+  if (currentRow.status === "paid") {
+    // Idempotent: concurrent double-click / retry after success.
+    return
+  }
+  if (currentRow.status === "canceled") {
+    throw new PaymentConflictError("Installment canceled")
+  }
+  throw new PaymentConflictError("Installment not pending")
 }

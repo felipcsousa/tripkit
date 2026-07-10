@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+import Link from "next/link"
 import { CalendarClock, AlertTriangle, CheckCircle2, Wallet } from "lucide-react"
 import type { Database } from "@/integrations/supabase/types"
 import { formatBRLFromCents, formatDate } from "@/lib/format"
@@ -48,6 +50,31 @@ function StatusBadge({ status }: { status: ReceivableEffectiveStatus }) {
 const DEFAULT_PAYMENT_METHOD: Database["public"]["Enums"]["payment_method"] =
   "pix"
 
+function EntityLink({
+  href,
+  children,
+  className,
+}: {
+  href: string | null
+  children: ReactNode
+  className?: string
+}) {
+  if (!href) {
+    return <p className={className}>{children}</p>
+  }
+  return (
+    <Link
+      href={href}
+      className={cn(
+        className,
+        "underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
 export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowProps) {
   const trip = receivable.payment_plans?.trip_groups
   const traveler = receivable.payment_plans?.travelers
@@ -59,6 +86,9 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
   const canMarkPaid =
     receivable.effective_status !== "paid" &&
     receivable.effective_status !== "canceled"
+  const travelerHref = traveler?.id ? `/travelers/${traveler.id}` : null
+  const tripHref = trip?.id ? `/trips/${trip.id}` : null
+  const planContext = `${position}ª de ${formatBRLFromCents(total)}`
 
   if (isTable) {
     // Desktop-only: 6 cells — Status (badge) and Ações (CTA) never share a cell.
@@ -73,18 +103,27 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
           </p>
         </div>
         <div role="cell" className="min-w-0">
-          <p className="truncate text-sm text-foreground">
+          <EntityLink
+            href={travelerHref}
+            className="block truncate text-sm text-foreground"
+          >
             {traveler?.full_name ?? "—"}
-          </p>
+          </EntityLink>
         </div>
         <div role="cell" className="min-w-0">
-          <p className="truncate text-sm text-foreground">
+          <EntityLink
+            href={tripHref}
+            className="block truncate text-sm text-foreground"
+          >
             {trip?.name ?? "—"}
-          </p>
+          </EntityLink>
         </div>
         <div role="cell" className="text-right">
           <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
             {formatBRLFromCents(amount)}
+          </p>
+          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+            {planContext}
           </p>
         </div>
         <div role="cell" className="flex justify-end">
@@ -109,20 +148,31 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
   // Mobile hairline stack — badge + action stay on separate visual lines.
   return (
     <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-1 py-3 text-sm">
-      <div>
+      <div className="min-w-0">
         <p className="font-mono font-medium tabular-nums text-foreground">
           {formatDate(receivable.due_date)}
         </p>
-        <p className="text-[11px] text-muted-foreground">
+        <EntityLink
+          href={travelerHref}
+          className="block truncate text-[11px] text-muted-foreground"
+        >
           {traveler?.full_name ?? "—"}
-        </p>
+        </EntityLink>
+        {trip?.name ? (
+          <EntityLink
+            href={tripHref}
+            className="mt-0.5 block truncate text-[11px] text-muted-foreground"
+          >
+            {trip.name}
+          </EntityLink>
+        ) : null}
       </div>
       <div className="min-w-0 text-right">
         <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
           {formatBRLFromCents(amount)}
         </p>
         <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-          {position}ª de {formatBRLFromCents(total)}
+          {planContext}
         </p>
         <div className="mt-1.5 flex justify-end">
           <StatusBadge status={receivable.effective_status} />

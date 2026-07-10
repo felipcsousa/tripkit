@@ -55,17 +55,18 @@ describe("<WonWithoutPlanPanel />", () => {
         ]}
       />
     )
-    expect(screen.getByText("Atenção · ganhos sem plano")).toBeInTheDocument()
+    expect(screen.getByText(/atenção/i)).toBeInTheDocument()
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByText(/Jalapão/)).toBeInTheDocument()
     expect(screen.getByText("João Costa")).toBeInTheDocument()
-    expect(screen.getAllByText(/criar plano/i).length).toBe(2)
-    expect(screen.getAllByText(/sem plano/i).length).toBeGreaterThanOrEqual(2)
+    // Label may also contain "criar plano"; assert row CTAs by exact name.
+    expect(screen.getAllByRole("button", { name: /^criar plano$/i })).toHaveLength(2)
+    expect(screen.getAllByText(/^sem plano$/i).length).toBeGreaterThanOrEqual(2)
   })
 
   it("renders 'Criar plano' CTAs with the dark variant", () => {
     render(<WonWithoutPlanPanel pendingLeads={[mkLead(1), mkLead(2)]} />)
-    const criar = screen.getAllByText(/criar plano/i)
+    const criar = screen.getAllByRole("button", { name: /^criar plano$/i })
     expect(criar).toHaveLength(2)
     for (const node of criar) {
       const cta = node.closest("[data-slot='button']") ?? node
@@ -92,7 +93,9 @@ describe("<WonWithoutPlanPanel />", () => {
     expect(screen.getByText("Viajante 6")).toBeInTheDocument()
   })
 
-  it("filters by traveler name", () => {
+  it("BUG-002: keeps showing leads regardless of table search (panel is independent)", () => {
+    // Search filters the receivables table only. The "won without plan"
+    // alert is independent — a zero-hit table search must not empty this panel.
     render(
       <WonWithoutPlanPanel
         pendingLeads={[
@@ -105,31 +108,13 @@ describe("<WonWithoutPlanPanel />", () => {
             trip_groups: { name: "Maragogi" },
           }),
         ]}
-        query="maria"
-      />
+      />,
     )
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
-    expect(screen.queryByText("João Costa")).not.toBeInTheDocument()
-  })
-
-  it("filters by trip name (case-insensitive)", () => {
-    render(
-      <WonWithoutPlanPanel
-        pendingLeads={[
-          mkLead(1, {
-            travelers: { full_name: "Maria Silva" },
-            trip_groups: { name: "Jalapão" },
-          }),
-          mkLead(2, {
-            travelers: { full_name: "João Costa" },
-            trip_groups: { name: "Maragogi" },
-          }),
-        ]}
-        query="maragogi"
-      />
-    )
     expect(screen.getByText("João Costa")).toBeInTheDocument()
-    expect(screen.queryByText("Maria Silva")).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Nenhum resultado para os filtros/i),
+    ).not.toBeInTheDocument()
   })
 
   it("collapses back to the initial 5 rows when Recolher is clicked after expand", () => {
@@ -145,15 +130,19 @@ describe("<WonWithoutPlanPanel />", () => {
     expect(screen.getByText("Ver todos")).toBeInTheDocument()
   })
 
-  it("shows the 'no results for filters' hint when the search matches nothing", () => {
-    render(
+  it("uses plain-language copy instead of 'lead ganho' jargon", () => {
+    const { container } = render(
       <WonWithoutPlanPanel
-        pendingLeads={[mkLead(1, { travelers: { full_name: "Maria" }, trip_groups: { name: "A" } })]}
-        query="xyz"
-      />
+        pendingLeads={[
+          mkLead(1, {
+            travelers: { full_name: "Maria Silva" },
+            trip_groups: { name: "Jalapão" },
+          }),
+        ]}
+      />,
     )
-    expect(
-      screen.getByText(/Nenhum resultado para os filtros/i)
-    ).toBeInTheDocument()
+    expect(container.textContent).toMatch(/confirmou/)
+    expect(container.textContent).toMatch(/cronograma de pagamento/)
+    expect(container.textContent).not.toMatch(/lead ganho/i)
   })
 })

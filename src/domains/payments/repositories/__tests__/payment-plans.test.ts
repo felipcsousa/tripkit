@@ -36,6 +36,12 @@ function createRecorder() {
       return chain
     }
   }
+  // PostgREST `.not(col, op, val)` — used to exclude active-plan submission ids
+  // before LIMIT so older unplanned won leads still surface.
+  chain.not = (col: string, op: string, val: unknown) => {
+    calls.push({ method: "not", col, val: { op, val } })
+    return chain
+  }
   // `limit()` takes a single number; record it as `{ method: "limit", val: n }`.
   chain.limit = (n: number) => {
     calls.push({ method: "limit", val: n })
@@ -66,266 +72,142 @@ function isCalls(calls: ReturnType<typeof createRecorder>["calls"]) {
 }
 
 describe("selectWonSubmissionsWithoutActivePlan", () => {
-  function setupMock(opts: {
-    submissions: unknown[]
-    activePlanSubmissionIds: string[]
-  }) {
-    const submissionRec = createRecorder()
-    submissionRec.chain.select = (proj: string) => {
-      submissionRec.calls.push({ method: "select", val: proj })
-      return submissionRec.chain
-    }
-    attachTerminal(submissionRec.chain, () => ({
-      data: opts.submissions,
-      error: null,
-    }))
-
-    const planRec = createRecorder()
-    planRec.chain.select = (proj: string) => {
-      planRec.calls.push({ method: "select", val: proj })
-      return planRec.chain
-    }
-    attachTerminal(planRec.chain, () => ({
-      data: opts.activePlanSubmissionIds.map((id) => ({ submission_id: id })),
-      error: null,
-    }))
-
-    const fromCalls: string[] = []
-    const fromFn = vi.fn((table: string) => {
-      fromCalls.push(table)
-      if (table === "trip_submissions") return submissionRec.chain
-      if (table === "payment_plans") return planRec.chain
-      return {}
+  /**
+   * Server-side anti-join RPC. No client-built `.not("id","in",…)` and no
+   * multi-table `.from` chain — Postgres applies NOT EXISTS before LIMIT.
+   */
+  function setupRpcMock(opts: { rows?: unknown[]; error?: unknown }) {
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = []
+    const fromFn = vi.fn()
+    const rpc = vi.fn((name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args })
+      return Promise.resolve({
+        data: opts.error ? null : (opts.rows ?? []),
+        error: opts.error ?? null,
+      })
     })
-    createClientMock.mockResolvedValue({ from: fromFn })
-    return { fromCalls, submissionRec, planRec }
+    createClientMock.mockResolvedValue({ rpc, from: fromFn })
+    return { rpc, calls, fromFn }
   }
 
-  it("queries won submissions scoped by agency via trip_groups!inner join", async () => {
-    const { submissionRec } = setupMock({ submissions: [], activePlanSubmissionIds: [] })
-    await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    const selectArg = submissionRec.calls.find((c) => c.method === "select")?.val as
-      | string
-      | undefined
-    expect(selectArg).toMatch(/trip_groups!inner/)
-    expect(eqCalls(submissionRec.calls)).toContainEqual(["status", "won"])
-    expect(eqCalls(submissionRec.calls)).toContainEqual([
-      "trip_groups.agency_id",
-      AGENCY_ID,
-    ])
+  const flatRow = (overrides: Record<string, unknown> = {}) => ({
+    id: "won-1",
+    trip_group_id: "tg-1",
+    traveler_id: "tv-1",
+    status: "won",
+    submitted_at: "2026-07-01T00:00:00.000Z",
+    traveler_full_name: "Ana",
+    trip_group_name: "Trip",
+    ...overrides,
   })
 
-  it("fetches active payment plans (archived_at is null) scoped by agency to exclude", async () => {
-    const { fromCalls, planRec } = setupMock({
-      submissions: [],
-      activePlanSubmissionIds: [],
-    })
+  it("calls list_won_submissions_without_active_plan with agency and default limit 50", async () => {
+    const { calls } = setupRpcMock({ rows: [] })
     await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    expect(fromCalls).toContain("payment_plans")
-    expect(eqCalls(planRec.calls)).toContainEqual(["agency_id", AGENCY_ID])
-    expect(isCalls(planRec.calls)).toContainEqual(["archived_at", null])
-  })
-
-  it("caps the won-submissions query at the default limit (50)", async () => {
-    const { submissionRec } = setupMock({
-      submissions: [],
-      activePlanSubmissionIds: [],
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.name).toBe("list_won_submissions_without_active_plan")
+    expect(calls[0]?.args).toEqual({
+      p_agency_id: AGENCY_ID,
+      p_limit: 50,
     })
-    await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    const limitCall = submissionRec.calls.find((c) => c.method === "limit")
-    expect(limitCall).toBeDefined()
-    expect(limitCall?.val).toBe(50)
   })
 
   it("honors a custom limit when provided", async () => {
-    const { submissionRec } = setupMock({
-      submissions: [],
-      activePlanSubmissionIds: [],
-    })
+    const { calls } = setupRpcMock({ rows: [] })
     await selectWonSubmissionsWithoutActivePlan(AGENCY_ID, { limit: 10 })
-    const limitCall = submissionRec.calls.find((c) => c.method === "limit")
-    expect(limitCall?.val).toBe(10)
+    expect(calls[0]?.args).toEqual({
+      p_agency_id: AGENCY_ID,
+      p_limit: 10,
+    })
   })
 
-  it("issues both queries in parallel (Promise.all)", async () => {
-    // Track in-flight counts: each query increments on entry and
-    // decrements on exit; if they ran sequentially the second
-    // observer would never see the first while it was pending.
-    let inFlight = 0
-    let maxInFlight = 0
-    const wrap = (chain: Record<string, unknown>) => {
-      const originalThen = chain.then as
-        | ((resolve: (v: unknown) => void) => unknown)
-        | undefined
-      chain.then = (resolve: (v: unknown) => void) => {
-        inFlight++
-        if (inFlight > maxInFlight) maxInFlight = inFlight
-        return Promise.resolve()
-          .then(() => {
-            if (originalThen) return originalThen.call(chain, resolve)
-            resolve(undefined)
-            return undefined
-          })
-          .finally(() => {
-            inFlight--
-          })
-      }
-      return chain
-    }
-    const { submissionRec, planRec } = setupMock({
-      submissions: [],
-      activePlanSubmissionIds: [],
-    })
-    wrap(submissionRec.chain)
-    wrap(planRec.chain)
+  it("does not query trip_submissions/payment_plans via .from or build .not id IN list", async () => {
+    const { fromFn, rpc } = setupRpcMock({ rows: [flatRow()] })
     await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    expect(maxInFlight).toBe(2)
+    expect(fromFn).not.toHaveBeenCalled()
+    expect(rpc).toHaveBeenCalledTimes(1)
+    // No client-side PostgREST anti-join URL construction.
+    const rpcArgs = JSON.stringify(rpc.mock.calls)
+    expect(rpcArgs).not.toMatch(/\.not/)
+    expect(rpcArgs).not.toMatch(/"in"/)
   })
 
-  it("returns only won submissions that have no active plan", async () => {
-    setupMock({
-      submissions: [
-        {
-          id: "won-1",
-          trip_group_id: "tg-1",
-          traveler_id: "tv-1",
-          status: "won",
-          submitted_at: "2026-07-01",
-          travelers: { id: "tv-1", full_name: "A", email: "a@x.com", phone: "" },
-          trip_groups: { id: "tg-1", name: "T", agency_id: AGENCY_ID },
-        },
-        {
+  it("L1: returns older unplanned won when RPC anti-join surfaces it (no client IN list)", async () => {
+    // Newest 50 won have active plans; server NOT EXISTS + LIMIT returns the
+    // older unplanned row. Client must not assemble active-id exclusion lists.
+    const olderUnplanned = flatRow({
+      id: "sub-old",
+      traveler_id: "tv-old",
+      submitted_at: "2025-01-01T00:00:00.000Z",
+      traveler_full_name: "Old Lead",
+      trip_group_name: "Trip",
+    })
+    const { fromFn, rpc } = setupRpcMock({ rows: [olderUnplanned] })
+    const result = await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
+    expect(result.map((r) => r.id)).toEqual(["sub-old"])
+    expect(fromFn).not.toHaveBeenCalled()
+    expect(rpc).toHaveBeenCalledWith(
+      "list_won_submissions_without_active_plan",
+      { p_agency_id: AGENCY_ID, p_limit: 50 },
+    )
+  })
+
+  it("maps flat RPC columns to WonSubmissionWithoutPlan nested shape", async () => {
+    setupRpcMock({ rows: [flatRow()] })
+    const [row] = (await selectWonSubmissionsWithoutActivePlan(
+      AGENCY_ID,
+    )) as WonSubmissionWithoutPlan[]
+    expect(row).toEqual({
+      id: "won-1",
+      trip_group_id: "tg-1",
+      traveler_id: "tv-1",
+      status: "won",
+      submitted_at: "2026-07-01T00:00:00.000Z",
+      travelers: { id: "tv-1", full_name: "Ana" },
+      trip_groups: { name: "Trip" },
+    })
+  })
+
+  it("returns all rows the RPC yields (server already filtered)", async () => {
+    setupRpcMock({
+      rows: [
+        flatRow({ id: "won-1", traveler_full_name: "A", trip_group_name: "T" }),
+        flatRow({
           id: "won-2",
-          trip_group_id: "tg-1",
           traveler_id: "tv-2",
-          status: "won",
-          submitted_at: "2026-07-02",
-          travelers: { id: "tv-2", full_name: "B", email: "b@x.com", phone: "" },
-          trip_groups: { id: "tg-1", name: "T", agency_id: AGENCY_ID },
-        },
+          traveler_full_name: "B",
+          trip_group_name: "T2",
+        }),
       ],
-      activePlanSubmissionIds: ["won-2"],
     })
     const result = await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    expect(result.map((r) => r.id)).toEqual(["won-1"])
+    expect(result.map((r) => r.id)).toEqual(["won-1", "won-2"])
   })
 
-  it("returns all won submissions when none have active plans", async () => {
-    setupMock({
-      submissions: [
-        {
-          id: "won-1",
-          trip_group_id: "tg-1",
-          traveler_id: "tv-1",
-          status: "won",
-          submitted_at: "2026-07-01",
-          travelers: { id: "tv-1", full_name: "A", email: "a@x.com", phone: "" },
-          trip_groups: { id: "tg-1", name: "T", agency_id: AGENCY_ID },
-        },
-      ],
-      activePlanSubmissionIds: [],
-    })
-    const result = await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    expect(result.map((r) => r.id)).toEqual(["won-1"])
-  })
-
-  it("returns an empty array when every won submission has an active plan", async () => {
-    setupMock({
-      submissions: [
-        {
-          id: "won-1",
-          trip_group_id: "tg-1",
-          traveler_id: "tv-1",
-          status: "won",
-          submitted_at: "2026-07-01",
-          travelers: { id: "tv-1", full_name: "A", email: "a@x.com", phone: "" },
-          trip_groups: { id: "tg-1", name: "T", agency_id: AGENCY_ID },
-        },
-      ],
-      activePlanSubmissionIds: ["won-1"],
-    })
+  it("returns an empty array when the RPC yields no rows", async () => {
+    setupRpcMock({ rows: [] })
     const result = await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
     expect(result).toEqual([])
   })
 
-  it("returns the traveler + trip_group payload untouched for matches", async () => {
-    setupMock({
-      submissions: [
-        {
-          id: "won-1",
-          trip_group_id: "tg-1",
-          traveler_id: "tv-1",
-          status: "won",
-          submitted_at: "2026-07-01",
-          travelers: { id: "tv-1", full_name: "Ana", email: "a@x.com", phone: "11" },
-          trip_groups: { id: "tg-1", name: "Trip", agency_id: AGENCY_ID },
-        },
+  it("coalesces null traveler/trip names to empty strings", async () => {
+    setupRpcMock({
+      rows: [
+        flatRow({
+          traveler_full_name: null,
+          trip_group_name: null,
+        }),
       ],
-      activePlanSubmissionIds: [],
     })
-    const [row] = (await selectWonSubmissionsWithoutActivePlan(
-      AGENCY_ID
-    )) as WonSubmissionWithoutPlan[]
-    expect(row.travelers.full_name).toBe("Ana")
-    expect(row.trip_groups.name).toBe("Trip")
+    const [row] = await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
+    expect(row.travelers.full_name).toBe("")
+    expect(row.trip_groups.name).toBe("")
   })
 
-  it("unwraps array-shaped travelers and trip_groups to the singular shape (PostgREST boundary)", async () => {
-    // PostgREST returns every embedded resource as an array, even for
-    // one-to-one joins. The repository must unwrap them so the
-    // caller's downstream code can read `travelers.full_name` instead
-    // of `travelers[0].full_name`.
-    setupMock({
-      submissions: [
-        {
-          id: "won-1",
-          trip_group_id: "tg-1",
-          traveler_id: "tv-1",
-          status: "won",
-          submitted_at: "2026-07-01",
-          travelers: [{ id: "tv-1", full_name: "Ana", email: "a@x.com", phone: "11" }],
-          trip_groups: [{ id: "tg-1", name: "Trip", agency_id: AGENCY_ID }],
-        },
-      ],
-      activePlanSubmissionIds: [],
-    })
-    const [row] = (await selectWonSubmissionsWithoutActivePlan(
-      AGENCY_ID
-    )) as WonSubmissionWithoutPlan[]
-    expect(row.travelers).not.toBeInstanceOf(Array)
-    expect(row.trip_groups).not.toBeInstanceOf(Array)
-    expect(row.travelers.full_name).toBe("Ana")
-    expect(row.trip_groups.name).toBe("Trip")
-  })
-
-  it("only selects the traveler + trip_group columns the panel renders (PII over-fetch guard)", async () => {
-    const { submissionRec } = setupMock({ submissions: [], activePlanSubmissionIds: [] })
-    await selectWonSubmissionsWithoutActivePlan(AGENCY_ID)
-    const selectArg = submissionRec.calls.find((c) => c.method === "select")?.val as
-      | string
-      | undefined
-    // travelers must drop email/phone
-    expect(selectArg).toMatch(/travelers\(id, full_name\)/)
-    expect(selectArg).not.toMatch(/email/)
-    expect(selectArg).not.toMatch(/phone/)
-    // trip_groups must drop id and agency_id (agency scoping lives on the outer eq)
-    expect(selectArg).toMatch(/trip_groups!inner\(name\)/)
-    expect(selectArg).not.toMatch(/trip_groups!\([^)]*agency_id/)
-  })
-
-  it("propagates errors from the submissions query", async () => {
-    const submissionRec = createRecorder()
-    attachTerminal(submissionRec.chain, () => ({
-      data: null,
-      error: { message: "submissions boom" },
-    }))
-    const fromFn = vi.fn((table: string) =>
-      table === "trip_submissions" ? submissionRec.chain : createRecorder().chain
-    )
-    createClientMock.mockResolvedValue({ from: fromFn })
-
+  it("propagates RPC errors", async () => {
+    setupRpcMock({ error: { message: "rpc boom" } })
     await expect(selectWonSubmissionsWithoutActivePlan(AGENCY_ID)).rejects.toEqual({
-      message: "submissions boom",
+      message: "rpc boom",
     })
   })
 })

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { Check } from "lucide-react"
 import type { Database } from "@/integrations/supabase/types"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,7 @@ export function MarkAsPaidTrigger({
   paidMethod,
   compact = false,
 }: MarkAsPaidTriggerProps) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -46,6 +48,7 @@ export function MarkAsPaidTrigger({
       if (result.ok) {
         showSuccess("Pagamento registrado.")
         setOpen(false)
+        router.refresh()
       } else {
         showError(result.error)
       }

@@ -697,6 +697,30 @@ export type Database = {
           role: string
         }[]
       }
+      list_won_submissions_without_active_plan: {
+        Args: {
+          p_agency_id: string
+          p_limit?: number
+        }
+        Returns: {
+          id: string
+          trip_group_id: string
+          traveler_id: string
+          status: string
+          submitted_at: string
+          traveler_full_name: string | null
+          trip_group_name: string | null
+        }[]
+      }
+      overdue_installment_totals: {
+        Args: {
+          p_agency_id: string
+        }
+        Returns: {
+          count: number
+          amount_cents: number
+        }[]
+      }
       submit_public_interest: {
         Args: { p_agency_slug: string; p_payload: Json; p_trip_slug: string }
         Returns: string

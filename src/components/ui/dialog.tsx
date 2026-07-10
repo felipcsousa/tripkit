@@ -53,7 +53,11 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-md rounded-2xl transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 w-full max-w-md",
+          // Centering via inset-0 + m-auto + h-fit (not left-1/2 + -translate-x-1/2).
+          // The translate approach collides with bottom-sheet left:0 when a
+          // surface is misclassified, parking the panel at x≈-halfWidth.
+          // Auto margins on a fixed full-inset box keep the dialog in viewport.
+          "fixed inset-0 z-50 m-auto flex h-fit max-h-[min(90vh,720px)] w-full max-w-md flex-col gap-4 overflow-y-auto bg-popover bg-clip-padding text-sm text-popover-foreground shadow-md rounded-2xl transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0",
           className
         )}
         {...props}

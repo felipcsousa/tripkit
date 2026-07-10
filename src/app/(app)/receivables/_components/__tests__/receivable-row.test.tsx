@@ -4,6 +4,21 @@ import { render, screen, cleanup } from "@testing-library/react"
 import type { ReceivableView } from "@/domains/payments/types"
 import { ReceivableRow } from "../receivable-row"
 
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: React.ReactNode
+    href: string
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
 vi.mock("../mark-as-paid-trigger", () => ({
   MarkAsPaidTrigger: () => <div data-testid="mark-as-paid-stub" />,
 }))
@@ -11,14 +26,18 @@ vi.mock("../mark-as-paid-trigger", () => ({
 afterEach(cleanup)
 
 function mkReceivable(
-  overrides: Partial<Pick<ReceivableView, "amount_cents">> & {
+  overrides: Partial<Pick<ReceivableView, "amount_cents" | "position">> & {
     total_cents?: number
+    travelerName?: string
+    tripName?: string
+    travelerId?: string
+    tripId?: string
   } = {}
 ): ReceivableView {
   return {
     id: "i-1",
     payment_plan_id: "plan-1",
-    position: 1,
+    position: overrides.position ?? 1,
     amount_cents: overrides.amount_cents ?? 50000,
     paid_amount_cents: null,
     paid_at: null,
@@ -34,8 +53,14 @@ function mkReceivable(
       total_cents: overrides.total_cents ?? 150000,
       currency: "BRL",
       payment_method: "pix",
-      trip_groups: { id: "trip-1", name: "Trip A" },
-      travelers: { id: "t-1", full_name: "Cliente" },
+      trip_groups: {
+        id: overrides.tripId ?? "trip-1",
+        name: overrides.tripName ?? "Trip A",
+      },
+      travelers: {
+        id: overrides.travelerId ?? "t-1",
+        full_name: overrides.travelerName ?? "Cliente",
+      },
     },
   }
 }
@@ -76,5 +101,79 @@ describe("ReceivableRow — table: status vs action cells", () => {
     expect(
       actionCell.querySelector('[data-testid="mark-as-paid-stub"]'),
     ).not.toBeNull()
+  })
+})
+
+describe("ReceivableRow — navigation and plan context (BUG-004 + mobile parity)", () => {
+  it("links client name to Customer 360 and trip name to trip detail (table)", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          travelerName: "Round2 Public",
+          tripName: "BATATA COM ARROZ",
+          travelerId: "trav-99",
+          tripId: "trip-77",
+        })}
+        variant="table"
+      />,
+    )
+    const client = screen.getByRole("link", { name: "Round2 Public" })
+    expect(client).toHaveAttribute("href", "/travelers/trav-99")
+    const trip = screen.getByRole("link", { name: "BATATA COM ARROZ" })
+    expect(trip).toHaveAttribute("href", "/trips/trip-77")
+  })
+
+  it("shows installment position of plan total on the desktop table", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          amount_cents: 16000000,
+          total_cents: 48000000,
+          position: 1,
+        })}
+        variant="table"
+      />,
+    )
+    expect(screen.getByText(/1ª de R\$\s*480\.000,00/)).toBeInTheDocument()
+  })
+
+  it("shows 2ª ordinal on desktop table", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          amount_cents: 16000000,
+          total_cents: 48000000,
+          position: 2,
+        })}
+        variant="table"
+      />,
+    )
+    expect(screen.getByText(/2ª de R\$\s*480\.000,00/)).toBeInTheDocument()
+  })
+
+  it("links client and trip and shows plan context on mobile card", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          travelerName: "Maria Mobile",
+          tripName: "Jalapão",
+          travelerId: "trav-m",
+          tripId: "trip-m",
+          amount_cents: 16000000,
+          total_cents: 48000000,
+          position: 2,
+        })}
+        variant="card"
+      />,
+    )
+    expect(screen.getByRole("link", { name: "Maria Mobile" })).toHaveAttribute(
+      "href",
+      "/travelers/trav-m",
+    )
+    expect(screen.getByRole("link", { name: "Jalapão" })).toHaveAttribute(
+      "href",
+      "/trips/trip-m",
+    )
+    expect(screen.getByText(/2ª de R\$\s*480\.000,00/)).toBeInTheDocument()
   })
 })

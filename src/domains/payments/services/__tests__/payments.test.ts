@@ -133,4 +133,44 @@ describe("computeKpis", () => {
     expect(k.receivedThisMonthCents).toBe(0)
     expect(k.totalContractedCents).toBe(0)
   })
+
+  // A1-cobrança regression: page feeds global overdue ∪ month pending ∪ paid-this-month.
+  // computeKpis must not re-scope overdue to the current due_date month.
+  it("counts May overdue when July pending also present", () => {
+    const k = computeKpis(
+      [
+        mkReceivable({
+          amount_cents: 100_00,
+          due_date: "2026-05-02",
+          effective_status: "overdue",
+        }),
+        mkReceivable({
+          amount_cents: 50_00,
+          due_date: "2026-07-15",
+          effective_status: "pending",
+        }),
+      ],
+      new Date("2026-07-09T15:00:00-03:00")
+    )
+    expect(k.overdueCents).toBe(100_00)
+    expect(k.overdueCount).toBe(1)
+    expect(k.toReceiveThisMonthCents).toBe(50_00)
+    expect(k.pendingCount).toBe(1)
+  })
+
+  it("counts paid_at in month even when due_date is prior month", () => {
+    const k = computeKpis(
+      [
+        mkReceivable({
+          amount_cents: 200_00,
+          paid_amount_cents: 200_00,
+          due_date: "2026-05-10",
+          paid_at: "2026-07-03T18:00:00.000Z",
+          effective_status: "paid",
+        }),
+      ],
+      new Date("2026-07-09T15:00:00-03:00")
+    )
+    expect(k.receivedThisMonthCents).toBe(200_00)
+  })
 })

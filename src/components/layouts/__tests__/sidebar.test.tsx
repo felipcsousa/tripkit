@@ -71,6 +71,12 @@ describe("<Sidebar /> chrome", () => {
     expect(logoTile!.className).toMatch(/\bbg-primary\b/)
   })
 
+  it("includes Agência in primary nav so mobile bottom-nav is not a surprise entry", () => {
+    render(<Sidebar />)
+    const agency = screen.getByRole("link", { name: "Agência" })
+    expect(agency).toHaveAttribute("href", "/settings/agency")
+  })
+
   it("renders the yellow active indicator (4px left bar) for the current route", () => {
     // Per design.md §5 Navigation > Sidebar: "yellow active indicator
     // (4px left bar)". The implementation uses `bg-primary` on the

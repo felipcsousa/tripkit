@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
+  APP_TIME_ZONE,
+  civilMonthBoundsInTimeZone,
   formatCurrency,
   formatDate,
   formatDateRange,
@@ -150,6 +152,50 @@ describe("formatLocalDate", () => {
   it("shifts to the previous day for late UTC instants", () => {
     // 2026-06-18T02:00:00Z is 2026-06-17 23:00 in São Paulo
     expect(formatLocalDate(new Date("2026-06-18T02:00:00Z"))).toBe("2026-06-17")
+  })
+})
+
+describe("civilMonthBoundsInTimeZone", () => {
+  it("returns July 2026 bounds with monthEnd on the 31st (SP-safe)", () => {
+    // Mid-month UTC is unambiguous in America/Sao_Paulo.
+    const bounds = civilMonthBoundsInTimeZone(
+      new Date("2026-07-15T15:00:00Z"),
+      APP_TIME_ZONE,
+    )
+    expect(bounds.monthStart).toBe("2026-07-01")
+    expect(bounds.monthEnd).toBe("2026-07-31")
+  })
+
+  it("returns Feb 2024 leap-year monthEnd 29", () => {
+    const bounds = civilMonthBoundsInTimeZone(
+      new Date("2024-02-10T15:00:00Z"),
+      APP_TIME_ZONE,
+    )
+    expect(bounds.monthStart).toBe("2024-02-01")
+    expect(bounds.monthEnd).toBe("2024-02-29")
+  })
+
+  it("returns Feb 2025 non-leap monthEnd 28", () => {
+    const bounds = civilMonthBoundsInTimeZone(
+      new Date("2025-02-10T15:00:00Z"),
+      APP_TIME_ZONE,
+    )
+    expect(bounds.monthStart).toBe("2025-02-01")
+    expect(bounds.monthEnd).toBe("2025-02-28")
+  })
+
+  it("does not roll month-end midnight UTC back a day in America/Sao_Paulo", () => {
+    // Regression: Date.UTC(y, m, 0) is 00:00Z on the last civil day, which is
+    // still the previous evening in SP. Noon UTC keeps the correct civil day.
+    const midnightUtcEnd = formatLocalDate(
+      new Date(Date.UTC(2026, 7, 0)),
+      APP_TIME_ZONE,
+    )
+    expect(midnightUtcEnd).toBe("2026-07-30")
+    expect(
+      civilMonthBoundsInTimeZone(new Date("2026-07-20T12:00:00Z"), APP_TIME_ZONE)
+        .monthEnd,
+    ).toBe("2026-07-31")
   })
 })
 

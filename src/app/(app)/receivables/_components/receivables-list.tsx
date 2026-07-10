@@ -17,11 +17,15 @@ import {
   type ReceivableStatusFilter,
 } from "./receivables-toolbar"
 import { ReceivablesCards } from "./receivables-cards"
+import { ReceivablesEmpty } from "./receivables-empty"
 import { ReceivablesTable } from "./receivables-table"
 import { WonWithoutPlanPanel } from "./won-without-plan-panel"
 
 interface ReceivablesListProps {
-  receivables: ReceivableView[]
+  /** Overdue ∪ pending-due-this-month — default "A cobrar" dataset. */
+  collection: ReceivableView[]
+  /** Paid with paid_at in the current month — chip "Pagos". */
+  paidThisMonth?: ReceivableView[]
   pendingWonLeads: WonWithoutPlanLead[]
 }
 
@@ -33,46 +37,51 @@ interface ReceivablesListProps {
  * `pendingWonLeads` is required (not defaulted) so a missing prop
  * surfaces as a type error in the editor rather than silently
  * rendering an empty panel. The page already passes it.
+ *
+ * A1-cobrança: default chip is "A cobrar" (`collection`); "Pagos" swaps
+ * the row source to `paidThisMonth`. Pendentes / Vencidos filter within
+ * the collection queue only.
  */
 export function ReceivablesList({
-  receivables,
+  collection,
+  paidThisMonth = [],
   pendingWonLeads,
 }: ReceivablesListProps) {
-  const [statusFilter, setStatusFilter] = useState<ReceivableStatusFilter>("all")
+  const [statusFilter, setStatusFilter] =
+    useState<ReceivableStatusFilter>("collection")
   const [query, setQuery] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
 
+  const baseRows = useMemo(() => {
+    if (statusFilter === "paid") return paidThisMonth
+    if (statusFilter === "collection") return collection
+    return collection.filter((r) => r.effective_status === statusFilter)
+  }, [collection, paidThisMonth, statusFilter])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return receivables.filter((r) => {
-      if (statusFilter !== "all" && r.effective_status !== statusFilter) return false
-      if (q) {
-        const name = r.payment_plans?.travelers?.full_name?.toLowerCase() ?? ""
-        const trip = r.payment_plans?.trip_groups?.name?.toLowerCase() ?? ""
-        if (!name.includes(q) && !trip.includes(q)) return false
-      }
-      return true
+    if (!q) return baseRows
+    return baseRows.filter((r) => {
+      const name = r.payment_plans?.travelers?.full_name?.toLowerCase() ?? ""
+      const trip = r.payment_plans?.trip_groups?.name?.toLowerCase() ?? ""
+      return name.includes(q) || trip.includes(q)
     })
-  }, [receivables, statusFilter, query])
+  }, [baseRows, query])
 
   const counts = useMemo(() => {
     let pending = 0
     let overdue = 0
-    let paid = 0
-    for (const r of receivables) {
+    for (const r of collection) {
       if (r.effective_status === "pending") pending++
       else if (r.effective_status === "overdue") overdue++
-      else if (r.effective_status === "paid") paid++
     }
     return {
-      all: receivables.length,
+      collection: collection.length,
       pending,
       overdue,
-      paid,
+      paid: paidThisMonth.length,
     }
-  }, [receivables])
-
-  if (receivables.length === 0) return null
+  }, [collection, paidThisMonth])
 
   const toolbarProps = {
     query,
@@ -82,61 +91,92 @@ export function ReceivablesList({
     counts,
   }
 
+  // List UI when there is collection work or paid-this-month to reconcile.
+  // Empty collection alone must still mount the won-without-plan panel (E1).
+  const hasListData = collection.length > 0 || paidThisMonth.length > 0
+  // Denominator matches the active chip's source (not always full collection).
+  const listTotal = baseRows.length
+
   return (
     <div className="space-y-3">
-      <WonWithoutPlanPanel pendingLeads={pendingWonLeads} query={query} />
-      <div className="hidden md:block">
-        <ReceivablesToolbar {...toolbarProps} />
-      </div>
+      <WonWithoutPlanPanel pendingLeads={pendingWonLeads} />
 
-      <div className="flex items-center justify-between md:hidden">
-        <p className="text-[13px] text-muted-foreground">
-          {filtered.length} de {receivables.length}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setFiltersOpen(true)}
-          aria-label="Abrir filtros"
-        >
-          <Filter className="size-3.5 stroke-[2]" />
-          Filtros
-        </Button>
-      </div>
+      {!hasListData && pendingWonLeads.length > 0 ? (
+        <ReceivablesEmpty kind="queue-empty-with-panel" />
+      ) : null}
 
-      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent
-          side="bottom"
-          className="md:max-w-md md:left-1/2 md:-translate-x-1/2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-2xl"
-        >
-          <SheetHeader>
-            <SheetTitle>Filtros</SheetTitle>
-          </SheetHeader>
-          <div className="space-y-4 p-4">
+      {hasListData ? (
+        <>
+          <div className="hidden md:block">
             <ReceivablesToolbar {...toolbarProps} />
           </div>
-          <SheetFooter className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button
-              variant="ghost"
-              onClick={() => setFiltersOpen(false)}
-              className="flex-1"
-            >
-              Fechar
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
 
-      {filtered.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-surface-secondary p-6 text-center text-sm text-muted-foreground">
-          Nenhum recebível para os filtros selecionados.
-        </p>
-      ) : (
-        <>
-          <ReceivablesCards receivables={filtered} />
-          <ReceivablesTable receivables={filtered} />
+          <div className="flex items-center justify-between md:hidden">
+            <p className="text-[13px] text-muted-foreground">
+              {filtered.length} de {listTotal}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFiltersOpen(true)}
+              aria-label="Abrir filtros"
+            >
+              <Filter className="size-3.5 stroke-[2]" />
+              Filtros
+            </Button>
+          </div>
+
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetContent
+              side="bottom"
+              className="md:max-w-md md:left-1/2 md:-translate-x-1/2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-2xl"
+            >
+              <SheetHeader>
+                <SheetTitle>Filtros</SheetTitle>
+              </SheetHeader>
+              <div className="space-y-4 p-4">
+                <ReceivablesToolbar {...toolbarProps} />
+              </div>
+              <SheetFooter className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <Button
+                  variant="ghost"
+                  onClick={() => setFiltersOpen(false)}
+                  className="flex-1"
+                >
+                  Fechar
+                </Button>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+
+          {filtered.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-surface-secondary p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                Nenhum recebível para os filtros selecionados.
+              </p>
+              {(query.trim().length > 0 || statusFilter !== "collection") && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setQuery("")
+                    setStatusFilter("collection")
+                  }}
+                >
+                  Limpar busca e filtros
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <ReceivablesCards receivables={filtered} />
+              <ReceivablesTable receivables={filtered} />
+            </>
+          )}
         </>
-      )}
+      ) : null}
     </div>
   )
 }

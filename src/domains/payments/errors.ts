@@ -26,6 +26,13 @@ export class PaymentValidationError extends Error {
   }
 }
 
+export class PaymentConflictError extends Error {
+  constructor(message = "Conflict") {
+    super(message)
+    this.name = "PaymentConflictError"
+  }
+}
+
 interface MaybeDbError {
   code?: string
   message?: string
@@ -53,6 +60,7 @@ export function normalizePaymentError(error: unknown): Error {
   if (error instanceof PaymentForbiddenError) return error
   if (error instanceof PaymentNotFoundError) return error
   if (error instanceof PaymentValidationError) return error
+  if (error instanceof PaymentConflictError) return error
 
   if (isDbError(error) && typeof error.code === "string") {
     const code = error.code

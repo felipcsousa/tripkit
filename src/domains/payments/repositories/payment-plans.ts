@@ -7,22 +7,11 @@ import {
   type PaymentMethod,
 } from "@/domains/payments/schemas/payment-plan"
 
-interface ActivePlanRow {
-  submission_id: string
-}
-
 /**
  * Won submissions without an active payment plan (for the /receivables pending
- * panel). The embedded `travelers` / `trip_groups` projections are
- * trimmed to the columns the panel renders (`full_name`, `name`) so we
- * never over-fetch PII (traveler email/phone) or duplicate the agency
- * scoping already enforced by the outer `trip_groups.agency_id` filter.
- *
- * PostgREST returns every embedded resource as an array literal even
- * for one-to-one joins, so the repository unwraps them at this
- * boundary before returning. Callers read `travelers.full_name` and
- * `trip_groups.name` directly, matching the singular-shape TypeScript
- * surface and the UI's projection.
+ * panel). Nested `travelers` / `trip_groups` mirror the panel projection
+ * (`full_name`, `name`) — no email/phone PII. The repository maps flat
+ * columns from `list_won_submissions_without_active_plan` into this shape.
  */
 export interface WonSubmissionWithoutPlan {
   id: string
@@ -32,6 +21,17 @@ export interface WonSubmissionWithoutPlan {
   submitted_at: string
   travelers: { id: string; full_name: string }
   trip_groups: { name: string }
+}
+
+interface WonSubmissionWithoutPlanRpcRow {
+  id: string
+  trip_group_id: string
+  traveler_id: string
+  /** RPC returns text; mapper always projects `"won"`. */
+  status: string
+  submitted_at: string
+  traveler_full_name: string | null
+  trip_group_name: string | null
 }
 
 export interface PaymentPlanWithInstallments {
@@ -81,11 +81,10 @@ export interface PaymentPlanBundle {
 
 /**
  * Won submissions without an active payment plan (for the /receivables pending
- * panel). PostgREST anti-joins against an embedded resource are awkward to
- * express reliably, so we read won submissions and active plan submission_ids
- * in parallel and subtract via a Set — a single pass, O(N+M). The won query
- * caps at `options.limit` (default 50) so an agency with thousands of won
- * submissions does not OOM the response.
+ * panel). Server-side `NOT EXISTS` anti-join runs **before** LIMIT inside
+ * `list_won_submissions_without_active_plan`, so older unplanned won leads
+ * still appear when the newest N already have plans — without shipping an
+ * active-id list through a PostgREST `.not("id","in",…)` URL.
  */
 export async function selectWonSubmissionsWithoutActivePlan(
   agencyId: string,
@@ -94,55 +93,31 @@ export async function selectWonSubmissionsWithoutActivePlan(
   const limit = options?.limit ?? 50
   const supabase = await createClient()
 
-  const [submissionsResp, plansResp] = await Promise.all([
-    supabase
-      .from("trip_submissions")
-      .select(
-        "id, trip_group_id, traveler_id, status, submitted_at, travelers(id, full_name), trip_groups!inner(name)"
-      )
-      .eq("status", "won")
-      .eq("trip_groups.agency_id", agencyId)
-      .order("submitted_at", { ascending: false })
-      .limit(limit),
-    supabase
-      .from("payment_plans")
-      .select("submission_id")
-      .eq("agency_id", agencyId)
-      .is("archived_at", null),
-  ])
-  if (submissionsResp.error) throw submissionsResp.error
-  if (plansResp.error) throw plansResp.error
+  const { data, error } = await supabase.rpc(
+    "list_won_submissions_without_active_plan",
+    {
+      p_agency_id: agencyId,
+      p_limit: limit,
+    },
+  )
+  if (error) throw error
 
-  // PostgREST returns every embedded resource as an array literal even
-  // for one-to-one joins. Unwrap to the singular shape so the consumer
-  // reads `row.travelers.full_name` instead of `row.travelers[0].full_name`.
-  interface RawWonRow {
-    id: string
-    trip_group_id: string
-    traveler_id: string
-    status: "won"
-    submitted_at: string
-    travelers:
-      | { id: string; full_name: string }
-      | Array<{ id: string; full_name: string }>
-    trip_groups:
-      | { name: string }
-      | Array<{ name: string }>
-  }
-  const rawRows = ((submissionsResp.data ?? []) as unknown as RawWonRow[])
-    .map((row): WonSubmissionWithoutPlan => ({
+  return ((data ?? []) as WonSubmissionWithoutPlanRpcRow[]).map(
+    (row): WonSubmissionWithoutPlan => ({
       id: row.id,
       trip_group_id: row.trip_group_id,
       traveler_id: row.traveler_id,
       status: "won",
       submitted_at: row.submitted_at,
-      travelers: Array.isArray(row.travelers) ? row.travelers[0]! : row.travelers,
-      trip_groups: Array.isArray(row.trip_groups) ? row.trip_groups[0]! : row.trip_groups,
-    }))
-  const activeSubmissionIds = new Set(
-    ((plansResp.data as ActivePlanRow[] | null) ?? []).map((p) => p.submission_id)
+      travelers: {
+        id: row.traveler_id,
+        full_name: row.traveler_full_name ?? "",
+      },
+      trip_groups: {
+        name: row.trip_group_name ?? "",
+      },
+    }),
   )
-  return rawRows.filter((s) => !activeSubmissionIds.has(s.id))
 }
 
 /**

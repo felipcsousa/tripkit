@@ -5,6 +5,7 @@ import {
   PaymentForbiddenError,
   PaymentNotFoundError,
   PaymentValidationError,
+  PaymentConflictError,
 } from "../errors"
 
 describe("normalizePaymentError", () => {
@@ -55,6 +56,13 @@ describe("normalizePaymentError", () => {
     expect(result).toBeInstanceOf(PaymentValidationError)
   })
 
+  it("passes through PaymentConflictError instances", () => {
+    const err = new PaymentConflictError("Installment not pending")
+    const result = normalizePaymentError(err)
+    expect(result).toBe(err)
+    expect(result).toBeInstanceOf(PaymentConflictError)
+  })
+
   it("returns generic Error for unknown shapes", () => {
     const result = normalizePaymentError(new Error("totally unexpected"))
     expect(result).toBeInstanceOf(Error)
@@ -62,6 +70,7 @@ describe("normalizePaymentError", () => {
     expect(result).not.toBeInstanceOf(PaymentForbiddenError)
     expect(result).not.toBeInstanceOf(PaymentNotFoundError)
     expect(result).not.toBeInstanceOf(PaymentValidationError)
+    expect(result).not.toBeInstanceOf(PaymentConflictError)
   })
 
   it("returns generic Error for non-Error throws", () => {
