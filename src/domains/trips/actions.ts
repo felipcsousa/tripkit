@@ -43,15 +43,25 @@ function extractFormValues(formData: FormData, keys: readonly string[]): Record<
 }
 
 /**
+ * Service/DTO Zod paths that do not match HTML form field names.
+ * Map at the action boundary so fieldErrors keys are form-shaped.
+ */
+const FIELD_ERROR_KEY_MAP: Record<string, string> = {
+  pricePerPersonCents: "pricePerPerson",
+}
+
+/**
  * Map ZodError issues to a `{ fieldName: message }` record so the form
  * can render per-field errors inline. The first issue per field wins
  * (subsequent issues on the same field are usually cascading). Paths
  * like `["returnDate"]` become `"returnDate"`; nested paths join with `.`.
+ * Domain keys (e.g. `pricePerPersonCents`) are remapped to form keys.
  */
 function zodIssuesToFieldErrors(err: ZodError): Record<string, string> {
   const fieldErrors: Record<string, string> = {}
   for (const issue of err.issues) {
-    const key = issue.path.join(".") || "_"
+    const rawKey = issue.path.join(".") || "_"
+    const key = FIELD_ERROR_KEY_MAP[rawKey] ?? rawKey
     if (fieldErrors[key] === undefined) {
       fieldErrors[key] = issue.message
     }
@@ -88,7 +98,7 @@ export async function createTripGroupAction(_prev: ActionState, formData: FormDa
       return { error: "Já existe uma viagem com esse nome." }
     }
     console.error("createTripGroupAction failed:", err)
-    return { error: "Erro ao salvar. Tente novamente.", values }
+    return { error: "Não foi possível criar a viagem. Tente novamente.", values }
   }
 }
 

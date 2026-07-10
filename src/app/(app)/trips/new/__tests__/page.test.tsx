@@ -40,6 +40,14 @@ describe("/trips/new page — PageHeader surface (R3)", () => {
     expect(backLink).toHaveAttribute("href", "/trips")
   })
 
+  it("back link uses min-h-11 touch target and points to /trips", async () => {
+    const jsx = await NewTripPage()
+    render(jsx as React.ReactElement)
+    const backLink = screen.getByRole("link", { name: /voltar para viagens/i })
+    expect(backLink).toHaveAttribute("href", "/trips")
+    expect(backLink.className).toMatch(/\bmin-h-11\b/)
+  })
+
   it("renders the PageHeader description under the H1", async () => {
     const jsx = await NewTripPage()
     render(jsx as React.ReactElement)

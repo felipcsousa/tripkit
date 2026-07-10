@@ -133,6 +133,11 @@ describe("createTripGroupAction", () => {
 
     expect(result?.error).toMatch(/confira os campos/i)
     expect(result?.values?.pricePerPerson).toBe("")
+    // Service DTO key must map to form field name for CreateTripForm wiring.
+    expect(result?.fieldErrors).toEqual({
+      pricePerPerson: "Number must be greater than 0",
+    })
+    expect(result?.fieldErrors).not.toHaveProperty("pricePerPersonCents")
   })
 
   it("preserves form values and returns validation error when schema fails", async () => {
@@ -205,7 +210,7 @@ describe("createTripGroupAction", () => {
 
     const result = await createTripGroupAction(null, fd)
 
-    expect(result?.error).toMatch(/salvar|tente novamente/i)
+    expect(result?.error).toBe("Não foi possível criar a viagem. Tente novamente.")
     expect(result?.values).toEqual({
       name: "Europa 2026",
       destination: "Paris",

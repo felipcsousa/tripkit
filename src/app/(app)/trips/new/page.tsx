@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { ChevronLeft } from "lucide-react"
 import { CreateTripForm } from "@/views/trips/new/CreateTripForm"
 import { createTripGroupAction } from "@/domains/trips/actions"
 import { PageHeader } from "@/components/layouts/page-header"
@@ -7,8 +7,11 @@ import { PageHeader } from "@/components/layouts/page-header"
 export default function NewTripPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/trips" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" />
+      <Link
+        href="/trips"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-9"
+      >
+        <ChevronLeft className="size-4" />
         Voltar para Viagens
       </Link>
       {/* R3: PageHeader is the canonical surface for an authenticated

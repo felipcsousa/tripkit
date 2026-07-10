@@ -16,12 +16,6 @@ vi.mock("react", async () => {
   }
 })
 
-vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
-}))
-
 import { render, screen, fireEvent } from "@testing-library/react"
 import { CreateTripForm } from "../CreateTripForm"
 
