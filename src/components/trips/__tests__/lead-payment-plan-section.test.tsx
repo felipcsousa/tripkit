@@ -195,19 +195,23 @@ describe("LeadPaymentPlanSection", () => {
     consoleSpy.mockRestore()
   })
 
-  it("renders Ganho sem plano panel with descriptive text when won without active plan", () => {
+  it("renders Ganho sem plano InsightCallout with descriptive text when won without active plan", () => {
     render(
       <LeadPaymentPlanSection
         status="won"
         paymentPlanBundle={{ activePlan: null, archivedPlans: [] }}
       />
     )
-    expect(
-      screen.getByRole("heading", { name: /ganho sem plano/i })
-    ).toBeInTheDocument()
+    // InsightCallout renders label + headline as plain divs (not a Panel
+    // heading role). Assert the terracota callout surface and copy.
+    expect(screen.getByText("Atenção")).toBeInTheDocument()
+    expect(screen.getByText(/ganho sem plano/i)).toBeInTheDocument()
     expect(
       screen.getByText(/crie o plano para acompanhar vencimentos e baixas/i)
     ).toBeInTheDocument()
+    const aside = screen.getByText("Atenção").closest("aside")
+    expect(aside).not.toBeNull()
+    expect(aside!.className).toContain("bg-accent-terracota-soft")
   })
 
   it("renders archived plans section with count, date, and total", () => {

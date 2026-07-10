@@ -7,8 +7,8 @@ import { ResponsiveSurface } from "@/components/ui/responsive-surface"
 import { Skeleton } from "@/components/ui/skeleton"
 import { buttonVariants } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
+import { LeadStatusTransitionController } from "@/components/leads/lead-status-transition-controller"
 import {
-  isRevenueStatus,
   mergeActivity,
   findStatusSince,
   findClosedValueFromHistory,
@@ -18,11 +18,7 @@ import {
   type SubmissionStatus,
   type SubmissionWithTraveler,
 } from "@/domains/leads"
-import { updateSubmissionStatusAction } from "@/domains/leads/actions"
-import {
-  archiveActivePaymentPlanForSubmissionAction,
-  createPaymentPlanForSubmissionAction,
-} from "@/domains/payments/actions"
+import { createPaymentPlanForSubmissionAction } from "@/domains/payments/actions"
 import type { PaymentPlanBundle, PaymentPlanFormFieldsInput } from "@/domains/payments"
 import { isActionError } from "@/domains/_shared/action-result"
 import { showError, showSuccess } from "@/lib/feedback"
@@ -31,9 +27,7 @@ import { ContactSection } from "./contact-section"
 import { FormAnswersList } from "./form-answers-list"
 import { LeadDrawerStatusStepper } from "./lead-drawer-status-stepper"
 import { ActivityTimeline } from "./activity-timeline"
-import { LeadStatusChangeDropdown } from "./lead-status-change-dropdown"
 import { LeadPaymentPlanSection } from "./lead-payment-plan-section"
-import { RevenueExitConfirmDialog } from "./revenue-exit-confirm-dialog"
 
 interface OtherSubmission {
   id: string
@@ -62,8 +56,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [history, setHistory] = useState<StatusHistoryRow[]>([])
   const [formFields, setFormFields] = useState<FormFieldRef[]>([])
   const [paymentPlanBundle, setPaymentPlanBundle] = useState<PaymentPlanBundle | null>(null)
-  const [pendingExit, setPendingExit] = useState<SubmissionStatus | null>(null)
-  const [saving, setSaving] = useState(false)
   const [notes, setNotes] = useState<LeadNoteRow[]>([])
   const [userNames, setUserNames] = useState<Record<string, string>>({})
   const [creatingPlan, setCreatingPlan] = useState(false)
@@ -76,7 +68,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     setPaymentPlanBundle(null)
     setNotes([])
     setUserNames({})
-    setPendingExit(null)
   }
 
   async function loadSubmission(id: string): Promise<boolean> {
@@ -117,36 +108,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     if (!ok) showError("Não foi possível atualizar os dados do lead.")
   }
 
-  async function confirmRevenueExit() {
-    if (!submission || !pendingExit) return
-    const target = pendingExit
-    setSaving(true)
-    try {
-      const fd = new FormData()
-      fd.set("toStatus", target)
-      fd.set("metadata", "{}")
-      const result = await updateSubmissionStatusAction(submission.id, fd)
-      if (isActionError(result)) {
-        showError(result.error)
-        return
-      }
-      const archiveResult = await archiveActivePaymentPlanForSubmissionAction({
-        submissionId: submission.id,
-      })
-      if (isActionError(archiveResult)) {
-        showError(archiveResult.error)
-      }
-      await refetch()
-      setPendingExit(null)
-      const label = target
-      showSuccess(
-        `${submission.travelers.full_name.split(" ")[0] ?? submission.travelers.full_name} movido para ${label}`
-      )
-    } finally {
-      setSaving(false)
-    }
-  }
-
   async function handleCreatePlan(payload: PaymentPlanFormFieldsInput) {
     if (!submission) return
     if (creatingPlan) return
@@ -183,19 +144,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     } finally {
       setCreatingPlan(false)
     }
-  }
-
-  async function handleBeforeChange(target: SubmissionStatus): Promise<boolean> {
-    if (!submission) return false
-    if (
-      isRevenueStatus(submission.status) &&
-      !isRevenueStatus(target) &&
-      paymentPlanBundle?.activePlan
-    ) {
-      setPendingExit(target)
-      return false
-    }
-    return true
   }
 
   const open = !!submissionId
@@ -261,16 +209,16 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             title="Status"
             flush
             action={
-              <LeadStatusChangeDropdown
+              <LeadStatusTransitionController
                 submissionId={submission.id}
-                travelerName={firstName}
+                travelerFirstName={firstName}
                 currentStatus={currentStatus}
+                activePlanState={paymentPlanBundle?.activePlan ? "active" : "none"}
                 triggerClassName={buttonVariants({ variant: "dark", size: "sm" })}
                 triggerAriaLabel="Mudar status"
                 triggerContent="Mudar status"
                 align="end"
                 onComplete={refetch}
-                onBeforeChange={handleBeforeChange}
               />
             }
           >
@@ -289,14 +237,6 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             totalCents={totalCents}
             onCreatePlan={handleCreatePlan}
           />
-
-          {pendingExit && (
-            <RevenueExitConfirmDialog
-              onCancel={() => setPendingExit(null)}
-              onConfirm={confirmRevenueExit}
-              saving={saving}
-            />
-          )}
 
           <ContactSection
             email={submission.travelers.email}

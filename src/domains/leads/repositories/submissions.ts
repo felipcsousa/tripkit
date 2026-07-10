@@ -129,11 +129,14 @@ export async function selectSubmissionsForTraveler(
 /**
  * Minimal projection used by action callers that only need the
  * traveler + trip + agency context to fan out cache invalidation
- * (trip-scoped path revalidation + traveler-scoped tag revalidation).
+ * (trip-scoped path revalidation + traveler-scoped tag revalidation),
+ * and by the single-lead status transition safety net that needs
+ * `status` + `agency_id` before leaving a revenue stage.
  */
 export interface SubmissionContext {
   traveler_id: string
   trip_group_id: string
+  status: string
   trip_groups: { agency_id: string }
 }
 
@@ -143,7 +146,7 @@ export async function selectSubmissionContext(
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_submissions")
-    .select("traveler_id, trip_group_id, trip_groups(agency_id)")
+    .select("traveler_id, trip_group_id, status, trip_groups(agency_id)")
     .eq("id", submissionId)
     .single()
   if (error) throw error

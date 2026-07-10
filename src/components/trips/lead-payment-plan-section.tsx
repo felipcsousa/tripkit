@@ -9,6 +9,7 @@ import type {
 } from "@/domains/payments"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { InsightCallout } from "@/components/ui/insight-callout"
 import { Panel } from "@/components/ui/panel"
 import { PaymentPlanForm } from "@/components/payments/payment-plan-form"
 import { isRevenueStatus } from "@/domains/leads"
@@ -254,35 +255,49 @@ function NoPlanPanel({
     }
   }
 
-  return (
-    <Panel title="Ganho sem plano" flush={flush}>
-      {showForm ? (
+  if (showForm) {
+    return (
+      <Panel title="Plano de pagamento" flush={flush}>
         <PaymentPlanForm
           totalCents={totalCents}
           onSubmit={handleSubmit}
           onCancel={() => setShowForm(false)}
           isSubmitting={submitting}
         />
-      ) : (
-        <div className="flex flex-col gap-3">
-          {canCreatePlan && (
-            <div>
-              <Button
-                data-testid="lead-payment-plan-cta-create"
-                size="sm"
-                onClick={() => setShowForm(true)}
-                className="min-h-11 md:min-h-9"
-              >
-                Criar plano
-              </Button>
-            </div>
-          )}
-          <p className="text-sm text-muted-foreground">
-            Crie o plano para acompanhar vencimentos e baixas.
-          </p>
-        </div>
-      )}
-    </Panel>
+      </Panel>
+    )
+  }
+
+  return (
+    <InsightCallout
+      label="Atenção"
+      headline={
+        totalCents > 0 ? (
+          <>
+            Ganho sem plano ·{" "}
+            <span className="font-mono tabular-nums">
+              {formatBRLFromCents(totalCents)}
+            </span>
+          </>
+        ) : (
+          "Ganho sem plano"
+        )
+      }
+      action={
+        canCreatePlan ? (
+          <Button
+            data-testid="lead-payment-plan-cta-create"
+            size="sm"
+            onClick={() => setShowForm(true)}
+            className="min-h-11 md:min-h-9"
+          >
+            Criar plano
+          </Button>
+        ) : undefined
+      }
+    >
+      Crie o plano para acompanhar vencimentos e baixas.
+    </InsightCallout>
   )
 }
 

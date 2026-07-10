@@ -10,26 +10,27 @@ const { bulkActionMock, showSuccessMock, showErrorMock, refreshMock } = vi.hoist
   refreshMock: vi.fn(),
 }))
 
-type TerminalTransitionSheetProps = {
+type TerminalTransitionConfirmProps = {
   open: boolean
   targetStatus: "won" | "lost"
   subjectLabel: string
-  onOpenChange: (open: boolean) => void
+  busy?: boolean
+  onCancel: () => void
   onConfirm: (metadata: import("@/domains/leads").TerminalTransitionMetadata) => void | Promise<void>
 }
 
-let terminalSheetProps: TerminalTransitionSheetProps | null = null
-const terminalSheetMock = vi.fn((props: TerminalTransitionSheetProps) => {
-  terminalSheetProps = props
-  return props.open ? <div data-testid="terminal-transition-sheet" /> : null
+let terminalConfirmProps: TerminalTransitionConfirmProps | null = null
+const terminalConfirmMock = vi.fn((props: TerminalTransitionConfirmProps) => {
+  terminalConfirmProps = props
+  return props.open ? <div data-testid="terminal-transition-confirm" /> : null
 })
 
 vi.mock("@/domains/leads/actions", () => ({
   bulkUpdateSubmissionStatusAction: (...args: unknown[]) => bulkActionMock(...args),
 }))
 
-vi.mock("@/components/leads/terminal-transition-confirmation-sheet", () => ({
-  TerminalTransitionConfirmationSheet: (props: TerminalTransitionSheetProps) => terminalSheetMock(props),
+vi.mock("@/components/leads/terminal-transition-confirm", () => ({
+  TerminalTransitionConfirm: (props: TerminalTransitionConfirmProps) => terminalConfirmMock(props),
 }))
 
 vi.mock("@/lib/feedback", () => ({
@@ -66,8 +67,8 @@ beforeEach(() => {
   showSuccessMock.mockReset()
   showErrorMock.mockReset()
   refreshMock.mockReset()
-  terminalSheetMock.mockReset()
-  terminalSheetProps = null
+  terminalConfirmMock.mockReset()
+  terminalConfirmProps = null
   bulkActionMock.mockResolvedValue(okResult())
 })
 afterEach(() => cleanup())
@@ -139,19 +140,19 @@ describe("<SubmissionsBulkActionBar />", () => {
     expect(onClear).not.toHaveBeenCalled()
   })
 
-  it("clicar em 'Marcar como Ganho' abre o shared sheet direto e confirma com metadata tipada", async () => {
+  it("clicar em 'Marcar como Ganho' abre o TerminalTransitionConfirm e confirma com metadata tipada", async () => {
     renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
     await waitFor(() => {
-      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
-      expect(terminalSheetProps).toMatchObject({
+      expect(screen.getByTestId("terminal-transition-confirm")).toBeInTheDocument()
+      expect(terminalConfirmProps).toMatchObject({
         open: true,
         targetStatus: "won",
         subjectLabel: "1 lead selecionado",
       })
     })
     await act(async () => {
-      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
+      await terminalConfirmProps!.onConfirm({ closed_value_cents: 150000 })
     })
     await waitFor(() => {
       expect(bulkActionMock).toHaveBeenCalledWith(["s1"], "won", "tg-1", {
@@ -160,37 +161,37 @@ describe("<SubmissionsBulkActionBar />", () => {
     })
   })
 
-  it("clicar em 'Marcar como Perdido' abre o shared sheet direto e mantém a seleção em erro", async () => {
+  it("clicar em 'Marcar como Perdido' abre o TerminalTransitionConfirm e mantém a seleção em erro", async () => {
     bulkActionMock.mockResolvedValueOnce({ ok: false as const, error: "Falha ao atualizar." })
     const { onClear } = renderBar({ selectedCount: 2, submissionIds: ["s1", "s2"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
     await waitFor(() => {
-      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
-      expect(terminalSheetProps).toMatchObject({
+      expect(screen.getByTestId("terminal-transition-confirm")).toBeInTheDocument()
+      expect(terminalConfirmProps).toMatchObject({
         open: true,
         targetStatus: "lost",
         subjectLabel: "2 leads selecionados",
       })
     })
     await act(async () => {
-      await terminalSheetProps!.onConfirm({ loss_reason: "price" })
+      await terminalConfirmProps!.onConfirm({ loss_reason: "price" })
     })
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith("Falha ao atualizar."))
     expect(onClear).not.toHaveBeenCalled()
   })
 
-  it("confirmar Lost via shared sheet dispara a action para selectedCount > 1", async () => {
+  it("confirmar Lost via TerminalTransitionConfirm dispara a action para selectedCount > 1", async () => {
     renderBar({ selectedCount: 3, submissionIds: ["s1", "s2", "s3"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como perdido/i }))
     await waitFor(() => {
-      expect(terminalSheetProps).toMatchObject({
+      expect(terminalConfirmProps).toMatchObject({
         open: true,
         targetStatus: "lost",
         subjectLabel: "3 leads selecionados",
       })
     })
     await act(async () => {
-      await terminalSheetProps!.onConfirm({ loss_reason: "price" })
+      await terminalConfirmProps!.onConfirm({ loss_reason: "price" })
     })
     await waitFor(() => {
       expect(bulkActionMock).toHaveBeenCalledWith(["s1", "s2", "s3"], "lost", "tg-1", {
@@ -227,10 +228,13 @@ describe("<SubmissionsBulkActionBar />", () => {
       expect(segmentedButtons[1]).toHaveTextContent(/negociação/i)
     })
 
-    it("Ganho no bulk bar usa success (verde)", () => {
+    it("Ganho no bulk bar usa dark (react CTA), nunca success", () => {
+      // Success Rule (docs/design.md): green is for async toasts only.
+      // Marcar como Ganho is a react CTA → variant="dark".
       renderBar({ selectedCount: 3 })
       const btn = screen.getByRole("button", { name: /marcar como ganho/i })
-      expect(btn.className).toContain("bg-success")
+      expect(btn.className).toContain("bg-foreground")
+      expect(btn.className).not.toContain("bg-success")
     })
 
     it("Perdido no bulk bar usa destructive (vermelho)", () => {
@@ -288,26 +292,39 @@ describe("<SubmissionsBulkActionBar />", () => {
   it("reseta o estado do sub-form após sucesso no Won (não persiste valor stale)", async () => {
     renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    await waitFor(() => expect(terminalSheetProps).not.toBeNull())
+    await waitFor(() => expect(terminalConfirmProps).not.toBeNull())
     await act(async () => {
-      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
+      await terminalConfirmProps!.onConfirm({ closed_value_cents: 150000 })
     })
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalled())
-    expect(screen.queryByTestId("terminal-transition-sheet")).toBeNull()
+    expect(screen.queryByTestId("terminal-transition-confirm")).toBeNull()
   })
 
   it("desabilita o bar inteiro enquanto a ação terminal está pendente", async () => {
     bulkActionMock.mockImplementation(() => new Promise(() => {}))
     renderBar({ selectedCount: 1, submissionIds: ["s1"] })
     fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
-    await waitFor(() => expect(terminalSheetProps).not.toBeNull())
+    await waitFor(() => expect(terminalConfirmProps).not.toBeNull())
     await act(async () => {
-      void terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
+      void terminalConfirmProps!.onConfirm({ closed_value_cents: 150000 })
     })
     await waitFor(() => {
       const allButtons = screen.getAllByRole("button")
       expect(allButtons.length).toBeGreaterThan(1)
       allButtons.forEach((b) => expect(b).toBeDisabled())
+    })
+  })
+
+  it("onCancel do TerminalTransitionConfirm fecha o confirm (setTerminalTarget null)", async () => {
+    renderBar({ selectedCount: 1, submissionIds: ["s1"] })
+    fireEvent.click(screen.getByRole("button", { name: /marcar como ganho/i }))
+    await waitFor(() => expect(terminalConfirmProps).not.toBeNull())
+    expect(screen.getByTestId("terminal-transition-confirm")).toBeInTheDocument()
+    act(() => {
+      terminalConfirmProps!.onCancel()
+    })
+    await waitFor(() => {
+      expect(screen.queryByTestId("terminal-transition-confirm")).toBeNull()
     })
   })
 })

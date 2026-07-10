@@ -363,7 +363,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     expect(screen.getByRole("button", { name: /cancelar/i })).toBeInTheDocument()
   })
 
-  it("updates the status then archives the plan when the user confirms", async () => {
+  it("submits a single status action with confirmArchive when the user confirms exit", async () => {
     renderWonWithPlan()
     const user = userEvent.setup()
 
@@ -376,7 +376,6 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
-    archivePlanMock.mockResolvedValue({ ok: true, data: undefined })
     mockUpdate.mockResolvedValue({ ok: true, data: undefined })
 
     await user.click(screen.getByRole("button", { name: /confirmar/i }))
@@ -384,20 +383,16 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     await waitFor(() => {
       expect(mockUpdate).toHaveBeenCalledTimes(1)
     })
-    await waitFor(() => {
-      expect(archivePlanMock).toHaveBeenCalledWith({ submissionId: "s-won" })
-    })
-    // Pin call order: the status update runs FIRST so a successful
-    // transition cannot leave the plan archived while the lead is
-    // still in "won" (the receivables KPI would double-count the
-    // installments). If the order ever flips, this test must turn
-    // red.
-    expect(mockUpdate.mock.invocationCallOrder[0]).toBeLessThan(
-      archivePlanMock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
-    )
+    // Archive is server-owned inside updateSubmissionStatusAction — the
+    // drawer must not call the client archive action.
+    expect(archivePlanMock).not.toHaveBeenCalled()
+    const fd = mockUpdate.mock.calls[0]![1] as FormData
+    expect(fd.get("toStatus")).toBe("negotiating")
+    expect(fd.get("confirmArchive")).toBe("1")
+    expect(showSuccessMock).toHaveBeenCalled()
   })
 
-  it("surfaces the archive error via showError when the archive RPC fails after a successful transition", async () => {
+  it("surfaces the server archive failure via showError without a success toast", async () => {
     renderWonWithPlan()
     const user = userEvent.setup()
 
@@ -410,22 +405,21 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
     await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
 
-    archivePlanMock.mockResolvedValueOnce({
+    mockUpdate.mockResolvedValueOnce({
       ok: false,
-      error: "Não foi possível arquivar o plano.",
+      error: "Não foi possível arquivar o plano de pagamento.",
     })
-    mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
 
     await user.click(screen.getByRole("button", { name: /confirmar/i }))
 
     await waitFor(() => {
       expect(showErrorMock).toHaveBeenCalledWith(
-        "Não foi possível arquivar o plano.",
+        "Não foi possível arquivar o plano de pagamento.",
       )
     })
-    // Transition still ran; the archive may have failed but the UI
-    // shouldn't block the user from continuing.
+    expect(showSuccessMock).not.toHaveBeenCalled()
     expect(mockUpdate).toHaveBeenCalledTimes(1)
+    expect(archivePlanMock).not.toHaveBeenCalled()
   })
 
   it("does nothing (keeps the status) when the user cancels the exit confirmation", async () => {

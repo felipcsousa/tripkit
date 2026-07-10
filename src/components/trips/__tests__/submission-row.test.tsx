@@ -1,48 +1,36 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, cleanup, waitFor, act } from "@testing-library/react"
+import { render, screen, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ComponentProps } from "react"
+import type { LeadStatusTransitionController } from "@/components/leads/lead-status-transition-controller"
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
-  terminalSheetMock.mockReset()
-  terminalSheetProps = null
+  controllerMock.mockReset()
+  controllerProps = null
 })
 
-const { updateAction, showErrorMock, showSuccessMock, refreshMock } = vi.hoisted(() => ({
-  updateAction: vi.fn(),
-  showErrorMock: vi.fn(),
-  showSuccessMock: vi.fn(),
+const { refreshMock } = vi.hoisted(() => ({
   refreshMock: vi.fn(),
 }))
 
-type TerminalTransitionSheetProps = {
-  open: boolean
-  targetStatus: "won" | "lost"
-  subjectLabel: string
-  onOpenChange: (open: boolean) => void
-  onConfirm: (metadata: import("@/domains/leads").TerminalTransitionMetadata) => void | Promise<void>
-}
+type ControllerProps = ComponentProps<typeof LeadStatusTransitionController>
 
-let terminalSheetProps: TerminalTransitionSheetProps | null = null
-const terminalSheetMock = vi.fn((props: TerminalTransitionSheetProps) => {
-  terminalSheetProps = props
-  return props.open ? <div data-testid="terminal-transition-sheet" /> : null
+let controllerProps: ControllerProps | null = null
+const controllerMock = vi.fn((props: ControllerProps) => {
+  controllerProps = props
+  return (
+    <button type="button" aria-label={props.triggerAriaLabel} className={props.triggerClassName}>
+      {props.triggerContent}
+    </button>
+  )
 })
 
-vi.mock("@/domains/leads/actions", () => ({
-  updateSubmissionStatusAction: (...args: unknown[]) => updateAction(...args),
-}))
-
-vi.mock("@/components/leads/terminal-transition-confirmation-sheet", () => ({
-  TerminalTransitionConfirmationSheet: (props: TerminalTransitionSheetProps) => terminalSheetMock(props),
-}))
-
-vi.mock("@/lib/feedback", () => ({
-  showError: (...args: unknown[]) => showErrorMock(...args),
-  showSuccess: (...args: unknown[]) => showSuccessMock(...args),
+vi.mock("@/components/leads/lead-status-transition-controller", () => ({
+  LeadStatusTransitionController: (props: ControllerProps) => controllerMock(props),
 }))
 
 vi.mock("next/navigation", () => ({
@@ -111,38 +99,23 @@ describe("SubmissionRow", () => {
     expect(detail.className).toMatch(/font-mono/)
   })
 
-  it("refreshes the router when the action returns { ok: true }", async () => {
-    updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
-    const user = userEvent.setup()
+  it("wires LeadStatusTransitionController with locked list props", () => {
     render(
       <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
-    await waitFor(() => {
-      expect(refreshMock).toHaveBeenCalledTimes(1)
+    expect(controllerMock).toHaveBeenCalled()
+    expect(controllerProps).toMatchObject({
+      submissionId: "sub-1",
+      travelerFirstName: "Maria",
+      currentStatus: "new",
+      activePlanState: "unknown",
+      triggerAriaLabel: "Mais ações",
     })
-    expect(showErrorMock).not.toHaveBeenCalled()
+    expect(controllerProps?.triggerClassName).toMatch(/min-h-11/)
+    expect(controllerProps?.onComplete).toEqual(expect.any(Function))
   })
 
-  it("surfaces a localized error via showError and does NOT refresh the router when the action returns { ok: false }", async () => {
-    updateAction.mockResolvedValueOnce({
-      ok: false,
-      error: "Não foi possível atualizar o status.",
-    })
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
-    await waitFor(() => {
-      expect(showErrorMock).toHaveBeenCalledWith("Não foi possível atualizar o status.")
-    })
-    expect(refreshMock).not.toHaveBeenCalled()
-  })
-
-  it("shows the inline status-change menu for won leads", () => {
+  it("shows the status-transition trigger for won leads", () => {
     render(
       <SubmissionRow
         submission={{ ...baseSubmission, status: "won" }}
@@ -150,137 +123,18 @@ describe("SubmissionRow", () => {
       />,
     )
     expect(screen.getByRole("button", { name: /mais ações/i })).toBeInTheDocument()
-  })
-
-  it("dropdown omite o status atual (não inclui 'Mover para X' para o stage corrente)", async () => {
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "new" }}
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    // current is 'new' → no "Mover para Novo" item
-    expect(screen.queryByRole("menuitem", { name: /mover para novo/i })).not.toBeInTheDocument()
-    // other stages still present
-    expect(await screen.findByRole("menuitem", { name: /mover para contactado/i })).toBeInTheDocument()
-    expect(await screen.findByRole("menuitem", { name: /mover para ganho/i })).toBeInTheDocument()
-    expect(await screen.findByRole("menuitem", { name: /mover para perdido/i })).toBeInTheDocument()
-  })
-
-  it("dropdown terminal 'Mover para Perdido' abre o shared sheet e confirma com loss_reason", async () => {
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "contacted" }}
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para perdido/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
-      expect(terminalSheetProps).toMatchObject({
-        open: true,
-        targetStatus: "lost",
-        subjectLabel: "Maria Silva",
-      })
-    })
-    await act(async () => {
-      await terminalSheetProps!.onConfirm({ loss_reason: "price" })
-    })
-    await waitFor(() => {
-      const fd = updateAction.mock.calls[0][1] as FormData
-      expect(fd.get("toStatus")).toBe("lost")
-      expect(JSON.parse(fd.get("metadata") as string)).toEqual({ loss_reason: "price" })
+    expect(controllerProps).toMatchObject({
+      currentStatus: "won",
+      activePlanState: "unknown",
     })
   })
 
-  it("dropdown terminal 'Mover para Ganho' abre o shared sheet e confirma com closed_value_cents", async () => {
-    const user = userEvent.setup()
+  it("refreshes the router when the controller completes", async () => {
     render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "negotiating" }}
-        onOpen={() => {}}
-      />,
+      <SubmissionRow submission={baseSubmission} onOpen={() => {}} />,
     )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para ganho/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
-      expect(terminalSheetProps).toMatchObject({
-        open: true,
-        targetStatus: "won",
-        subjectLabel: "Maria Silva",
-      })
-    })
-    await act(async () => {
-      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
-    })
-    await waitFor(() => {
-      const fd = updateAction.mock.calls[0][1] as FormData
-      expect(fd.get("toStatus")).toBe("won")
-      expect(JSON.parse(fd.get("metadata") as string)).toEqual({ closed_value_cents: 150000 })
-    })
-  })
-
-  it("regression: FormData enviado para updateSubmissionStatusAction inclui chave `metadata` com JSON válido para won", async () => {
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "negotiating" }}
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para ganho/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId("terminal-transition-sheet")).toBeInTheDocument()
-    })
-    await act(async () => {
-      await terminalSheetProps!.onConfirm({ closed_value_cents: 150000 })
-    })
-    await waitFor(() => {
-      expect(updateAction).toHaveBeenCalledWith("sub-1", expect.any(FormData))
-    })
-    const fd = updateAction.mock.calls[0][1] as FormData
-    expect(fd.has("metadata")).toBe(true)
-    const parsed = JSON.parse(fd.get("metadata") as string)
-    expect(parsed).toEqual({ closed_value_cents: 150000 })
-  })
-
-  it("dropdown 'Mover para Contactado' (não-terminal) dispara a action diretamente", async () => {
-    updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "new" }}
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para contactado/i }))
-    // Non-terminal: fires immediately, no dialog
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
-    await waitFor(() => expect(updateAction).toHaveBeenCalledWith("sub-1", expect.any(FormData)))
-  })
-
-  it("fechar o shared sheet sem confirmar não dispara a action", async () => {
-    updateAction.mockResolvedValueOnce({ ok: true, data: undefined })
-    const user = userEvent.setup()
-    render(
-      <SubmissionRow
-        submission={{ ...baseSubmission, status: "contacted" }}
-        onOpen={() => {}}
-      />,
-    )
-    await user.click(screen.getByRole("button", { name: /mais ações/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para perdido/i }))
-    await waitFor(() => expect(terminalSheetProps).not.toBeNull())
-    terminalSheetProps!.onOpenChange(false)
-    expect(updateAction).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByTestId("terminal-transition-sheet")).toBeNull())
+    await controllerProps!.onComplete?.()
+    expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
   it("applies a soft terracota tint WITHOUT a side-stripe for lost leads", () => {

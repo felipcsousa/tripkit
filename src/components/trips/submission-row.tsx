@@ -1,21 +1,11 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useState } from "react"
 import { MoreHorizontal, MessageCircle } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { TerminalTransitionConfirmationSheet } from "@/components/leads/terminal-transition-confirmation-sheet"
-import { statusLabel, type SubmissionWithTraveler, type LeadStageKey, type TerminalTransitionMetadata } from "@/domains/leads"
+import { LeadStatusTransitionController } from "@/components/leads/lead-status-transition-controller"
+import { type SubmissionWithTraveler } from "@/domains/leads"
 import { SubmissionStatusBadge } from "@/components/leads/submission-status-badge"
-import { updateSubmissionStatusAction } from "@/domains/leads/actions"
-import { isActionError } from "@/domains/_shared/action-result"
-import { showError, showSuccess } from "@/lib/feedback"
 import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { formatDateTime } from "@/lib/format"
 import { actionListRowClassName } from "@/components/ui/directory-table"
@@ -27,11 +17,6 @@ interface Props {
   selected?: boolean
   onToggleSelect?: (id: string) => void
 }
-
-// Drop the current status from the dropdown — the badge on the row
-// already communicates it. Reduces noise; the operator doesn't have to
-// scan past a disabled "Mover para X" item.
-const DROPDOWN_TRANSITIONS: LeadStageKey[] = ["new", "contacted", "negotiating", "won", "lost"]
 
 export function SubmissionRow({ submission, onOpen, selected = false, onToggleSelect }: Props) {
   const router = useRouter()
@@ -46,35 +31,6 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
   const isLost = status === "lost"
   const isWon = status === "won"
   const emphasizeName = isLost || status === "new"
-
-  const [pendingConfirm, setPendingConfirm] = useState<"won" | "lost" | null>(null)
-
-  async function handleStatusChange(toStatus: LeadStageKey, metadata: Record<string, unknown>) {
-    const fd = new FormData()
-    fd.set("toStatus", toStatus)
-    fd.set("metadata", JSON.stringify(metadata))
-    const result = await updateSubmissionStatusAction(submission.id, fd)
-    if (isActionError(result)) {
-      showError(result.error)
-      return
-    }
-    showSuccess(`${t.full_name.split(" ")[0] ?? t.full_name} movido para ${statusLabel(toStatus)}`)
-    setPendingConfirm(null)
-    router.refresh()
-  }
-
-  function onMenuItemClick(target: LeadStageKey) {
-    if (target === "won" || target === "lost") {
-      setPendingConfirm(target)
-      return
-    }
-    void handleStatusChange(target, {})
-  }
-
-  function confirmPending(metadata: TerminalTransitionMetadata) {
-    if (!pendingConfirm) return Promise.resolve()
-    return handleStatusChange(pendingConfirm, metadata)
-  }
 
   return (
     <div
@@ -133,36 +89,19 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
       >
         <MessageCircle className="size-4" />
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "icon-lg" }),
-            "min-h-11 min-w-11 md:min-h-9 md:min-w-9",
-          )}
-          aria-label="Mais ações"
-        >
-          <MoreHorizontal className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {DROPDOWN_TRANSITIONS.filter((stage) => stage !== status).map((stage) => (
-            <DropdownMenuItem key={stage} onClick={() => onMenuItemClick(stage)}>
-              Mover para {statusLabel(stage)}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {pendingConfirm && (
-        <TerminalTransitionConfirmationSheet
-          open
-          targetStatus={pendingConfirm}
-          subjectLabel={t.full_name}
-          onOpenChange={(open) => {
-            if (!open) setPendingConfirm(null)
-          }}
-          onConfirm={confirmPending}
-        />
-      )}
+      <LeadStatusTransitionController
+        submissionId={submission.id}
+        travelerFirstName={t.full_name.split(" ")[0] ?? t.full_name}
+        currentStatus={status}
+        activePlanState="unknown"
+        triggerClassName={cn(
+          buttonVariants({ variant: "ghost", size: "icon-lg" }),
+          "min-h-11 min-w-11 md:min-h-9 md:min-w-9",
+        )}
+        triggerAriaLabel="Mais ações"
+        triggerContent={<MoreHorizontal className="size-4" />}
+        onComplete={() => router.refresh()}
+      />
     </div>
   )
 }

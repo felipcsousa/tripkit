@@ -70,7 +70,7 @@ export function LeadDrawerStatusStepper({ currentStatus, statusSince }: Props) {
                 {statusLabel(stage)}
               </span>
               {current && statusSince && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
+                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                   {formatRelativeTime(statusSince)}
                 </span>
               )}
@@ -97,7 +97,7 @@ export function LeadDrawerStatusStepper({ currentStatus, statusSince }: Props) {
                 <span className="text-xs font-medium leading-none">{statusLabel(stage)}</span>
               </div>
               {current && statusSince && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
+                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                   {formatRelativeTime(statusSince)}
                 </span>
               )}

@@ -6,6 +6,8 @@ const {
   invalidateCustomerAffectedPathsMock,
   AgencyRoleErrorMock,
   transitionLeadToWonWithPaymentPlanMock,
+  assertNoActivePlansMock,
+  archiveActivePlanMock,
 } = vi.hoisted(() => {
   class AgencyRoleErrorMockLocal extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
@@ -21,6 +23,8 @@ const {
     invalidateCustomerAffectedPathsMock: vi.fn(),
     AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
     transitionLeadToWonWithPaymentPlanMock: vi.fn(),
+    assertNoActivePlansMock: vi.fn(),
+    archiveActivePlanMock: vi.fn(),
   }
 })
 
@@ -46,14 +50,60 @@ vi.mock("@/domains/_shared/cache-tags", () => ({
   invalidateCustomerAffectedPaths: (...args: unknown[]) =>
     invalidateCustomerAffectedPathsMock(...args),
 }))
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
+vi.mock("@/domains/payments/services/active-plan-guard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/domains/payments/services/active-plan-guard")>()
+  return {
+    ...actual,
+    assertNoPaymentPlansBlockStatusChange: (...args: unknown[]) =>
+      assertNoActivePlansMock(...args),
+  }
+})
+vi.mock("@/domains/payments/repositories/payment-plans", () => ({
+  archiveActivePaymentPlanForSubmission: (...args: unknown[]) =>
+    archiveActivePlanMock(...args),
+}))
 
 import * as submissionSchemas from "../schemas/submission"
 import { updateSubmissionStatusAction } from "../actions"
+import { ActivePaymentPlansBlockStatusChangeError } from "@/domains/payments/services/active-plan-guard"
+
+const SUBMISSION_ID = "00000000-0000-4000-8000-000000000001"
+const AGENCY_ID = "a-1"
+
+function mockSubmissionContext(status: string, agencyId = AGENCY_ID) {
+  mockFrom.mockImplementation((table: string) => {
+    if (table === "trip_submissions") {
+      return {
+        select: () => ({
+          eq: () => ({
+            single: () =>
+              Promise.resolve({
+                data: {
+                  status,
+                  traveler_id: "trav-1",
+                  trip_group_id: "t-1",
+                  trip_groups: { agency_id: agencyId },
+                },
+                error: null,
+              }),
+          }),
+        }),
+      }
+    }
+    return {}
+  })
+}
 
 describe("updateSubmissionStatusAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockRpc.mockResolvedValue({ error: null })
+    assertNoActivePlansMock.mockResolvedValue(undefined)
+    archiveActivePlanMock.mockResolvedValue(undefined)
     mockFrom.mockImplementation((table: string) => {
       if (table === "trip_submissions") {
         return {
@@ -61,7 +111,11 @@ describe("updateSubmissionStatusAction", () => {
             eq: () => ({
               single: () =>
                 Promise.resolve({
-                  data: { trip_group_id: "t-1", trip_groups: { agency_id: "a-1" } },
+                  data: {
+                    status: "new",
+                    trip_group_id: "t-1",
+                    trip_groups: { agency_id: "a-1" },
+                  },
                   error: null,
                 }),
             }),
@@ -418,5 +472,108 @@ describe("updateSubmissionStatusAction", () => {
       expect.anything()
     )
     spy.mockRestore()
+  })
+
+  it("blocks leave-won when active plan and no confirmArchive", async () => {
+    mockSubmissionContext("won")
+    assertNoActivePlansMock.mockRejectedValueOnce(
+      new ActivePaymentPlansBlockStatusChangeError(new Set([SUBMISSION_ID])),
+    )
+
+    const fd = new FormData()
+    fd.set("toStatus", "negotiating")
+    fd.set("metadata", JSON.stringify({}))
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/plano ativo/i),
+    })
+    expect(assertNoActivePlansMock).toHaveBeenCalledWith({
+      submissionIds: [SUBMISSION_ID],
+      agencyId: AGENCY_ID,
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it("allows leave-won when active plan and confirmArchive=1 and archives server-side", async () => {
+    mockSubmissionContext("won")
+
+    const fd = new FormData()
+    fd.set("toStatus", "negotiating")
+    fd.set("metadata", JSON.stringify({}))
+    fd.set("confirmArchive", "1")
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(assertNoActivePlansMock).not.toHaveBeenCalled()
+    expect(mockRpc).toHaveBeenCalledWith("transition_submission_status", {
+      p_submission_id: SUBMISSION_ID,
+      p_to_status: "negotiating",
+      p_metadata: {},
+    })
+    expect(archiveActivePlanMock).toHaveBeenCalledWith({
+      submissionId: SUBMISSION_ID,
+      agencyId: AGENCY_ID,
+    })
+    const transitionOrder = mockRpc.mock.invocationCallOrder[0]!
+    const archiveOrder = archiveActivePlanMock.mock.invocationCallOrder[0]!
+    expect(archiveOrder).toBeGreaterThan(transitionOrder)
+  })
+
+  it("returns ARCHIVE_PLAN_FAILED when confirmArchive archive throws after transition", async () => {
+    mockSubmissionContext("won")
+    archiveActivePlanMock.mockRejectedValueOnce(new Error("rpc boom"))
+
+    const fd = new FormData()
+    fd.set("toStatus", "negotiating")
+    fd.set("metadata", JSON.stringify({}))
+    fd.set("confirmArchive", "1")
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/arquivar o plano/i),
+    })
+    expect(mockRpc).toHaveBeenCalled()
+    expect(archiveActivePlanMock).toHaveBeenCalled()
+  })
+
+  it("allows leave-won without confirmArchive when no active plan", async () => {
+    mockSubmissionContext("won")
+    assertNoActivePlansMock.mockResolvedValueOnce(undefined)
+
+    const fd = new FormData()
+    fd.set("toStatus", "negotiating")
+    fd.set("metadata", JSON.stringify({}))
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(assertNoActivePlansMock).toHaveBeenCalledWith({
+      submissionIds: [SUBMISSION_ID],
+      agencyId: AGENCY_ID,
+    })
+    expect(mockRpc).toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.objectContaining({ p_to_status: "negotiating" }),
+    )
+  })
+
+  it("does not run the active-plan exit guard for non-revenue current status", async () => {
+    mockSubmissionContext("contacted")
+
+    const fd = new FormData()
+    fd.set("toStatus", "negotiating")
+    fd.set("metadata", JSON.stringify({}))
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(assertNoActivePlansMock).not.toHaveBeenCalled()
+    expect(mockRpc).toHaveBeenCalled()
   })
 })

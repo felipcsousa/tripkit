@@ -34,7 +34,22 @@ describe("LeadDrawerStatusStepper", () => {
         statusSince={new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()}
       />
     )
-    expect(screen.getByText(/há 5 dias/i)).toBeInTheDocument()
+    const time = screen.getByText(/há 5 dias/i)
+    expect(time).toBeInTheDocument()
+    expect(time.className).toMatch(/font-mono/)
+    expect(time.className).toMatch(/tabular-nums/)
+  })
+
+  it("shows mono tabular relative time under terminal won stage", () => {
+    render(
+      <LeadDrawerStatusStepper
+        currentStatus="won"
+        statusSince={new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()}
+      />
+    )
+    const time = screen.getByText(/há 5 dias/i)
+    expect(time.className).toMatch(/font-mono/)
+    expect(time.className).toMatch(/tabular-nums/)
   })
 
   it("does not show time when statusSince is not provided", () => {

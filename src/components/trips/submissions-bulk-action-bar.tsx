@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { TerminalTransitionConfirmationSheet } from "@/components/leads/terminal-transition-confirmation-sheet"
+import { TerminalTransitionConfirm } from "@/components/leads/terminal-transition-confirm"
 import { bulkUpdateSubmissionStatusAction } from "@/domains/leads/actions"
 import { isActionError } from "@/domains/_shared/action-result"
 import {
@@ -118,7 +118,7 @@ export function SubmissionsBulkActionBar({
 
         <Button
           type="button"
-          variant="success"
+          variant="dark"
           onClick={() => submit("won")}
           disabled={disabledByBusy}
           aria-busy={disabledByBusy || undefined}
@@ -139,17 +139,16 @@ export function SubmissionsBulkActionBar({
         </Button>
       </div>
 
-      {terminalTarget && (
-        <TerminalTransitionConfirmationSheet
+      {terminalTarget ? (
+        <TerminalTransitionConfirm
           open
           targetStatus={terminalTarget}
           subjectLabel={terminalSubjectLabel}
-          onOpenChange={(open) => {
-            if (!open) setTerminalTarget(null)
-          }}
+          busy={busyStatus !== null}
+          onCancel={() => setTerminalTarget(null)}
           onConfirm={handleTerminalConfirm}
         />
-      )}
+      ) : null}
     </>
   )
 }

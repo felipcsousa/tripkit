@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { invalidateCustomerAffectedPaths } from "@/domains/_shared/cache-tags"
 import { emitBulkMetric } from "@/domains/leads/metrics"
 import { ZodError } from "zod"
@@ -56,6 +57,7 @@ import {
   assertNoPaymentPlansBlockStatusChange,
   ActivePaymentPlansBlockStatusChangeError,
 } from "@/domains/payments/services/active-plan-guard"
+import { archiveActivePaymentPlanForSubmission } from "@/domains/payments/repositories/payment-plans"
 import { parsePaymentPlanField } from "@/domains/payments/services/payment-plan-fields"
 import { transitionLeadToWonWithPaymentPlan } from "./services/transition-to-won"
 import { createPaymentPlanSchema } from "@/domains/payments/schemas/payment-plan"
@@ -77,6 +79,9 @@ const ERRORS = {
   BULK_HISTORY_FAILED: "Não foi possível registrar todas as alterações.",
   BULK_ACTIVE_PLAN_BLOCKED:
     "Alguns leads têm planos ativos. Atualize esses leads individualmente.",
+  ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM:
+    "Este lead tem plano ativo. Abra o lead e confirme a saída de Ganho.",
+  ARCHIVE_PLAN_FAILED: "Não foi possível arquivar o plano de pagamento.",
   SUBMISSION_NOT_FOUND: "Esta submissão não foi encontrada.",
   SUBMISSION_CROSS_AGENCY: "Esta submissão não pertence à sua agência.",
   NOTE_NOT_FOUND: "Esta nota não foi encontrada.",
@@ -315,6 +320,53 @@ async function invalidateSubmissionPath(submissionId: string) {
   }
 }
 
+/**
+ * Leaving revenue with an active plan must not orphan the plan.
+ * - Without confirmArchive: hard-block when any active plan exists.
+ * - With confirmArchive=1: allow the transition and archive server-side
+ *   after the status RPC (idempotent archive if no plan).
+ */
+async function enforceRevenueExitPolicy(input: {
+  submissionId: string
+  toStatus: string
+  confirmArchive: boolean
+}): Promise<
+  | { ok: true; archiveAfterTransition: null }
+  | { ok: true; archiveAfterTransition: { agencyId: string } }
+  | { ok: false; error: string }
+> {
+  if (isRevenueStatus(input.toStatus)) {
+    return { ok: true, archiveAfterTransition: null }
+  }
+
+  const ctx = await selectSubmissionContext(input.submissionId)
+  if (!ctx) {
+    return { ok: false, error: ERRORS.SUBMISSION_NOT_FOUND }
+  }
+  if (!isRevenueStatus(ctx.status)) {
+    return { ok: true, archiveAfterTransition: null }
+  }
+
+  const agencyId = ctx.trip_groups.agency_id
+
+  if (!input.confirmArchive) {
+    try {
+      await assertNoPaymentPlansBlockStatusChange({
+        submissionIds: [input.submissionId],
+        agencyId,
+      })
+    } catch (e) {
+      if (e instanceof ActivePaymentPlansBlockStatusChangeError) {
+        return { ok: false, error: ERRORS.ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM }
+      }
+      throw e
+    }
+    return { ok: true, archiveAfterTransition: null }
+  }
+
+  return { ok: true, archiveAfterTransition: { agencyId } }
+}
+
 export async function updateSubmissionStatusAction(
   submissionId: string,
   formData: FormData
@@ -348,6 +400,15 @@ export async function updateSubmissionStatusAction(
     }
 
     const userId = await getCurrentUserId()
+
+    const revenueExit = await enforceRevenueExitPolicy({
+      submissionId: parsed.submissionId,
+      toStatus: parsed.toStatus,
+      confirmArchive: formData.get("confirmArchive") === "1",
+    })
+    if (!revenueExit.ok) {
+      return { ok: false as const, error: revenueExit.error }
+    }
 
     // If transitioning to won with a payment plan payload, delegate
     // the atomic RPC to the orchestration helper and short-circuit.
@@ -432,6 +493,33 @@ export async function updateSubmissionStatusAction(
     if (rpcErr) {
       console.error("updateSubmissionStatusAction RPC failed:", rpcErr)
       return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+    }
+
+    // Server-owned archive: confirmArchive means "perform archive", not
+    // "trust the client to archive later". Idempotent when no active plan.
+    if (revenueExit.archiveAfterTransition) {
+      try {
+        await archiveActivePaymentPlanForSubmission({
+          submissionId: parsed.submissionId,
+          agencyId: revenueExit.archiveAfterTransition.agencyId,
+        })
+      } catch (archiveErr) {
+        console.error(
+          "updateSubmissionStatusAction archive after revenue exit failed:",
+          archiveErr,
+        )
+        return { ok: false as const, error: ERRORS.ARCHIVE_PLAN_FAILED }
+      }
+      // Cache soft-refresh after a successful archive; never fail the
+      // transition toast if revalidation throws in tests/edge runtimes.
+      try {
+        revalidatePath("/receivables")
+      } catch (revalErr) {
+        console.error(
+          "updateSubmissionStatusAction receivables revalidate failed:",
+          revalErr,
+        )
+      }
     }
 
     await invalidateSubmissionPath(parsed.submissionId)
