@@ -117,7 +117,7 @@ describe("createTripGroupAction", () => {
   it("returns error when price is empty or zero (preserves user-typed values)", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.createTripGroupDraft.mockRejectedValue(
-      new ZodError([{ path: ["pricePerPersonCents"], message: "Number must be greater than 0", code: "too_small", origin: "number", minimum: 1, inclusive: true } as never])
+      new ZodError([{ path: ["pricePerPersonCents"], message: "Informe um valor por pessoa maior que zero.", code: "too_small", origin: "number", minimum: 1, inclusive: true } as never])
     )
 
     const fd = makeFormData({
@@ -135,7 +135,7 @@ describe("createTripGroupAction", () => {
     expect(result?.values?.pricePerPerson).toBe("")
     // Service DTO key must map to form field name for CreateTripForm wiring.
     expect(result?.fieldErrors).toEqual({
-      pricePerPerson: "Number must be greater than 0",
+      pricePerPerson: "Informe um valor por pessoa maior que zero.",
     })
     expect(result?.fieldErrors).not.toHaveProperty("pricePerPersonCents")
   })
@@ -143,7 +143,7 @@ describe("createTripGroupAction", () => {
   it("preserves form values and returns validation error when schema fails", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.createTripGroupDraft.mockRejectedValue(
-      new ZodError([{ path: ["name"], message: "String must contain at least 2 character(s)", code: "too_small", origin: "string", minimum: 2, inclusive: true } as never])
+      new ZodError([{ path: ["name"], message: "Informe um nome com pelo menos 2 caracteres.", code: "too_small", origin: "string", minimum: 2, inclusive: true } as never])
     )
 
     const fd = makeFormData({
@@ -168,7 +168,7 @@ describe("createTripGroupAction", () => {
         pricePerPerson: "50,00",
       },
       fieldErrors: {
-        name: "String must contain at least 2 character(s)",
+        name: "Informe um nome com pelo menos 2 caracteres.",
       },
     })
   })

@@ -11,24 +11,24 @@ export const tripGroupStatusSchema = z.enum([
 export type TripGroupStatus = z.infer<typeof tripGroupStatusSchema>
 
 export const createTripGroupSchema = z.object({
-  name: z.string().min(2).max(120),
-  destination: z.string().min(2).max(120),
-  departureDate: z.coerce.date(),
-  returnDate: z.coerce.date(),
-  totalSpots: z.number().int().min(1).max(9999),
-  pricePerPersonCents: z.number().int().min(1),
+  name: z.string().min(2, { message: "Informe um nome com pelo menos 2 caracteres." }).max(120),
+  destination: z.string().min(2, { message: "Informe um destino com pelo menos 2 caracteres." }).max(120),
+  departureDate: z.coerce.date({ message: "Informe uma data de ida válida." }),
+  returnDate: z.coerce.date({ message: "Informe uma data de volta válida." }),
+  totalSpots: z.number().int().min(1, { message: "Informe pelo menos 1 vaga." }).max(9999),
+  pricePerPersonCents: z.number().int().min(1, { message: "Informe um valor por pessoa maior que zero." }),
 }).refine((d) => d.returnDate >= d.departureDate, {
-  message: "Data de volta deve ser depois da data de ida.",
+  message: "A volta precisa ser no mesmo dia ou depois da ida.",
   path: ["returnDate"],
 })
 
 export const updateTripGroupSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().min(2).max(120).optional(),
-  destination: z.string().min(2).max(120).optional(),
-  departureDate: z.coerce.date().optional(),
-  returnDate: z.coerce.date().optional(),
-  totalSpots: z.number().int().min(1).max(9999).optional(),
+  name: z.string().min(2, { message: "Informe um nome com pelo menos 2 caracteres." }).max(120).optional(),
+  destination: z.string().min(2, { message: "Informe um destino com pelo menos 2 caracteres." }).max(120).optional(),
+  departureDate: z.coerce.date({ message: "Informe uma data de ida válida." }).optional(),
+  returnDate: z.coerce.date({ message: "Informe uma data de volta válida." }).optional(),
+  totalSpots: z.number().int().min(1, { message: "Informe pelo menos 1 vaga." }).max(9999).optional(),
   // Pricing is optional on the form (operator can clear it), so the schema
   // allows 0 here. The form label omits the required asterisk — keep them
   // honest by accepting any non-negative integer.

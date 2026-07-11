@@ -40,3 +40,39 @@ Commits `b14d406..HEAD`:
 
 No verification fixes required. No verification commit.
 
+## Task 8 — PT-BR validation messages (2026-07-10)
+
+Dogfood of `/trips/new` (PR #65) confirmed inline field errors work but showed
+raw English Zod text (`Too small: expected string to have >=2 characters`,
+`Invalid input: expected date, received Date`, `Too small: expected number
+to be >=1`).
+
+Localized all `createTripGroupSchema` and `updateTripGroupSchema` field-level
+messages to PT-BR at the schema level via Zod 4 `{ message: "..." }` params.
+No business rules changed (min/max, required/optional, field names all
+unchanged). The `FIELD_ERROR_KEY_MAP` in `actions.ts` is untouched —
+`zodIssuesToFieldErrors` now passes through PT-BR messages directly.
+
+| SHA | Message |
+| --- | --- |
+| `32ffbaf` | fix: localize trip-group Zod validation messages to PT-BR |
+| `401c98a` | test: update mocked ZodError assertions to PT-BR in action and form tests |
+
+### Messages shipped
+
+- name: "Informe um nome com pelo menos 2 caracteres."
+- destination: "Informe um destino com pelo menos 2 caracteres."
+- departureDate: "Informe uma data de ida válida."
+- returnDate: "Informe uma data de volta válida."
+- totalSpots: "Informe pelo menos 1 vaga."
+- pricePerPersonCents: "Informe um valor por pessoa maior que zero."
+- date order (create): "Data de volta deve ser depois da data de ida." (unchanged)
+- date order (update): "A volta precisa ser no mesmo dia ou depois da ida." (unchanged)
+
+### Verification
+
+1. `npm run test -- --run src/domains/trips/__tests__/actions.test.ts src/domains/trips/__tests__/actions-update-settings.test.ts src/domains/trips/__tests__/trip-group-schema.test.ts src/views/trips/new`
+   - **PASS** — 5 files, 50 tests
+2. `npx eslint` on touched files — **PASS** (0 errors, 2 pre-existing warnings)
+3. `npx tsc --noEmit` — **PASS** (0 errors)
+

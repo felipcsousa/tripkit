@@ -248,14 +248,14 @@ describe("CreateTripForm field errors (server → UI)", () => {
       error: "Confira os campos obrigatórios.",
       values: { pricePerPerson: "" },
       fieldErrors: {
-        pricePerPerson: "Number must be greater than 0",
+        pricePerPerson: "Informe um valor por pessoa maior que zero.",
       },
     })
     const { container } = render(<CreateTripForm action={action as never} />)
     fireEvent.click(container.querySelector('button[type="submit"]') as HTMLButtonElement)
 
     await waitFor(() => {
-      expect(screen.getByText(/Number must be greater than 0/i)).toBeTruthy()
+      expect(screen.getByText(/Informe um valor por pessoa maior que zero/i)).toBeTruthy()
     })
     const priceInput = container.querySelector("#pricePerPerson") as HTMLInputElement
     expect(priceInput.getAttribute("aria-invalid")).toBe("true")
