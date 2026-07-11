@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { buttonVariants } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { LeadStatusTransitionController } from "@/components/leads/lead-status-transition-controller"
+import { PlanCreationSurface } from "@/components/payments/plan-creation-surface"
 import {
   mergeActivity,
   findStatusSince,
@@ -21,6 +22,7 @@ import {
 import { createPaymentPlanForSubmissionAction } from "@/domains/payments/actions"
 import type { PaymentPlanBundle, PaymentPlanFormFieldsInput } from "@/domains/payments"
 import { isActionError } from "@/domains/_shared/action-result"
+import { fmtBRL } from "@/lib/brl"
 import { showError, showSuccess } from "@/lib/feedback"
 import { LeadDrawerHero } from "./lead-drawer-hero"
 import { ContactSection } from "./contact-section"
@@ -59,6 +61,8 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   const [notes, setNotes] = useState<LeadNoteRow[]>([])
   const [userNames, setUserNames] = useState<Record<string, string>>({})
   const [creatingPlan, setCreatingPlan] = useState(false)
+  const [planSurfaceOpen, setPlanSurfaceOpen] = useState(false)
+  const [planTotalOverride, setPlanTotalOverride] = useState<number | null>(null)
 
   function resetState() {
     setSubmission(null)
@@ -68,6 +72,8 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     setPaymentPlanBundle(null)
     setNotes([])
     setUserNames({})
+    setPlanSurfaceOpen(false)
+    setPlanTotalOverride(null)
   }
 
   async function loadSubmission(id: string): Promise<boolean> {
@@ -111,13 +117,11 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
   async function handleCreatePlan(payload: PaymentPlanFormFieldsInput) {
     if (!submission) return
     if (creatingPlan) return
-    // Derive the closed value from the most recent won transition's
-    // metadata. The drawer does not own a first-class `closed_value_cents`
-    // column; the only signal is the `won` history row. Computing it here
-    // (a pure projection from the loaded history) keeps the wiring free
-    // of any extra fetch round-trip — the data is already in `history`.
-    const totalCents = findClosedValueFromHistory(history)
-    if (!totalCents || totalCents <= 0) {
+    // Prefer post-won override (closed value from the just-submitted
+    // transition) so create works before history refetch lands; fall
+    // back to the closed value derived from loaded history.
+    const total = planTotalOverride ?? findClosedValueFromHistory(history) ?? 0
+    if (!total || total <= 0) {
       // Defensive: the CTA gate should already have hidden the button
       // when this is true. If we ever reach this branch, refuse to
       // dispatch the action rather than send a fabricated total.
@@ -128,18 +132,17 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     try {
       const result = await createPaymentPlanForSubmissionAction({
         submissionId: submission.id,
-        totalCents,
+        totalCents: total,
         paymentPlan: payload,
       })
       if (isActionError(result)) {
-        // Surface the sanitized, localized error first; then throw
-        // so the section's submit handler keeps the form mounted
-        // (the section's catch swallows this re-throw — it must not
-        // show a second toast).
+        // Keep PlanCreationSurface open so the operator can retry.
         showError(result.error)
-        throw new Error("createPaymentPlanForSubmissionAction returned error")
+        return
       }
-      showSuccess("Plano de pagamento criado.")
+      showSuccess(`Plano de R$ ${fmtBRL(total)} criado.`)
+      setPlanSurfaceOpen(false)
+      setPlanTotalOverride(null)
       await refetch()
     } finally {
       setCreatingPlan(false)
@@ -166,6 +169,9 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     currentStatus === "won" &&
     !paymentPlanBundle?.activePlan &&
     totalCents > 0
+  // Post-won may open the surface before status/history refetch; override
+  // carries the closed value from the transition form.
+  const planTotalCents = planTotalOverride ?? totalCents
 
   return (
     <ResponsiveSurface
@@ -217,8 +223,20 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                 triggerClassName={buttonVariants({ variant: "dark", size: "sm" })}
                 triggerAriaLabel="Mudar status"
                 triggerContent="Mudar status"
-                align="end"
-                onComplete={refetch}
+                offerPostWonPlan
+                // Post-won runs before history refetch; closed value lives on
+                // the post_won phase (PostWonBeat also disables at 0 cents).
+                // Section CTA uses the full canCreatePlan gate below.
+                canCreatePlan={!paymentPlanBundle?.activePlan}
+                onRequestCreatePlan={({ closedCents }) => {
+                  setPlanTotalOverride(closedCents)
+                  setPlanSurfaceOpen(true)
+                  void refetch()
+                }}
+                onComplete={async () => {
+                  setPlanTotalOverride(null)
+                  await refetch()
+                }}
               />
             }
           >
@@ -235,7 +253,10 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             onRefresh={refetch}
             canCreatePlan={canCreatePlan}
             totalCents={totalCents}
-            onCreatePlan={handleCreatePlan}
+            onRequestCreatePlan={() => {
+              setPlanTotalOverride(null)
+              setPlanSurfaceOpen(true)
+            }}
           />
 
           <ContactSection
@@ -299,6 +320,20 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
               </ul>
             </section>
           )}
+
+          <PlanCreationSurface
+            open={planSurfaceOpen}
+            firstName={firstName}
+            totalCents={planTotalCents}
+            isSubmitting={creatingPlan}
+            onOpenChange={(next) => {
+              if (!next) {
+                setPlanSurfaceOpen(false)
+                setPlanTotalOverride(null)
+              }
+            }}
+            onSubmit={handleCreatePlan}
+          />
         </div>
       )}
     </ResponsiveSurface>

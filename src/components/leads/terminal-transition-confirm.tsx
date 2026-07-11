@@ -12,35 +12,52 @@ import {
   type LossReason,
   lossReasonLabel,
   statusLabel,
+  type SubmissionStatus,
   type TerminalTransitionMetadata,
 } from "@/domains/leads"
 import { brlToCents, fmtBRL } from "@/lib/brl"
+import { cn } from "@/lib/utils"
 
 export type TerminalTransitionConfirmProps = {
   open: boolean
   targetStatus: "won" | "lost"
   subjectLabel: string
+  /** Current pipeline status — shown as "de X → Y" for orientation. */
+  fromStatus?: SubmissionStatus
   /** When true, show archive-plan warning above the terminal fields */
   revenueExitWarning?: boolean
   busy?: boolean
+  /**
+   * Scrim when stacking above another surface (drawer). Prefer strong dim
+   * over extra blur — see product register / glassmorphism ban.
+   */
+  scrim?: "default" | "strong"
   onCancel: () => void
   onConfirm: (metadata: TerminalTransitionMetadata) => void | Promise<void>
 }
 
 const MAX_CLOSED_CENTS = 100_000_000
 
+function descriptionFor(target: "won" | "lost"): string {
+  if (target === "won") {
+    return "O valor fechado fica no histórico; você pode corrigir o status depois se precisar."
+  }
+  return "O motivo fica no histórico e ajuda a entender as perdas; você pode corrigir o status depois se precisar."
+}
+
 /**
  * Shared terminal status confirmation (won/lost) built on
  * `ResponsiveConfirm`. Collects closed value or loss reason, optional
- * revenue-exit warning, and confirms with domain metadata. Replaces
- * the Sheet-only terminal confirmation surfaces for drawer and list.
+ * revenue-exit warning, and confirms with domain metadata.
  */
 export function TerminalTransitionConfirm({
   open,
   targetStatus,
   subjectLabel,
+  fromStatus,
   revenueExitWarning = false,
   busy = false,
+  scrim = "default",
   onCancel,
   onConfirm,
 }: TerminalTransitionConfirmProps) {
@@ -56,7 +73,9 @@ export function TerminalTransitionConfirm({
   const selectedLossReason = lossReason === "" ? null : lossReason
   const lostValid = selectedLossReason !== null
   const isWon = targetStatus === "won"
-  const isDestructive = !isWon || revenueExitWarning
+  // Destructive chrome is for archive/cancel-plan risk, not for "Perdido"
+  // itself (problem language lives in CTA + reason chips — One Voice).
+  const destructiveChrome = revenueExitWarning
 
   function wonErrorMessage(): string {
     if (wonOverMax) {
@@ -90,9 +109,10 @@ export function TerminalTransitionConfirm({
   return (
     <ResponsiveConfirm
       open={open}
-      destructive={isDestructive}
+      destructive={destructiveChrome}
+      scrim={scrim}
       title={`Marcar ${subjectLabel} como ${statusLabel(targetStatus)}?`}
-      description="O valor e o motivo ficam no histórico; você pode corrigir o status depois se precisar."
+      description={descriptionFor(targetStatus)}
       showCloseButton={false}
       onOpenChange={(next) => {
         if (next) return
@@ -101,8 +121,31 @@ export function TerminalTransitionConfirm({
       }}
     >
       <ResponsiveConfirmBody className="flex flex-col gap-3">
+        {fromStatus ? (
+          <p
+            className="font-mono text-xs tabular-nums text-muted-foreground"
+            data-testid="terminal-status-transition"
+          >
+            {statusLabel(fromStatus)}
+            <span
+              className="mx-1.5 text-muted-foreground"
+              aria-hidden="true"
+            >
+              →
+            </span>
+            <span
+              className={cn(
+                "font-sans text-xs font-semibold",
+                isWon ? "text-foreground" : "text-accent-terracota",
+              )}
+            >
+              {statusLabel(targetStatus)}
+            </span>
+          </p>
+        ) : null}
+
         {revenueExitWarning ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-lg bg-accent-terracota-soft px-3 py-2 text-sm text-accent-terracota">
             Ao sair de Ganho, parcelas pendentes serão canceladas e o plano será
             arquivado. Pagamentos já registrados serão mantidos.
           </p>
@@ -149,36 +192,46 @@ export function TerminalTransitionConfirm({
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="terminal-loss-reason"
-              className="text-sm font-medium text-muted-foreground"
-            >
+          <fieldset className="flex flex-col gap-3 border-0 p-0">
+            <legend className="mb-0.5 text-sm font-medium text-muted-foreground">
               Motivo da perda
-            </label>
-            <select
-              id="terminal-loss-reason"
+            </legend>
+            <div
+              role="radiogroup"
               aria-label="Motivo da perda"
-              value={lossReason}
-              onChange={(e) => {
-                const next = e.target.value
-                setLossReason(next === "" ? "" : (next as LossReason))
-              }}
-              onBlur={() => setTouched(true)}
               aria-invalid={(touched && !lostValid) || undefined}
               aria-describedby={
                 touched && !lostValid ? "terminal-lost-error" : undefined
               }
-              disabled={isBusy}
-              className="h-11 rounded-lg border border-input bg-card px-3.5 text-sm"
+              className="flex flex-wrap gap-2"
             >
-              <option value="">Selecione…</option>
-              {LOSS_REASON_VALUES.map((reason) => (
-                <option key={reason} value={reason}>
-                  {lossReasonLabel(reason)}
-                </option>
-              ))}
-            </select>
+              {LOSS_REASON_VALUES.map((reason) => {
+                const selected = lossReason === reason
+                return (
+                  <button
+                    key={reason}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isBusy}
+                    onClick={() => {
+                      setLossReason(reason)
+                      setTouched(true)
+                    }}
+                    className={cn(
+                      "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      selected
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-card text-foreground hover:bg-muted",
+                      isBusy && "opacity-50",
+                    )}
+                  >
+                    {lossReasonLabel(reason)}
+                  </button>
+                )
+              })}
+            </div>
             {touched && !lostValid && (
               <span
                 id="terminal-lost-error"
@@ -188,7 +241,7 @@ export function TerminalTransitionConfirm({
                 Selecione um motivo.
               </span>
             )}
-          </div>
+          </fieldset>
         )}
       </ResponsiveConfirmBody>
 

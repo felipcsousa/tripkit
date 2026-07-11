@@ -16,10 +16,19 @@ describe("LeadDrawerStatusStepper", () => {
     expect(screen.getByText("Perdido")).toBeInTheDocument()
   })
 
-  it("marks the current status with aria-current=step", () => {
+  it("marks the current status with aria-current=step and a focus ring", () => {
     render(<LeadDrawerStatusStepper currentStatus="negotiating" />)
     const step = screen.getByText("Em negociação").closest("li")
     expect(step?.querySelector("[aria-current='step']")).toBeInTheDocument()
+    const currentDot = step?.querySelector("[aria-current='step']")
+    expect(currentDot?.className).toMatch(/ring-2/)
+  })
+
+  it("exposes a pipeline aria-label with the current stage", () => {
+    render(<LeadDrawerStatusStepper currentStatus="contacted" />)
+    expect(
+      screen.getByLabelText(/pipeline do lead: contactado/i),
+    ).toBeInTheDocument()
   })
 
   it("does not render interactive buttons (read-only)", () => {

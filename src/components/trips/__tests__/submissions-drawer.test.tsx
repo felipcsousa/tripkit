@@ -263,7 +263,7 @@ describe("SubmissionsDrawer — history and others", () => {
   })
 })
 
-describe("SubmissionsDrawer — status update via Mudar status dropdown", () => {
+describe("SubmissionsDrawer — status update via dedicated status machine", () => {
   it("renders a Mudar status button in the Status panel header", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
@@ -354,7 +354,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     expect(
       screen.getByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
@@ -374,7 +374,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     mockUpdate.mockResolvedValue({ ok: true, data: undefined })
 
@@ -403,7 +403,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     mockUpdate.mockResolvedValueOnce({
       ok: false,
@@ -433,7 +433,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     await user.click(screen.getByRole("button", { name: /cancelar/i }))
 
@@ -465,7 +465,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     expect(
       screen.queryByText(/Ao sair de Ganho, parcelas pendentes serão canceladas/i)
@@ -487,7 +487,7 @@ describe("SubmissionsDrawer — revenue exit guard", () => {
     })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para em negociação/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para em negociação/i }))
 
     mockUpdate.mockResolvedValueOnce({
       ok: false,
@@ -633,7 +633,7 @@ describe("SubmissionsDrawer — refetch error feedback (M2)", () => {
     mockUpdate.mockResolvedValueOnce({ ok: true, data: undefined })
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para novo/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para novo/i }))
 
     await waitFor(() => {
       expect(showErrorMock).toHaveBeenCalledWith(
@@ -703,7 +703,7 @@ describe("SubmissionsDrawer — refetch refreshes others + formFields (M5)", () 
     expect(screen.queryByText("Outras viagens")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: /mudar status/i }))
-    await user.click(await screen.findByRole("menuitem", { name: /mover para novo/i }))
+    await user.click(await screen.findByRole("button", { name: /mover para novo/i }))
 
     // After refetch: new label rendered, "Outras viagens" section appears.
     await waitFor(() => {
@@ -907,10 +907,10 @@ describe("SubmissionsDrawer — inline create-later payment-plan CTA (Slice D wi
     expect(callArgs.totalCents).toBe(480_000)
     expect(callArgs.paymentPlan.paymentMethod).toBe("pix")
 
-    // Success toast (static localized string — no raw error leaking).
+    // Success toast includes formatted closed value (no raw error leaking).
     await waitFor(() => {
       expect(showSuccessMock).toHaveBeenCalledWith(
-        expect.stringMatching(/plano criado|criado/i),
+        expect.stringMatching(/Plano de R\$\s*4\.800,00 criado\./),
       )
     })
 

@@ -25,11 +25,11 @@ export function Panel({ title, description, counter, action, children, className
       {hasHeader && (
         <header
           className={cn(
-            "flex items-baseline justify-between border-b border-border-subtle px-5 py-3",
+            "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-subtle px-5 py-3",
             !flush && "md:px-0"
           )}
         >
-          <div className="flex items-baseline gap-2">
+          <div className="flex min-w-0 items-baseline gap-2">
             {title && (
               <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
                 {title}
@@ -39,7 +39,14 @@ export function Panel({ title, description, counter, action, children, className
               <span data-testid="panel-counter" className="text-xs tabular-nums text-muted-foreground">{counter}</span>
             )}
           </div>
-          {action && <div className="flex items-center gap-3">{action}</div>}
+          {action && (
+            <div
+              data-slot="panel-action"
+              className="ml-auto flex shrink-0 items-center justify-end gap-3"
+            >
+              {action}
+            </div>
+          )}
           {description && (
             <p className="basis-full text-xs text-muted-foreground">{description}</p>
           )}

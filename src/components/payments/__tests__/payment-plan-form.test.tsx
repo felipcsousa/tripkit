@@ -44,19 +44,17 @@ vi.mock("@/components/ui/currency-input", () => ({
 import { PaymentPlanForm } from "../payment-plan-form"
 
 describe("PaymentPlanForm", () => {
-  it("renders the locked closed value field showing total as BRL and disables the display element", () => {
+  it("renders the locked closed value as mono BRL without an editable input", () => {
     render(
       <PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />,
     )
-    const locked = screen.getByText(/valor fechado registrado/i)
+    expect(screen.getByText(/^valor fechado$/i)).toBeInTheDocument()
+    const locked = screen.getByText(/R\$\s*4\.800,00/, {
+      selector: "p.font-mono.text-xl",
+    })
     expect(locked).toBeInTheDocument()
-    expect(screen.getAllByText(/4\.800,00/).length).toBeGreaterThan(0)
-    // The "Valor fechado registrado" display is rendered as a styled
-    // div, not an input — but the locking must still convey that the
-    // value cannot be edited here. Assert the field does not expose a
-    // mutable input.
     expect(
-      screen.queryByLabelText(/valor fechado registrado/i),
+      screen.queryByRole("textbox", { name: /valor fechado/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -98,7 +96,8 @@ describe("PaymentPlanForm", () => {
     )
 
     await user.type(screen.getByLabelText(/deposit_cents/i), "1000")
-    await user.type(screen.getByLabelText(/observa/i), "Pago parcial")
+    await user.click(screen.getByText(/observações \(opcional\)/i))
+    await user.type(screen.getByLabelText(/observações/i), "Pago parcial")
 
     await user.click(screen.getByRole("button", { name: /criar plano/i }))
 
@@ -185,18 +184,15 @@ describe("PaymentPlanForm", () => {
 })
 
 describe("PaymentPlanForm — mono rule (docs/design.md §3)", () => {
-  it("renders the locked 'Valor fechado registrado' total inside a font-mono tabular-nums element", () => {
+  it("renders the locked total inside a font-mono tabular-nums element", () => {
     render(
       <PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />,
     )
-    // The amount appears in both the locked display (top of the
-    // form) and the installment preview row. Pick the locked one
-    // explicitly via its nearest div with `bg-muted`.
-    const lockedContainer = document.querySelector("div.bg-muted")
-    expect(lockedContainer).not.toBeNull()
-    expect(lockedContainer!.className).toContain("font-mono")
-    expect(lockedContainer!.className).toContain("tabular-nums")
-    expect(lockedContainer!.textContent).toMatch(/R\$\s*4\.800,00/)
+    const amount = document.querySelector("p.font-mono.text-xl")
+    expect(amount).not.toBeNull()
+    expect(amount!.className).toContain("font-mono")
+    expect(amount!.className).toContain("tabular-nums")
+    expect(amount!.textContent).toMatch(/R\$\s*4\.800,00/)
   })
 
   it("renders each installment preview row in a font-mono tabular-nums element", () => {

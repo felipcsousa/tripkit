@@ -3,15 +3,11 @@
 import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
   ResponsiveConfirm,
+  ResponsiveConfirmBody,
   ResponsiveConfirmFooter,
 } from "@/components/ui/responsive-confirm"
+import { PostWonBeat } from "@/components/leads/post-won-beat"
 import { TerminalTransitionConfirm } from "@/components/leads/terminal-transition-confirm"
 import {
   isRevenueStatus,
@@ -47,15 +43,47 @@ export type LeadStatusTransitionControllerProps = {
   triggerClassName: string
   triggerAriaLabel: string
   triggerContent: ReactNode
-  align?: "start" | "end"
   onComplete?: () => void | Promise<void>
   stages?: SubmissionStatus[]
+  /**
+   * When true, successful won opens post_won instead of toast+idle.
+   * Drawer passes true; list row keeps default false.
+   */
+  offerPostWonPlan?: boolean
+  /** Whether "Criar plano" is enabled on post_won. */
+  canCreatePlan?: boolean
+  /** Fired when user chooses "Criar plano" on post_won (parent opens plan surface). */
+  onRequestCreatePlan?: (ctx: { closedCents: number }) => void
 }
 
-/** Single pending transition descriptor (orthogonal flags, not dual phases). */
-type PendingTransition = {
-  target: SubmissionStatus
-  requiresTerminalMetadata: boolean
+/**
+ * Option C status machine (dedicated surface, drawer stays context-only):
+ * - idle → pick (stage list on ResponsiveConfirm)
+ * - intermediate (no archive) → submit + close (never stacks a second overlay)
+ * - terminal / archive → same surface advances to confirm step
+ * - post_won → after successful won when offerPostWonPlan (no toast yet)
+ *
+ * Never: drawer + dropdown + confirm nested. One job, one surface.
+ */
+type Phase =
+  | { step: "idle" }
+  | { step: "pick" }
+  | {
+      step: "confirm"
+      target: SubmissionStatus
+      requiresTerminalMetadata: boolean
+      requiresArchiveConfirm: boolean
+    }
+  | {
+      step: "post_won"
+      closedCents: number
+      fromStatus: SubmissionStatus
+    }
+
+type TerminalConfirmPhase = {
+  step: "confirm"
+  target: "won" | "lost"
+  requiresTerminalMetadata: true
   requiresArchiveConfirm: boolean
 }
 
@@ -63,11 +91,14 @@ function isTerminalStatus(status: SubmissionStatus): status is "won" | "lost" {
   return status === "won" || status === "lost"
 }
 
-/**
- * Thin UI for lead status change: menu → optional confirm → one server action.
- * Archive of active payment plans is owned by `updateSubmissionStatusAction`
- * when `confirmArchive=1` is set.
- */
+function isTerminalConfirmPhase(phase: Phase): phase is TerminalConfirmPhase {
+  return (
+    phase.step === "confirm" &&
+    phase.requiresTerminalMetadata &&
+    isTerminalStatus(phase.target)
+  )
+}
+
 export function LeadStatusTransitionController({
   submissionId,
   travelerFirstName,
@@ -76,11 +107,13 @@ export function LeadStatusTransitionController({
   triggerClassName,
   triggerAriaLabel,
   triggerContent,
-  align = "end",
   onComplete,
   stages: stagesProp,
+  offerPostWonPlan = false,
+  canCreatePlan = false,
+  onRequestCreatePlan,
 }: LeadStatusTransitionControllerProps) {
-  const [pending, setPending] = useState<PendingTransition | null>(null)
+  const [phase, setPhase] = useState<Phase>({ step: "idle" })
   const [busy, setBusy] = useState(false)
 
   const stages = (stagesProp ?? DEFAULT_STAGES).filter(
@@ -91,14 +124,18 @@ export function LeadStatusTransitionController({
     return isRevenueStatus(currentStatus) && !isRevenueStatus(target)
   }
 
-  /** Only known-active plans pre-empt a confirm. Unknown relies on server. */
   function requiresArchiveConfirm(target: SubmissionStatus): boolean {
     return activePlanState === "active" && isLeavingRevenue(target)
   }
 
   function goIdle() {
     if (busy) return
-    setPending(null)
+    setPhase({ step: "idle" })
+  }
+
+  function goPick() {
+    if (busy) return
+    setPhase({ step: "pick" })
   }
 
   async function submit(
@@ -121,10 +158,23 @@ export function LeadStatusTransitionController({
         return
       }
 
+      if (
+        target === "won" &&
+        offerPostWonPlan &&
+        typeof metadata.closed_value_cents === "number"
+      ) {
+        setPhase({
+          step: "post_won",
+          closedCents: metadata.closed_value_cents,
+          fromStatus: currentStatus,
+        })
+        return
+      }
+
       showSuccess(
         `${travelerFirstName} movido para ${statusLabel(target)}`,
       )
-      setPending(null)
+      setPhase({ step: "idle" })
       if (onComplete) {
         await onComplete()
       }
@@ -133,12 +183,13 @@ export function LeadStatusTransitionController({
     }
   }
 
-  function onMenuItemClick(target: SubmissionStatus) {
+  function onStagePick(target: SubmissionStatus) {
     const archiveConfirm = requiresArchiveConfirm(target)
     const terminal = isTerminalStatus(target)
 
     if (terminal || archiveConfirm) {
-      setPending({
+      setPhase({
+        step: "confirm",
         target,
         requiresTerminalMetadata: terminal,
         requiresArchiveConfirm: archiveConfirm,
@@ -150,61 +201,97 @@ export function LeadStatusTransitionController({
   }
 
   function onTerminalConfirm(metadata: TerminalTransitionMetadata) {
-    if (!pending?.requiresTerminalMetadata) return
-    void submit(pending.target, metadata, pending.requiresArchiveConfirm)
+    if (phase.step !== "confirm" || !phase.requiresTerminalMetadata) return
+    void submit(phase.target, metadata, phase.requiresArchiveConfirm)
   }
 
   function onArchiveOnlyConfirm() {
-    if (!pending || pending.requiresTerminalMetadata) return
-    void submit(pending.target, {}, pending.requiresArchiveConfirm)
+    if (phase.step !== "confirm" || phase.requiresTerminalMetadata) return
+    void submit(phase.target, {}, phase.requiresArchiveConfirm)
   }
 
-  const showTerminalConfirm =
-    pending !== null && pending.requiresTerminalMetadata
-  const showArchiveOnlyConfirm =
-    pending !== null &&
-    pending.requiresArchiveConfirm &&
-    !pending.requiresTerminalMetadata
+  const machineOpen = phase.step === "pick" || phase.step === "confirm"
+  const showTerminalStep = isTerminalConfirmPhase(phase)
+  const showArchiveOnlyStep =
+    phase.step === "confirm" &&
+    phase.requiresArchiveConfirm &&
+    !phase.requiresTerminalMetadata
+  const showPostWon = phase.step === "post_won"
 
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className={triggerClassName}
-          aria-label={triggerAriaLabel}
-        >
-          {triggerContent}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="min-w-48">
-          {stages.map((stage) => (
-            <DropdownMenuItem
-              key={stage}
-              onClick={() => onMenuItemClick(stage)}
-            >
-              Mover para {statusLabel(stage)}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+  const trigger = (
+    <button
+      type="button"
+      className={triggerClassName}
+      aria-label={triggerAriaLabel}
+      onClick={goPick}
+    >
+      {triggerContent}
+    </button>
+  )
 
-      {showTerminalConfirm && pending && isTerminalStatus(pending.target) ? (
+  // Terminal form owns its own ResponsiveConfirm (fields + footer).
+  // Pick / archive-only share a single machine shell so we never nest
+  // dropdown + confirm on the lead drawer.
+  if (showTerminalStep) {
+    return (
+      <>
+        {trigger}
         <TerminalTransitionConfirm
           open
-          targetStatus={pending.target}
+          targetStatus={phase.target}
+          fromStatus={currentStatus}
           subjectLabel={travelerFirstName}
-          revenueExitWarning={pending.requiresArchiveConfirm}
+          revenueExitWarning={phase.requiresArchiveConfirm}
           busy={busy}
+          scrim="strong"
           onCancel={goIdle}
           onConfirm={onTerminalConfirm}
         />
+      </>
+    )
+  }
+
+  return (
+    <>
+      {trigger}
+
+      {showPostWon && phase.step === "post_won" ? (
+        <PostWonBeat
+          open
+          firstName={travelerFirstName}
+          closedCents={phase.closedCents}
+          fromStatus={phase.fromStatus}
+          canCreatePlan={canCreatePlan}
+          busy={busy}
+          onCreatePlan={() => {
+            onRequestCreatePlan?.({ closedCents: phase.closedCents })
+            setPhase({ step: "idle" })
+          }}
+          onLater={async () => {
+            showSuccess(
+              `${travelerFirstName} movido para ${statusLabel("won")}`,
+            )
+            setPhase({ step: "idle" })
+            await onComplete?.()
+          }}
+        />
       ) : null}
 
-      {showArchiveOnlyConfirm ? (
+      {machineOpen && !showTerminalStep ? (
         <ResponsiveConfirm
           open
-          destructive
-          title="Confirmar saída de Ganho"
-          description="Ao sair de Ganho, parcelas pendentes serão canceladas e o plano será arquivado. Pagamentos já registrados serão mantidos."
+          destructive={showArchiveOnlyStep}
+          scrim="strong"
+          title={
+            showArchiveOnlyStep
+              ? "Confirmar saída de Ganho"
+              : `Mudar status de ${travelerFirstName}`
+          }
+          description={
+            showArchiveOnlyStep
+              ? "Ao sair de Ganho, parcelas pendentes serão canceladas e o plano será arquivado. Pagamentos já registrados serão mantidos."
+              : `Agora: ${statusLabel(currentStatus)}. Escolha o próximo estágio. Ganho e Perdido pedem um detalhe a mais.`
+          }
           showCloseButton={false}
           onOpenChange={(next) => {
             if (next) return
@@ -212,24 +299,57 @@ export function LeadStatusTransitionController({
             goIdle()
           }}
         >
-          <ResponsiveConfirmFooter className="flex-row gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button
-              variant="ghost"
-              onClick={goIdle}
-              disabled={busy}
-              className="flex-1"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive-solid"
-              onClick={onArchiveOnlyConfirm}
-              disabled={busy}
-              className="flex-1"
-            >
-              {busy ? "Confirmando…" : "Confirmar"}
-            </Button>
-          </ResponsiveConfirmFooter>
+          {phase.step === "pick" ? (
+            <>
+              <ResponsiveConfirmBody className="flex flex-col gap-1 px-2 pb-2">
+                <ul className="flex flex-col" role="list">
+                  {stages.map((stage) => (
+                    <li key={stage}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onStagePick(stage)}
+                        className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        Mover para {statusLabel(stage)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </ResponsiveConfirmBody>
+              <ResponsiveConfirmFooter className="flex-row gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <Button
+                  variant="ghost"
+                  onClick={goIdle}
+                  disabled={busy}
+                  className="flex-1"
+                >
+                  Cancelar
+                </Button>
+              </ResponsiveConfirmFooter>
+            </>
+          ) : null}
+
+          {showArchiveOnlyStep ? (
+            <ResponsiveConfirmFooter className="flex-row gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <Button
+                variant="ghost"
+                onClick={goIdle}
+                disabled={busy}
+                className="flex-1"
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive-solid"
+                onClick={onArchiveOnlyConfirm}
+                disabled={busy}
+                className="flex-1"
+              >
+                {busy ? "Confirmando…" : "Confirmar"}
+              </Button>
+            </ResponsiveConfirmFooter>
+          ) : null}
         </ResponsiveConfirm>
       ) : null}
     </>

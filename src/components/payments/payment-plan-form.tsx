@@ -6,6 +6,7 @@ import { CurrencyInput } from "@/components/ui/currency-input"
 import { Input, Textarea } from "@/components/ui/input"
 import { fmtBRL } from "@/lib/brl"
 import { formatLocalDate, parseLocalISODate } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import {
   generateInstallments,
   makePaymentPlanFormFieldsSchema,
@@ -29,15 +30,19 @@ interface PaymentPlanFormProps {
   onCancel?: () => void
   submitLabel?: string
   isSubmitting?: boolean
+  /**
+   * `standalone` — bordered card (legacy embed).
+   * `surface` — flat denser layout for PlanCreationSurface (no nested card).
+   */
+  layout?: "standalone" | "surface"
+  /** When true, parent shows the locked total (e.g. surface header). */
+  hideLockedTotal?: boolean
+  /** When true, parent owns Cancel/Submit (form id for external submit). */
+  hideFooter?: boolean
+  formId?: string
 }
 
 function toISODate(d: Date): string {
-  // toISODate produces a UTC-anchored YYYY-MM-DD (good for the
-  // installment audit log / database column). `formatLocalDate` (used
-  // for the default `firstDueDate`) anchors at APP_TIME_ZONE so the
-  // user west of UTC sees the calendar day they just clicked. Do NOT
-  // swap the two helpers: using `toISODate(new Date())` for the
-  // default surfaces "yesterday" for São Paulo users.
   return d.toISOString().substring(0, 10)
 }
 
@@ -49,13 +54,6 @@ interface FormState {
   notes: string
 }
 
-/**
- * Default first-due-date is the user's local "today", not UTC today —
- * `toISODate(new Date())` would render yesterday for users west of UTC
- * (São Paulo is 3h behind UTC), surfacing as the wrong day on first
- * paint. `formatLocalDate` anchors at the APP_TIME_ZONE so the rendered
- * `YYYY-MM-DD` matches what the user sees on the calendar.
- */
 const INITIAL_STATE: FormState = {
   depositCents: 0,
   installmentCount: 1,
@@ -65,7 +63,7 @@ const INITIAL_STATE: FormState = {
 }
 
 const VALUE_LOCKED_HELPER =
-  "Para alterar este valor, volte o lead para negociação e marque como ganho novamente com o valor correto."
+  "Para alterar, volte o lead para negociação e marque como ganho de novo."
 
 export function PaymentPlanForm({
   totalCents,
@@ -73,14 +71,14 @@ export function PaymentPlanForm({
   onCancel,
   submitLabel = "Criar plano",
   isSubmitting = false,
+  layout = "standalone",
+  hideLockedTotal = false,
+  hideFooter = false,
+  formId,
 }: PaymentPlanFormProps) {
   const [form, setForm] = useState<FormState>(INITIAL_STATE)
+  const isSurface = layout === "surface"
 
-  // Validate the typed fields against a form-only schema. Cross-field
-  // rules that need `totalCents` (deposit > total, deposit == total
-  // with count > 1) live on `makePaymentPlanFormFieldsSchema(totalCents)`;
-  // the form runs that builder once per render via useMemo so each
-  // keystroke doesn't construct a fresh Zod schema instance.
   const schema = useMemo(() => makePaymentPlanFormFieldsSchema(totalCents), [totalCents])
   const parsed = useMemo(
     () =>
@@ -95,24 +93,11 @@ export function PaymentPlanForm({
   )
   const formError = parsed.success ? null : parsed.error.issues[0]?.message ?? null
 
-  // The installment preview is generated from the same inputs but it
-  // throws on impossible shapes (deposit > total). Surface that error
-  // inline so the user sees WHY the preview disappeared instead of a
-  // silent empty list. The function is called twice (once here, once
-  // inside the action) but it's pure and cheap; memoizing trims the
-  // per-keystroke rendering cost when the user is editing deposit.
   const { installments, previewErrorMessage } = useMemo(() => {
     if (!parsed.success)
       return { installments: [] as GeneratedInstallment[], previewErrorMessage: null }
     try {
       const parsedFirstDueDate = parseLocalISODate(form.firstDueDate)
-      // The form schema requires `firstDueDate` to match `YYYY-MM-DD`
-      // before this runs (see `paymentPlanFormFieldsSchema` →
-      // `dueDateSchema`), so the parse cannot return null here in
-      // practice. Throw a localized error if a future schema
-      // relaxation ever lets a bad shape through, so the catch
-      // block below surfaces it instead of an Invalid Date string.
-      // See `@/lib/format.parseLocalISODate`.
       if (!parsedFirstDueDate) {
         throw new Error("Data do primeiro vencimento inválida.")
       }
@@ -120,9 +105,6 @@ export function PaymentPlanForm({
         totalCents,
         depositCents: form.depositCents,
         installmentCount: form.installmentCount,
-        // ParseLocalISODate anchors the date at noon UTC so timezone
-        // shifts cannot bump it into the previous/next day and produce
-        // an off-by-one preview.
         firstDueDate: parsedFirstDueDate,
         today: new Date(),
       })
@@ -149,101 +131,121 @@ export function PaymentPlanForm({
 
   return (
     <form
+      id={formId}
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-xl border border-border bg-background p-4"
+      className={cn(
+        isSurface
+          ? "space-y-3"
+          : "space-y-4 rounded-xl border border-border bg-background p-4",
+      )}
     >
-      <div>
-        <label className="block text-xs font-medium text-foreground">
-          Valor fechado registrado
-        </label>
-        <div className="mt-1 flex min-h-11 items-center rounded-lg border border-input bg-muted px-3 font-mono text-sm tabular-nums text-muted-foreground md:min-h-10">
-          R$ {fmtBRL(totalCents)}
+      {!hideLockedTotal ? (
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">
+            Valor fechado
+          </p>
+          <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
+            R$ {fmtBRL(totalCents)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{VALUE_LOCKED_HELPER}</p>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">{VALUE_LOCKED_HELPER}</p>
+      ) : null}
+
+      {/* Primary decisions: money structure in a 2-col grid on sm+ */}
+      <div
+        className={cn(
+          "grid gap-3",
+          isSurface ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+        )}
+      >
+        <Field label="Entrada" htmlFor="deposit_cents">
+          <CurrencyInput
+            id="deposit_cents"
+            name="deposit_cents"
+            value={form.depositCents}
+            onChange={(cents) => setForm((f) => ({ ...f, depositCents: cents }))}
+            disabled={isSubmitting}
+            inputClassName="min-h-11 md:min-h-10"
+          />
+        </Field>
+
+        <Field label="Parcelas" htmlFor="installment_count">
+          <Input
+            id="installment_count"
+            type="number"
+            min={1}
+            max={360}
+            className="min-h-11 md:min-h-10"
+            value={form.installmentCount}
+            onChange={(e) => {
+              const raw = e.target.value
+              const parsedCount = raw === "" ? 0 : parseInt(raw, 10)
+              setForm((f) => ({
+                ...f,
+                installmentCount: Number.isFinite(parsedCount) ? parsedCount : 0,
+              }))
+            }}
+            disabled={isSubmitting}
+            aria-label="Número de parcelas"
+          />
+        </Field>
+
+        <Field label="1º vencimento" htmlFor="first_due_date">
+          <Input
+            id="first_due_date"
+            type="date"
+            className="min-h-11 md:min-h-10"
+            value={form.firstDueDate}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, firstDueDate: e.target.value }))
+            }
+            disabled={isSubmitting}
+            aria-label="Primeiro vencimento"
+          />
+        </Field>
+
+        <Field label="Método" htmlFor="payment_method">
+          <select
+            id="payment_method"
+            aria-label="Método de pagamento"
+            disabled={isSubmitting}
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:min-h-10"
+            value={form.paymentMethod}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                paymentMethod: e.target.value as PaymentMethod,
+              }))
+            }
+          >
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
 
-      <Field label="Entrada" htmlFor="deposit_cents">
-        <CurrencyInput
-          id="deposit_cents"
-          name="deposit_cents"
-          value={form.depositCents}
-          onChange={(cents) => setForm((f) => ({ ...f, depositCents: cents }))}
-          disabled={isSubmitting}
-          inputClassName="min-h-11 md:min-h-10"
-        />
-      </Field>
-
-      <Field label="Número de parcelas" htmlFor="installment_count">
-        <Input
-          id="installment_count"
-          type="number"
-          min={1}
-          max={360}
-          className="min-h-11 md:min-h-10"
-          value={form.installmentCount}
-          onChange={(e) => {
-            // `parseInt` is radix-safe and handles "03" → 3 the way
-            // users expect when they clear and retype. We do NOT
-            // coerce NaN to 1 here: that would snap the controlled
-            // input back to "1" the moment the user clears it, and
-            // the next typed digit would land after "1" (e.g. typing
-            // "3" into a cleared field would render "13" instead of
-            // "3"). Empty input maps to 0 so the schema's min(1)
-            // rule surfaces a clear, localized error in the form
-            // error banner while the user is mid-typing.
-            const raw = e.target.value
-            const parsed = raw === "" ? 0 : parseInt(raw, 10)
-            setForm((f) => ({
-              ...f,
-              installmentCount: Number.isFinite(parsed) ? parsed : 0,
-            }))
-          }}
-          disabled={isSubmitting}
-        />
-      </Field>
-
-      <Field label="Primeiro vencimento" htmlFor="first_due_date">
-        <Input
-          id="first_due_date"
-          type="date"
-          className="min-h-11 md:min-h-10"
-          value={form.firstDueDate}
-          onChange={(e) =>
-            setForm((f) => ({ ...f, firstDueDate: e.target.value }))
-          }
-          disabled={isSubmitting}
-        />
-      </Field>
-
-      <Field label="Método de pagamento" htmlFor="payment_method">
-        <select
-          id="payment_method"
-          disabled={isSubmitting}
-          className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 md:min-h-10"
-          value={form.paymentMethod}
-          onChange={(e) =>
-            setForm((f) => ({ ...f, paymentMethod: e.target.value as PaymentMethod }))
-          }
-        >
-          {PAYMENT_METHODS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field label="Observações (opcional)" htmlFor="notes">
-        <Textarea
-          id="notes"
-          rows={3}
-          maxLength={2000}
-          placeholder="Notas internas sobre o acerto"
-          value={form.notes}
-          onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-          disabled={isSubmitting}
-        />
-      </Field>
+      <details className="group">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+          <span className="underline-offset-2 group-open:underline">
+            Observações (opcional)
+          </span>
+        </summary>
+        <div className="mt-2">
+          <Textarea
+            id="notes"
+            rows={2}
+            maxLength={2000}
+            placeholder="Notas internas sobre o acerto"
+            value={form.notes}
+            onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+            disabled={isSubmitting}
+            aria-label="Observações"
+          />
+        </div>
+      </details>
 
       {formError && (
         <p role="alert" className="text-xs text-destructive">
@@ -251,43 +253,60 @@ export function PaymentPlanForm({
         </p>
       )}
 
-      <div data-testid="installment-preview">
-        <p className="mb-2 text-xs font-medium text-foreground">
-          Prévia das parcelas
+      <div
+        data-testid="installment-preview"
+        className="rounded-lg border border-border-subtle bg-surface-secondary/60 p-3"
+      >
+        <p className="mb-2 text-xs font-medium text-muted-foreground">
+          Prévia
+          {installments.length > 0 ? (
+            <span className="font-mono tabular-nums">
+              {" "}
+              · {installments.length}{" "}
+              {installments.length === 1 ? "parcela" : "parcelas"}
+            </span>
+          ) : null}
         </p>
         {previewErrorMessage && (
           <p role="alert" className="mb-2 text-xs text-destructive">
             {previewErrorMessage}
           </p>
         )}
-        <ul className="space-y-1">
+        <ul
+          className={cn(
+            "space-y-1 overflow-y-auto",
+            isSurface ? "max-h-28" : "max-h-40",
+          )}
+        >
           {installments.map((inst) => (
             <li
               key={inst.position}
               className="font-mono text-xs tabular-nums text-muted-foreground"
             >
-              Parcela {inst.position} · {toISODate(inst.dueDate)} · R${" "}
-              {fmtBRL(inst.amountCents)}
+              {String(inst.position).padStart(2, "0")} ·{" "}
+              {toISODate(inst.dueDate)} · R$ {fmtBRL(inst.amountCents)}
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="flex items-center justify-end gap-2">
-        {onCancel && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={isSubmitting}
-          >
-            Cancelar
+      {!hideFooter ? (
+        <div className="flex items-center justify-end gap-2 pt-1">
+          {onCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              Cancelar
+            </Button>
+          )}
+          <Button type="submit" disabled={isSubmitting || !parsed.success}>
+            {isSubmitting ? "Salvando…" : submitLabel}
           </Button>
-        )}
-        <Button type="submit" disabled={isSubmitting || !parsed.success}>
-          {isSubmitting ? "Salvando…" : submitLabel}
-        </Button>
-      </div>
+        </div>
+      ) : null}
     </form>
   )
 }
@@ -302,8 +321,11 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div>
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-foreground">
+    <div className="min-w-0">
+      <label
+        htmlFor={htmlFor}
+        className="block text-sm font-medium text-muted-foreground"
+      >
         {label}
       </label>
       <div className="mt-1">{children}</div>

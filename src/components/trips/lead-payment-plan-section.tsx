@@ -4,14 +4,12 @@ import { useState } from "react"
 import type { PaymentMethod } from "@/domains/payments/schemas/payment-plan"
 import type {
   PaymentPlanBundle,
-  PaymentPlanFormFieldsInput,
   PaymentPlanWithInstallments,
 } from "@/domains/payments"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InsightCallout } from "@/components/ui/insight-callout"
 import { Panel } from "@/components/ui/panel"
-import { PaymentPlanForm } from "@/components/payments/payment-plan-form"
 import { isRevenueStatus } from "@/domains/leads"
 import { payInstallment } from "@/domains/payments/actions"
 import { isActionError } from "@/domains/_shared/action-result"
@@ -29,29 +27,27 @@ interface LeadPaymentPlanSectionProps {
    */
   onRefresh?: () => void | Promise<void>
   /**
-   * Gates the inline "Criar plano" create-later CTA on the
-   * `NoPlanPanel`. Defaults to `false` so every existing caller that
-   * does not pass it keeps the plain helper-text panel. The owning
-   * surface passes `true` only when the current operator is allowed to
-   * create a plan for an already-won lead.
+   * Gates the "Criar plano" create-later CTA on the `NoPlanPanel`.
+   * Defaults to `false` so every existing caller that does not pass
+   * it keeps the plain helper-text panel. The owning surface passes
+   * `true` only when the current operator is allowed to create a plan
+   * for an already-won lead.
    */
   canCreatePlan?: boolean
   /**
-   * Closed value (in cents) the plan is created against. Forwarded to
-   * the shared `PaymentPlanForm` so its cross-field rules (deposit <=
-   * total, etc.) and installment preview use the right total. Defaults
-   * to `0`; the form's `makePaymentPlanFormFieldsSchema(0)` then
-   * refuses any non-zero deposit, surfacing a localized error instead
-   * of silently generating an impossible plan.
+   * Closed value (in cents) shown in the callout headline when the
+   * lead is won without a plan. Defaults to `0` (headline omits the
+   * amount). The actual plan form lives on the drawer-owned
+   * `PlanCreationSurface`, not inline here.
    */
   totalCents?: number
   /**
-   * Invoked with the form payload when the operator submits the inline
-   * create-later form. The owning surface performs the actual
-   * server-action call + refetch. Defaults to a no-op so the section
+   * Invoked when the operator taps "Criar plano" on the callout. The
+   * owning surface opens its dedicated plan creation surface — this
+   * section does not mount a form. Defaults to a no-op so the section
    * stays render-safe without a parent handler.
    */
-  onCreatePlan?: (payload: PaymentPlanFormFieldsInput) => void | Promise<void>
+  onRequestCreatePlan?: () => void
 }
 
 const INSTALLMENT_STATUS_LABELS: Record<string, string> = {
@@ -67,7 +63,7 @@ export function LeadPaymentPlanSection({
   onRefresh = () => {},
   canCreatePlan = false,
   totalCents = 0,
-  onCreatePlan = () => {},
+  onRequestCreatePlan = () => {},
 }: LeadPaymentPlanSectionProps) {
   if (!isRevenueStatus(status)) return null
 
@@ -80,10 +76,9 @@ export function LeadPaymentPlanSection({
         <ActivePlanPanel plan={activePlan} flush={flush} onRefresh={onRefresh} />
       ) : (
         <NoPlanPanel
-          flush={flush}
           canCreatePlan={canCreatePlan}
           totalCents={totalCents}
-          onCreatePlan={onCreatePlan}
+          onRequestCreatePlan={onRequestCreatePlan}
         />
       )}
       {archivedPlans.length > 0 && (
@@ -223,51 +218,14 @@ function InstallmentRow({
 }
 
 function NoPlanPanel({
-  flush,
   canCreatePlan,
   totalCents,
-  onCreatePlan,
+  onRequestCreatePlan,
 }: {
-  flush?: boolean
   canCreatePlan: boolean
   totalCents: number
-  onCreatePlan: (payload: PaymentPlanFormFieldsInput) => void | Promise<void>
+  onRequestCreatePlan: () => void
 }) {
-  const [showForm, setShowForm] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-
-  async function handleSubmit(payload: PaymentPlanFormFieldsInput) {
-    setSubmitting(true)
-    try {
-      await onCreatePlan(payload)
-      // Only collapse on success. If `onCreatePlan` throws (the
-      // owning surface signals failure after surfacing its own
-      // localized error toast), keep the form mounted so the
-      // operator can fix the input and retry without losing their
-      // typed values.
-      setShowForm(false)
-    } catch {
-      // Swallow: the owning surface already surfaced the
-      // sanitized error via its feedback module. We intentionally
-      // do not re-show it here to avoid double toasts.
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (showForm) {
-    return (
-      <Panel title="Plano de pagamento" flush={flush}>
-        <PaymentPlanForm
-          totalCents={totalCents}
-          onSubmit={handleSubmit}
-          onCancel={() => setShowForm(false)}
-          isSubmitting={submitting}
-        />
-      </Panel>
-    )
-  }
-
   return (
     <InsightCallout
       label="Atenção"
@@ -288,7 +246,7 @@ function NoPlanPanel({
           <Button
             data-testid="lead-payment-plan-cta-create"
             size="sm"
-            onClick={() => setShowForm(true)}
+            onClick={() => onRequestCreatePlan()}
             className="min-h-11 md:min-h-9"
           >
             Criar plano

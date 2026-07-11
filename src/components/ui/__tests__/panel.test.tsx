@@ -79,3 +79,19 @@ describe("Panel — header gating", () => {
     expect(container.querySelector("header")).not.toBeNull()
   })
 })
+
+describe("Panel — action alignment", () => {
+  afterEach(cleanup)
+
+  it("right-aligns the action slot with ml-auto justify-end", () => {
+    const { container } = render(
+      <Panel title="Status" action={<button type="button">Mudar status</button>}>
+        <p>conteúdo</p>
+      </Panel>
+    )
+    const action = container.querySelector("[data-slot='panel-action']")
+    expect(action).not.toBeNull()
+    expect(action!.className).toMatch(/ml-auto/)
+    expect(action!.className).toMatch(/justify-end/)
+  })
+})

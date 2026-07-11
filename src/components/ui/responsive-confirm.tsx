@@ -36,8 +36,19 @@ interface ResponsiveConfirmProps {
    * Used sparingly — the primitive owns the placement and elevation.
    */
   contentClassName?: string
+  /**
+   * Scrim emphasis when this confirm stacks above another surface
+   * (e.g. lead drawer). Prefer **dim** over blur: product register
+   * treats blur as state, not glass decoration. `strong` = darker
+   * veil, no extra blur.
+   */
+  scrim?: "default" | "strong"
   children: React.ReactNode
 }
+
+/** Stronger dim, kill glass blur — emphasis without glassmorphism. */
+const STRONG_SCRIM =
+  "bg-black/25 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
 
 /**
  * Deep module that owns the mobile/desktop surface choice for any
@@ -69,6 +80,7 @@ export function ResponsiveConfirm({
   destructive = false,
   showCloseButton = true,
   contentClassName,
+  scrim = "default",
   children,
 }: ResponsiveConfirmProps) {
   const isMobile = useIsMobile()
@@ -81,16 +93,19 @@ export function ResponsiveConfirm({
     contentClassName,
     destructive && "border border-destructive/30",
   )
+  const overlayClassName = scrim === "strong" ? STRONG_SCRIM : undefined
   return (
     <div
       data-slot="responsive-confirm"
       data-destructive={destructive || undefined}
+      data-scrim={scrim}
     >
       {isDesktop ? (
         <Dialog open={open} onOpenChange={onOpenChange}>
           <DialogContent
             className={fullContentClassName}
             showCloseButton={showCloseButton}
+            overlayClassName={overlayClassName}
             {...(!hasHeader && { "aria-label": "Confirmação" })}
           >
             {(title || description) && (
@@ -110,6 +125,7 @@ export function ResponsiveConfirm({
             side="bottom"
             className={cn("rounded-t-2xl", fullContentClassName)}
             showCloseButton={showCloseButton}
+            overlayClassName={overlayClassName}
             {...(!hasHeader && { "aria-label": "Confirmação" })}
           >
             {(title || description) && (
