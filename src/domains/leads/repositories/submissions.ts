@@ -19,6 +19,12 @@ interface SubmissionRow {
 
 export interface SubmissionWithTraveler extends SubmissionRow {
   travelers: { id: string; full_name: string; email: string; phone: string }
+  trip_groups?: { name: string; agency_id: string }
+}
+
+export interface SubmissionForDrawerRow extends SubmissionRow {
+  travelers: { id: string; full_name: string; email: string; phone: string }
+  trip_groups: { name: string; agency_id: string }
 }
 
 /**
@@ -161,7 +167,7 @@ export async function selectSubmissionContext(
  * record and bridged the gap with `ctx?.trip_groups?.agency_id`.
  */
 export interface SubmissionForDrawer {
-  submission: SubmissionWithTraveler
+  submission: SubmissionForDrawerRow
   agencyId: string
 }
 
@@ -171,15 +177,15 @@ export async function selectSubmissionForDrawer(
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("trip_submissions")
-    .select("*, travelers(*), trip_groups!inner(agency_id)")
+    .select("*, travelers(*), trip_groups!inner(name, agency_id)")
     .eq("id", submissionId)
     .maybeSingle()
   if (error) throw error
   if (!data) return null
-  const agencyId = (data as { trip_groups?: { agency_id?: string } }).trip_groups?.agency_id
+  const row = data as unknown as SubmissionForDrawerRow
+  const agencyId = row.trip_groups.agency_id
   if (!agencyId) return null
-  const submission = data as unknown as SubmissionWithTraveler
-  return { submission, agencyId }
+  return { submission: row, agencyId }
 }
 
 /**

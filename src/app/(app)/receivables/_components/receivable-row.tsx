@@ -50,21 +50,35 @@ function StatusBadge({ status }: { status: ReceivableEffectiveStatus }) {
 const DEFAULT_PAYMENT_METHOD: Database["public"]["Enums"]["payment_method"] =
   "pix"
 
+function buildTripHref(
+  tripId: string | undefined,
+  submissionId: string | undefined,
+): string | null {
+  if (!tripId) return null
+  if (submissionId) return `/trips/${tripId}/submissions?submission=${submissionId}`
+  return `/trips/${tripId}`
+}
+
 function EntityLink({
   href,
   children,
   className,
+  accessibleName,
 }: {
   href: string | null
   children: ReactNode
   className?: string
+  accessibleName?: string
 }) {
   if (!href) {
     return <p className={className}>{children}</p>
   }
+  const isPlaceholder = children === "—"
   return (
     <Link
       href={href}
+      title={accessibleName}
+      aria-label={isPlaceholder ? accessibleName : undefined}
       className={cn(
         className,
         "underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -87,7 +101,8 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
     receivable.effective_status !== "paid" &&
     receivable.effective_status !== "canceled"
   const travelerHref = traveler?.id ? `/travelers/${traveler.id}` : null
-  const tripHref = trip?.id ? `/trips/${trip.id}` : null
+  const submissionId = receivable.payment_plans?.submission_id
+  const tripHref = buildTripHref(trip?.id, submissionId)
   const planContext = `${position}ª de ${formatBRLFromCents(total)}`
 
   if (isTable) {
@@ -106,6 +121,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
           <EntityLink
             href={travelerHref}
             className="block truncate text-sm text-foreground"
+            accessibleName={traveler?.full_name ?? "Viajante não identificado"}
           >
             {traveler?.full_name ?? "—"}
           </EntityLink>
@@ -114,6 +130,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
           <EntityLink
             href={tripHref}
             className="block truncate text-sm text-foreground"
+            accessibleName={trip?.name ?? "Viagem não identificada"}
           >
             {trip?.name ?? "—"}
           </EntityLink>
@@ -135,6 +152,10 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
               installmentId={receivable.id}
               amountCents={receivable.amount_cents}
               paidMethod={paidMethod}
+              position={position}
+              dueDate={receivable.due_date}
+              travelerName={traveler?.full_name ?? "Viajante não identificado"}
+              tripName={trip?.name ?? "Viagem não identificada"}
               compact
             />
           ) : (
@@ -155,6 +176,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
         <EntityLink
           href={travelerHref}
           className="block truncate text-[11px] text-muted-foreground"
+          accessibleName={traveler?.full_name ?? "Viajante não identificado"}
         >
           {traveler?.full_name ?? "—"}
         </EntityLink>
@@ -162,6 +184,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
           <EntityLink
             href={tripHref}
             className="mt-0.5 block truncate text-[11px] text-muted-foreground"
+            accessibleName={trip.name}
           >
             {trip.name}
           </EntityLink>
@@ -184,6 +207,10 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
             installmentId={receivable.id}
             amountCents={receivable.amount_cents}
             paidMethod={paidMethod}
+            position={position}
+            dueDate={receivable.due_date}
+            travelerName={traveler?.full_name ?? "Viajante não identificado"}
+            tripName={trip?.name ?? "Viagem não identificada"}
             compact
           />
         )}

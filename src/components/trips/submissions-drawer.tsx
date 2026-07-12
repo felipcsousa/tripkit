@@ -177,6 +177,8 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
     <ResponsiveSurface
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      title={submission ? `Lead de ${submission.travelers.full_name}` : "Lead"}
+      description="Contexto do lead e próxima ação de cobrança."
       contentClassName="w-full overflow-y-auto sm:max-w-lg p-0 flex flex-col"
     >
       {loading && (
@@ -253,6 +255,8 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             onRefresh={refetch}
             canCreatePlan={canCreatePlan}
             totalCents={totalCents}
+            travelerName={submission.travelers.full_name}
+            tripName={submission.trip_groups?.name ?? "Viagem atual"}
             onRequestCreatePlan={() => {
               setPlanTotalOverride(null)
               setPlanSurfaceOpen(true)

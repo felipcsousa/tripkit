@@ -47,7 +47,11 @@ export function ReceivablesToolbar({
   const hasQuery = query.trim().length > 0
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div
+      className="flex flex-wrap items-center gap-3"
+      role="group"
+      aria-label="Filtros de recebíveis"
+    >
       <div className="relative md:w-64">
         <Input
           value={query}

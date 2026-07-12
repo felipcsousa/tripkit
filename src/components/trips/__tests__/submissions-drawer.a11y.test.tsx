@@ -56,4 +56,46 @@ describe("SubmissionsDrawer a11y", () => {
     const results = await axe(container)
     expect(results).toHaveNoViolations()
   })
+
+  it("names the drawer and no-plan action with the traveler context", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        submission: {
+          ...baseSubmission,
+          status: "won",
+          travelers: {
+            ...baseSubmission.travelers,
+            full_name: "Ana Silva",
+          },
+        },
+        others: [],
+        history: [
+          {
+            id: "history-1",
+            from_status: "negotiating",
+            to_status: "won",
+            changed_at: "2026-06-15T19:15:00Z",
+            changed_by_user_id: null,
+            metadata: { closed_value_cents: 150_000 },
+          },
+        ],
+        formFields: [],
+        paymentPlan: { activePlan: null, archivedPlans: [] },
+        notes: [],
+        userNames: {},
+      }),
+    } as Response)
+
+    render(
+      <SubmissionsDrawer tripId="t-1" submissionId="s-1" onClose={() => {}} />,
+    )
+
+    expect(
+      await screen.findByRole("dialog", { name: "Lead de Ana Silva" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Criar plano para Ana Silva" }),
+    ).toBeInTheDocument()
+  })
 })

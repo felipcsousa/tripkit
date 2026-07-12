@@ -10,12 +10,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import type { ReceivableView } from "@/domains/payments"
+import type { ReceivableView, ReceivablesPeriod } from "@/domains/payments"
 import type { WonWithoutPlanLead } from "./types"
 import {
   ReceivablesToolbar,
   type ReceivableStatusFilter,
 } from "./receivables-toolbar"
+import { ReceivablesPeriodSelector } from "./receivables-period-selector"
 import { ReceivablesCards } from "./receivables-cards"
 import { ReceivablesEmpty } from "./receivables-empty"
 import { ReceivablesTable } from "./receivables-table"
@@ -27,6 +28,8 @@ interface ReceivablesListProps {
   /** Paid with paid_at in the current month — chip "Pagos". */
   paidThisMonth?: ReceivableView[]
   pendingWonLeads: WonWithoutPlanLead[]
+  period?: ReceivablesPeriod
+  collectionLabel?: string
 }
 
 /**
@@ -46,6 +49,8 @@ export function ReceivablesList({
   collection,
   paidThisMonth = [],
   pendingWonLeads,
+  period = "month",
+  collectionLabel = "Parcelas em atraso e vencimentos do período selecionado.",
 }: ReceivablesListProps) {
   const [statusFilter, setStatusFilter] =
     useState<ReceivableStatusFilter>("collection")
@@ -99,6 +104,13 @@ export function ReceivablesList({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-border-hairline pt-4">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Cobrar agora</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{collectionLabel}</p>
+        </div>
+        <ReceivablesPeriodSelector active={period} />
+      </div>
       <WonWithoutPlanPanel pendingLeads={pendingWonLeads} />
 
       {!hasListData && pendingWonLeads.length > 0 ? (

@@ -59,14 +59,13 @@ describe("<WonWithoutPlanPanel />", () => {
     expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByText(/Jalapão/)).toBeInTheDocument()
     expect(screen.getByText("João Costa")).toBeInTheDocument()
-    // Label may also contain "criar plano"; assert row CTAs by exact name.
-    expect(screen.getAllByRole("button", { name: /^criar plano$/i })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: /^criar plano para/i })).toHaveLength(2)
     expect(screen.getAllByText(/^sem plano$/i).length).toBeGreaterThanOrEqual(2)
   })
 
   it("renders 'Criar plano' CTAs with the dark variant", () => {
     render(<WonWithoutPlanPanel pendingLeads={[mkLead(1), mkLead(2)]} />)
-    const criar = screen.getAllByRole("button", { name: /^criar plano$/i })
+    const criar = screen.getAllByRole("button", { name: /^criar plano para/i })
     expect(criar).toHaveLength(2)
     for (const node of criar) {
       const cta = node.closest("[data-slot='button']") ?? node

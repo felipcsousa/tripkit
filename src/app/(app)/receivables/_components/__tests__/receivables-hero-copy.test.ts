@@ -6,44 +6,28 @@ import {
 } from "../receivables-hero-copy"
 
 describe("buildReceivablesHeroContext", () => {
-  it("empty month copy when no pending and no overdue", () => {
+  it("empty copy when no pending and no overdue", () => {
     expect(
-      buildReceivablesHeroContext({
-        pendingCount: 0,
-        overdueCount: 0,
-        overdueCents: 0,
-      }),
-    ).toBe("Nenhuma parcela prevista para este mês.")
+      buildReceivablesHeroContext(0, 0, 0),
+    ).toBe("Nenhuma parcela prevista.")
   })
 
   it("singular previsto with no overdue", () => {
     expect(
-      buildReceivablesHeroContext({
-        pendingCount: 1,
-        overdueCount: 0,
-        overdueCents: 0,
-      }),
+      buildReceivablesHeroContext(1, 0, 0),
     ).toBe("1 previsto · nenhuma em atraso")
   })
 
   it("plural previstos with overdue amount", () => {
     expect(
-      buildReceivablesHeroContext({
-        pendingCount: 2,
-        overdueCount: 1,
-        overdueCents: 15000,
-      }),
+      buildReceivablesHeroContext(2, 1, 15000),
     ).toMatch(/^2 previstos · 1 em atraso \(R\$\s*150,00\)$/)
   })
 
-  it("zero previsto with overdue only", () => {
+  it("zero pending with overdue only", () => {
     expect(
-      buildReceivablesHeroContext({
-        pendingCount: 0,
-        overdueCount: 3,
-        overdueCents: 9900,
-      }),
-    ).toMatch(/^0 previsto · 3 em atraso \(R\$\s*99,00\)$/)
+      buildReceivablesHeroContext(0, 3, 9900),
+    ).toMatch(/^Nenhum previsto · 3 em atraso \(R\$\s*99,00\)$/)
   })
 })
 

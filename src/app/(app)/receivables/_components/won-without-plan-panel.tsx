@@ -73,6 +73,7 @@ export function WonWithoutPlanPanel({
               render={
                 <Link
                   href={`/trips/${lead.trip_group_id}/submissions?submission=${lead.id}`}
+                  aria-label={`Criar plano para ${lead.travelers?.full_name ?? "cliente"}`}
                 />
               }
             >

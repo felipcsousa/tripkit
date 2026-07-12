@@ -10,14 +10,24 @@ import { selectWonSubmissionsWithoutActivePlan } from "@/domains/payments/reposi
 import { computeKpis } from "@/domains/payments/services/payments"
 import type { ReceivableView } from "@/domains/payments/types"
 import {
+  RECEIVABLES_PERIOD_LABELS,
+  RECEIVABLES_PERIODS,
+  receivablesPeriodRange,
+  type ReceivablesPeriod,
+} from "@/domains/payments"
+import {
   civilMonthBoundsInTimeZone,
   formatBRLFromCents,
   formatBRLFromCentsParts,
 } from "@/lib/format"
-import { ReceivablesHero } from "./_components/receivables-hero"
+import {
+  ReceivablesHero,
+  buildReceivablesHeroLabel,
+} from "./_components/receivables-hero"
 import {
   buildReceivablesHeroContext,
   buildReceivablesOverdueSub,
+  sumPendingCents,
 } from "./_components/receivables-hero-copy"
 import { ReceivablesList } from "./_components/receivables-list"
 import { ReceivablesEmpty } from "./_components/receivables-empty"
@@ -46,7 +56,24 @@ function sortCollection(rows: ReceivableView[]): ReceivableView[] {
   })
 }
 
-export default async function ReceivablesPage() {
+function resolvePeriod(value: string | string[] | undefined): ReceivablesPeriod {
+  if (typeof value !== "string") return "month"
+  return RECEIVABLES_PERIODS.includes(value as ReceivablesPeriod)
+    ? (value as ReceivablesPeriod)
+    : "month"
+}
+
+function toIsoDate(value: Date | undefined): string | undefined {
+  return value?.toISOString().slice(0, 10)
+}
+
+export default async function ReceivablesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string | string[] }>
+}) {
+  const { period: rawPeriod } = await searchParams
+  const period = resolvePeriod(rawPeriod)
   const agencyId = await getCurrentAgencyId()
   if (!agencyId) {
     return (
@@ -63,11 +90,12 @@ export default async function ReceivablesPage() {
 
   const today = new Date()
   const { monthStart, monthEnd } = civilMonthBoundsInTimeZone(today)
+  const periodRange = receivablesPeriodRange(period, today)
 
   // Bound the overdue list payload (oldest due first); full overdue
   // totals still drive hero/KPI chips via a light aggregate query.
   const OVERDUE_LIST_LIMIT = 50
-  const [overdue, overdueTotals, pendingMonth, paidMonth, pendingWonLeads] =
+  const [overdue, overdueTotals, pendingPeriod, paidMonth, pendingWonLeads] =
     await Promise.all([
       selectInstallmentsForAgency(agencyId, {
         status: "overdue",
@@ -76,17 +104,17 @@ export default async function ReceivablesPage() {
       selectOverdueTotalsForAgency(agencyId),
       selectInstallmentsForAgency(agencyId, {
         status: "pending",
-        dateFrom: monthStart,
-        dateTo: monthEnd,
+        dateFrom: toIsoDate(periodRange.dateFrom),
+        dateTo: toIsoDate(periodRange.dateTo),
       }),
       selectPaidInstallmentsForAgencyInMonth(agencyId, { monthStart, monthEnd }),
       selectWonSubmissionsWithoutActivePlan(agencyId),
     ])
 
-  const collection = sortCollection(mergeById([...overdue, ...pendingMonth]))
+  const collection = sortCollection(mergeById([...overdue, ...pendingPeriod]))
   // KPIs from pending-month + paid-month rows, then overlay full overdue
   // totals so a capped list does not under-count hero "Em atraso".
-  const baseKpis = computeKpis(mergeById([...pendingMonth, ...paidMonth]), today)
+  const baseKpis = computeKpis(mergeById([...pendingPeriod, ...paidMonth]), today)
   const kpis = {
     ...baseKpis,
     overdueCents: overdueTotals.amountCents,
@@ -95,10 +123,25 @@ export default async function ReceivablesPage() {
   const monthName = monthNameFormatter.format(
     new Date(`${monthStart}T00:00:00`)
   )
+  const collectionLabel =
+    period === "all"
+      ? "Parcelas em atraso e todo o cronograma de vencimentos."
+      : period === "month"
+        ? `Parcelas em atraso e vencimentos de ${monthName}.`
+        : `Parcelas em atraso e vencimentos dos ${RECEIVABLES_PERIOD_LABELS[period].toLowerCase()}.`
 
-  const toReceive = formatBRLFromCentsParts(kpis.toReceiveThisMonthCents)
-  const heroContext = buildReceivablesHeroContext(kpis)
-  const overdueSub = buildReceivablesOverdueSub(kpis.overdueCount)
+  const toReceiveCents = sumPendingCents(pendingPeriod)
+  const toReceive = formatBRLFromCentsParts(toReceiveCents)
+  const heroLabel = buildReceivablesHeroLabel(period, monthName)
+  const pendingPeriodCount = pendingPeriod.filter(
+    (r) => r.effective_status === "pending",
+  ).length
+  const heroContext = buildReceivablesHeroContext(
+    pendingPeriodCount,
+    overdueTotals.count,
+    overdueTotals.amountCents,
+  )
+  const overdueSub = buildReceivablesOverdueSub(overdueTotals.count)
 
   const hasWork = hasReceivablesWork({
     collectionCount: collection.length,
@@ -114,10 +157,10 @@ export default async function ReceivablesPage() {
         hidePrimaryAction
       />
       <ReceivablesHero
-        label={`A receber este mês · ${monthName}`}
+        label={heroLabel}
         value={toReceive.value}
         valueSuffix={toReceive.suffix}
-        muted={kpis.toReceiveThisMonthCents === 0}
+        muted={toReceiveCents === 0}
         context={heroContext}
         supportingStats={[
           {
@@ -151,6 +194,8 @@ export default async function ReceivablesPage() {
           collection={collection}
           paidThisMonth={paidMonth}
           pendingWonLeads={pendingWonLeads}
+          period={period}
+          collectionLabel={collectionLabel}
         />
       )}
     </div>

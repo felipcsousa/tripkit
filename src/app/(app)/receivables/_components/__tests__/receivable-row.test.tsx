@@ -32,6 +32,7 @@ function mkReceivable(
     tripName?: string
     travelerId?: string
     tripId?: string
+    submissionId?: string
   } = {}
 ): ReceivableView {
   return {
@@ -49,7 +50,7 @@ function mkReceivable(
     receipt_url: null,
     payment_plans: {
       id: "plan-1",
-      submission_id: "sub-1",
+      submission_id: overrides.submissionId ?? "sub-1",
       total_cents: overrides.total_cents ?? 150000,
       currency: "BRL",
       payment_method: "pix",
@@ -120,7 +121,23 @@ describe("ReceivableRow — navigation and plan context (BUG-004 + mobile parity
     const client = screen.getByRole("link", { name: "Round2 Public" })
     expect(client).toHaveAttribute("href", "/travelers/trav-99")
     const trip = screen.getByRole("link", { name: "BATATA COM ARROZ" })
-    expect(trip).toHaveAttribute("href", "/trips/trip-77")
+    expect(trip).toHaveAttribute("href", "/trips/trip-77/submissions?submission=sub-1")
+  })
+
+  it("links trip name to plain trip detail when there is no submission", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          tripName: "Sem Submissão",
+          tripId: "trip-no-sub",
+          submissionId: "",
+        })}
+        variant="table"
+      />,
+    )
+    const trip = screen.getByRole("link", { name: "Sem Submissão" })
+    expect(trip).toHaveAttribute("href", "/trips/trip-no-sub")
+    expect(trip.getAttribute("href")).not.toContain("submission")
   })
 
   it("shows installment position of plan total on the desktop table", () => {
@@ -172,8 +189,35 @@ describe("ReceivableRow — navigation and plan context (BUG-004 + mobile parity
     )
     expect(screen.getByRole("link", { name: "Jalapão" })).toHaveAttribute(
       "href",
-      "/trips/trip-m",
+      "/trips/trip-m/submissions?submission=sub-1",
     )
     expect(screen.getByText(/2ª de R\$\s*480\.000,00/)).toBeInTheDocument()
+  })
+})
+
+describe("ReceivableRow — accessible name for EntityLink", () => {
+  it("does not set aria-label when the traveler name is visible (real name)", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({
+          travelerName: "Ana Silva",
+          travelerId: "trav-1",
+          tripId: "trip-1",
+        })}
+        variant="table"
+      />,
+    )
+    const link = screen.getByRole("link", { name: "Ana Silva" })
+    expect(link).not.toHaveAttribute("aria-label")
+    expect(link).toHaveAttribute("title", "Ana Silva")
+  })
+
+  it("sets aria-label to the fallback when the traveler name is missing (renders —)", () => {
+    const receivable = mkReceivable({ travelerId: "trav-1", tripId: "trip-1" })
+    receivable.payment_plans!.travelers!.full_name = null as unknown as string
+    render(<ReceivableRow receivable={receivable} variant="table" />)
+    const link = screen.getByRole("link", { name: "Viajante não identificado" })
+    expect(link).toHaveAttribute("aria-label", "Viajante não identificado")
+    expect(link).toHaveAttribute("title", "Viajante não identificado")
   })
 })

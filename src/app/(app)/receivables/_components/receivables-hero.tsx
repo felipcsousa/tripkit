@@ -1,10 +1,20 @@
 import * as React from "react"
 import { HeroMetric } from "@/components/ui/hero-metric"
+import type { ReceivablesPeriod } from "@/domains/payments"
 
 export type ReceivablesSupportingStat = {
   label: string
   value: string
   sub: string
+}
+
+export function buildReceivablesHeroLabel(
+  period: ReceivablesPeriod,
+  monthName: string,
+): string {
+  if (period === "next30") return "A receber nos próximos 30 dias"
+  if (period === "all") return "A receber (cronograma)"
+  return `A receber este mês · ${monthName}`
 }
 
 interface ReceivablesHeroProps {
@@ -36,7 +46,7 @@ export function ReceivablesHero({
         />
         {supportingStats.map((stat) => (
           <div key={stat.label} className="md:pt-2">
-            <div className="text-sm font-medium text-muted-foreground">
+            <div className="text-sm font-medium text-muted-foreground whitespace-nowrap">
               {stat.label}
             </div>
             <div className="font-mono mt-2 text-3xl font-medium text-muted-foreground">

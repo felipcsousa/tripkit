@@ -1,59 +1,34 @@
 "use client"
 
-import { useState } from "react"
-import type { PaymentMethod } from "@/domains/payments/schemas/payment-plan"
-import type {
-  PaymentPlanBundle,
-  PaymentPlanWithInstallments,
+import type { PaymentPlanBundle, PaymentPlanWithInstallments } from "@/domains/payments"
+import {
+  selectNextCollectionInstallment,
+  splitInstallmentsForSchedule,
 } from "@/domains/payments"
+import { isRevenueStatus } from "@/domains/leads"
+import { RegisterInstallmentPayment } from "@/components/payments/register-installment-payment"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InsightCallout } from "@/components/ui/insight-callout"
 import { Panel } from "@/components/ui/panel"
-import { isRevenueStatus } from "@/domains/leads"
-import { payInstallment } from "@/domains/payments/actions"
-import { isActionError } from "@/domains/_shared/action-result"
-import { showError, showSuccess } from "@/lib/feedback"
-import { formatBRLFromCents, formatDate } from "@/lib/format"
-
-interface LeadPaymentPlanSectionProps {
-  status: string
-  paymentPlanBundle: PaymentPlanBundle | null
-  flush?: boolean
-  /**
-   * Called after the user registers a pending installment so the
-   * parent can refresh the bundle. Defaults to a no-op so the section
-   * stays usable in tests / dead-paths where there is no owning drawer.
-   */
-  onRefresh?: () => void | Promise<void>
-  /**
-   * Gates the "Criar plano" create-later CTA on the `NoPlanPanel`.
-   * Defaults to `false` so every existing caller that does not pass
-   * it keeps the plain helper-text panel. The owning surface passes
-   * `true` only when the current operator is allowed to create a plan
-   * for an already-won lead.
-   */
-  canCreatePlan?: boolean
-  /**
-   * Closed value (in cents) shown in the callout headline when the
-   * lead is won without a plan. Defaults to `0` (headline omits the
-   * amount). The actual plan form lives on the drawer-owned
-   * `PlanCreationSurface`, not inline here.
-   */
-  totalCents?: number
-  /**
-   * Invoked when the operator taps "Criar plano" on the callout. The
-   * owning surface opens its dedicated plan creation surface — this
-   * section does not mount a form. Defaults to a no-op so the section
-   * stays render-safe without a parent handler.
-   */
-  onRequestCreatePlan?: () => void
-}
+import { formatBRLFromCents, formatDate, formatLocalDate } from "@/lib/format"
 
 const INSTALLMENT_STATUS_LABELS: Record<string, string> = {
   paid: "Pago",
   pending: "Pendente",
   canceled: "Cancelado",
+}
+
+interface LeadPaymentPlanSectionProps {
+  status: string
+  paymentPlanBundle: PaymentPlanBundle | null
+  flush?: boolean
+  onRefresh?: () => void | Promise<void>
+  canCreatePlan?: boolean
+  totalCents?: number
+  travelerName?: string
+  tripName?: string
+  onRequestCreatePlan?: () => void
 }
 
 export function LeadPaymentPlanSection({
@@ -63,6 +38,8 @@ export function LeadPaymentPlanSection({
   onRefresh = () => {},
   canCreatePlan = false,
   totalCents = 0,
+  travelerName = "",
+  tripName = "Viagem atual",
   onRequestCreatePlan = () => {},
 }: LeadPaymentPlanSectionProps) {
   if (!isRevenueStatus(status)) return null
@@ -73,11 +50,18 @@ export function LeadPaymentPlanSection({
   return (
     <>
       {activePlan ? (
-        <ActivePlanPanel plan={activePlan} flush={flush} onRefresh={onRefresh} />
+        <ActivePlanPanel
+          plan={activePlan}
+          flush={flush}
+          travelerName={travelerName}
+          tripName={tripName}
+          onRefresh={onRefresh}
+        />
       ) : (
         <NoPlanPanel
           canCreatePlan={canCreatePlan}
           totalCents={totalCents}
+          travelerName={travelerName}
           onRequestCreatePlan={onRequestCreatePlan}
         />
       )}
@@ -91,139 +75,160 @@ export function LeadPaymentPlanSection({
 function ActivePlanPanel({
   plan,
   flush,
+  travelerName,
+  tripName,
   onRefresh,
 }: {
   plan: PaymentPlanWithInstallments
   flush?: boolean
+  travelerName: string
+  tripName: string
   onRefresh: () => void | Promise<void>
 }) {
-  // MVP invariant (locked in spec): when an installment has
-  // status === "paid", paid_amount_cents === amount_cents.
-  // Partial payments are out of MVP scope, so the reducer sums
-  // amount_cents directly. If partial payments are ever introduced,
-  // switch to summing paid_amount_cents exclusively and recomputing
-  // the balance accordingly. The schema definition for
-  // `payment_installments` is the single source of truth for the
-  // invariant.
-  const received = plan.payment_installments
-    .filter((i) => i.status === "paid")
-    .reduce((acc, i) => acc + i.amount_cents, 0)
-  const balance = plan.total_cents - received
+  const today = formatLocalDate(new Date())
+  const receivedInstallments = plan.payment_installments.filter(
+    (installment) => installment.status === "paid",
+  )
+  const received = receivedInstallments.reduce(
+    (total, installment) => total + installment.amount_cents,
+    0,
+  )
+  const balance = Math.max(plan.total_cents - received, 0)
+  const next = selectNextCollectionInstallment(
+    plan.payment_installments,
+    today,
+  )
+  const { pending, settled } = splitInstallmentsForSchedule(
+    plan.payment_installments,
+  )
 
   return (
     <Panel title="Plano de pagamento" flush={flush}>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          <SummaryChip label="Contratado" value={formatBRLFromCents(plan.total_cents)} />
-          <SummaryChip label="Recebido" value={formatBRLFromCents(received)} />
-          <SummaryChip label="Saldo" value={formatBRLFromCents(balance)} />
-        </div>
-        <ul className="space-y-2">
-          {plan.payment_installments.map((inst) => (
-            <InstallmentRow
-              key={inst.id}
-              inst={inst}
-              planPaymentMethod={plan.payment_method}
-              onRefresh={onRefresh}
-            />
-          ))}
-        </ul>
+      <div className="flex flex-col gap-5">
+        <section aria-label="Resumo do plano">
+          <p className="text-[11px] text-muted-foreground">Saldo a receber</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-foreground">
+            {formatBRLFromCents(balance)}
+          </p>
+          <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+            {receivedInstallments.length} de {plan.payment_installments.length} parcelas recebidas · {formatBRLFromCents(plan.total_cents)} contratado
+          </p>
+        </section>
+
+        {next ? (
+          <section className="border-t border-border-hairline pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Próxima cobrança
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-3">
+              <div>
+                <p className="font-mono text-xl font-semibold tabular-nums text-foreground">
+                  {formatBRLFromCents(next.amount_cents)}
+                </p>
+                <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+                  Parcela {String(next.position).padStart(2, "0")} · {formatDate(next.due_date)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {dueState(next.due_date, today)}
+                </p>
+              </div>
+              <RegisterInstallmentPayment
+                installmentId={next.id}
+                position={next.position}
+                amountCents={next.amount_cents}
+                dueDate={next.due_date}
+                paidMethod={plan.payment_method}
+                travelerName={travelerName}
+                tripName={tripName}
+                onRegistered={onRefresh}
+                trigger={(open) => (
+                  <Button type="button" variant="outline" onClick={open} className="min-h-11 md:min-h-9">
+                    Registrar pagamento
+                  </Button>
+                )}
+              />
+            </div>
+          </section>
+        ) : (
+          <p className="border-t border-border-hairline pt-4 text-sm font-medium text-foreground">
+            Plano quitado
+          </p>
+        )}
+
+        <details className="border-t border-border-hairline pt-3">
+          <summary className="cursor-pointer text-sm font-medium text-foreground">
+            Ver cronograma ({plan.payment_installments.length} parcelas)
+          </summary>
+          <div className="mt-3">
+            {pending.length > 0 && (
+              <ul className="border-t border-border-hairline">
+                {pending.map((installment) => (
+                  <ScheduleRow key={installment.id} installment={installment} />
+                ))}
+              </ul>
+            )}
+            {settled.length > 0 && (
+              <details className="mt-3 border-t border-border-hairline pt-3">
+                <summary className="cursor-pointer text-xs text-muted-foreground">
+                  Histórico ({settled.length})
+                </summary>
+                <ul className="mt-2 border-t border-border-hairline">
+                  {settled.map((installment) => (
+                    <ScheduleRow key={installment.id} installment={installment} />
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        </details>
       </div>
     </Panel>
   )
 }
 
-function InstallmentRow({
-  inst,
-  planPaymentMethod,
-  onRefresh,
+function ScheduleRow({
+  installment,
 }: {
-  inst: PaymentPlanWithInstallments["payment_installments"][number]
-  planPaymentMethod: PaymentMethod
-  onRefresh: () => void | Promise<void>
+  installment: PaymentPlanWithInstallments["payment_installments"][number]
 }) {
-  const [submittingId, setSubmittingId] = useState<string | null>(null)
-
-  async function handleRegister() {
-    setSubmittingId(inst.id)
-    try {
-      // `payInstallment` returns `ActionResult` (errors are surfaced as
-      // a value), but it can still throw on unexpected runtime faults
-      // (network reset, RPC layer panic, etc.). Wrap the call so those
-      // surface as a localized toast instead of an unhandled
-      // rejection.
-      const result = await payInstallment({
-        installmentId: inst.id,
-        // Default the payment method to whatever the parent plan
-        // recorded at creation. Without a method picker on this row
-        // (MVP simplification), this is the only signal we have; a
-        // future cycle can add a per-row "registrar" sheet that asks
-        // for method/notes/receipt URL explicitly.
-        paidMethod: planPaymentMethod,
-      })
-      if (isActionError(result)) {
-        showError(result.error)
-        return
-      }
-      showSuccess("Pagamento registrado.")
-      await onRefresh()
-    } catch (e) {
-      console.error("[LeadPaymentPlanSection] payInstallment threw", e)
-      showError("Não foi possível registrar o pagamento.")
-    } finally {
-      setSubmittingId(null)
-    }
-  }
-
+  const isPaid = installment.status === "paid"
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-card px-3 py-2.5">
+    <li className="flex items-center justify-between gap-3 border-b border-border-hairline py-3 last:border-b-0">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="font-mono text-sm font-medium tabular-nums text-muted-foreground">
-          {String(inst.position).padStart(2, "0")}
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {String(installment.position).padStart(2, "0")}
         </span>
         <div className="min-w-0">
           <p className="font-mono text-sm font-medium tabular-nums text-foreground">
-            {formatBRLFromCents(inst.amount_cents)}
+            {formatBRLFromCents(installment.amount_cents)}
           </p>
           <p className="font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDate(inst.due_date)}
+            {formatDate(installment.due_date)}
           </p>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <Badge
-          // TODO(partial-payments): the current scheme is binary
-          // (paid vs. everything-else). Once the schema captures
-          // partial-amount payments, "paid-partial" needs its own
-          // variant distinct from "paid" / "pending" / "canceled".
-          variant={inst.status === "paid" ? "secondary" : "outline"}
-          size="sm"
-        >
-          {INSTALLMENT_STATUS_LABELS[inst.status] ?? inst.status}
-        </Badge>
-        {inst.status === "pending" && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRegister}
-            disabled={submittingId === inst.id}
-            className="min-h-11 md:min-h-9"
-          >
-            {submittingId === inst.id ? "Registrando…" : "Registrar"}
-          </Button>
-        )}
-      </div>
+      <Badge variant={isPaid ? "secondary" : "outline"} size="sm">
+        {INSTALLMENT_STATUS_LABELS[installment.status] ?? installment.status}
+      </Badge>
     </li>
   )
+}
+
+function dueState(dueDate: string, today: string): string {
+  if (dueDate < today) return "Em atraso"
+  if (dueDate === today) return "Vence hoje"
+  return "Próximo vencimento"
 }
 
 function NoPlanPanel({
   canCreatePlan,
   totalCents,
+  travelerName,
   onRequestCreatePlan,
 }: {
   canCreatePlan: boolean
   totalCents: number
+  travelerName: string
   onRequestCreatePlan: () => void
 }) {
   return (
@@ -247,6 +252,7 @@ function NoPlanPanel({
             data-testid="lead-payment-plan-cta-create"
             size="sm"
             onClick={() => onRequestCreatePlan()}
+            aria-label={travelerName ? `Criar plano para ${travelerName}` : "Criar plano"}
             className="min-h-11 md:min-h-9"
           >
             Criar plano
@@ -273,30 +279,21 @@ function ArchivedPlansPanel({
           Ver histórico
         </summary>
         <ul className="mt-2 space-y-2">
-          {plans.map((p) => (
+          {plans.map((plan) => (
             <li
-              key={p.id}
+              key={plan.id}
               className="flex items-center justify-between gap-3 text-sm"
             >
               <span className="text-muted-foreground">
-                {p.archived_at ? formatDate(p.archived_at) : ""}
+                {plan.archived_at ? formatDate(plan.archived_at) : ""}
               </span>
               <span className="font-mono font-medium tabular-nums">
-                {formatBRLFromCents(p.total_cents)}
+                {formatBRLFromCents(plan.total_cents)}
               </span>
             </li>
           ))}
         </ul>
       </details>
     </Panel>
-  )
-}
-
-function SummaryChip({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-surface-secondary px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</p>
-    </div>
   )
 }

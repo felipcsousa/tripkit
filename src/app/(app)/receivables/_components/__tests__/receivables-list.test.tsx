@@ -346,3 +346,13 @@ describe("<ReceivablesList /> toolbar touch targets (AGENTS.md Mobile UX)", () =
     })
   })
 })
+
+describe("<ReceivablesList /> typography hierarchy (AGENTS.md §3 Title role)", () => {
+  it("renders the Cobrar agora heading with Title role classes (text-sm font-semibold)", () => {
+    render(<ReceivablesList collection={[mk()]} pendingWonLeads={[]} />)
+    const heading = screen.getByRole("heading", { name: /cobrar agora/i })
+    expect(heading).toBeInTheDocument()
+    expect(heading.className).toMatch(/\btext-sm\b/)
+    expect(heading.className).toMatch(/\bfont-semibold\b/)
+  })
+})
