@@ -67,15 +67,6 @@ export function formatBRLCompact(cents: number): string {
 }
 
 /**
- * Backwards-compatible alias for `formatBRLFromReais`. Existing call
- * sites continue to work; new code should call the explicit
- * `formatBRLFromCents` / `formatBRLFromReais` variant.
- *
- * @deprecated Use `formatBRLFromCents` (cents) or `formatBRLFromReais` (reais).
- */
-export const formatCurrency = formatBRLFromReais
-
-/**
  * Short Portuguese month names (no period, no "de"). Used by the
  * canonical `formatDate` / `formatDateRange` helpers below — `Intl`
  * would give us `de jun.` for pt-BR short months, which reads as

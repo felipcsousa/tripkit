@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   APP_TIME_ZONE,
   civilMonthBoundsInTimeZone,
-  formatCurrency,
+  formatBRLFromReais,
   formatDate,
   formatDateRange,
   formatDateTime,
@@ -16,10 +16,10 @@ import {
   telHref,
 } from "../format"
 
-describe("formatCurrency", () => {
+describe("formatBRLFromReais", () => {
   it("formats BRL amounts using pt-BR conventions", () => {
-    expect(formatCurrency(0)).toMatch(/R\$\s*0,00/)
-    expect(formatCurrency(1234.56)).toMatch(/R\$\s*1\.234,56/)
+    expect(formatBRLFromReais(0)).toMatch(/R\$\s*0,00/)
+    expect(formatBRLFromReais(1234.56)).toMatch(/R\$\s*1\.234,56/)
   })
 })
 

@@ -80,37 +80,4 @@ describe("BRL units lock", () => {
     }
     expect(hits).toEqual([])
   })
-
-  it("forbids formatCurrency() in components/views (use formatBRLFromCents)", () => {
-    const allFiles = walk(SRC_ROOT, [])
-    const offenders: string[] = []
-    for (const file of allFiles) {
-      const rel = file.replace(`${process.cwd()}/`, "")
-      // src/lib/ holds the canonical helpers (and the legacy
-      // `formatCurrency` alias); src/app/ contains `not-found` etc.
-      // The lock fires anywhere a consumer accidentally pulls in the
-      // legacy alias. We exclude src/app on purpose: pages may import
-      // `formatCurrency` only if a server-component adapter hasn't been
-      // migrated yet — those are caught by TypeScript and lint, not by
-      // this lock.
-      if (rel.startsWith("src/lib/")) continue
-      let content: string
-      try {
-        content = readFileSync(file, "utf8")
-      } catch {
-        continue
-      }
-      if (/formatCurrency\b/.test(content)) {
-        offenders.push(rel)
-      }
-    }
-    if (offenders.length > 0) {
-      throw new Error(
-        `formatCurrency is deprecated outside src/lib/format.ts. ` +
-          `Use formatBRLFromCents (cents) or formatBRLFromReais (reais). Found in:\n` +
-          offenders.map((f) => `  ${f}`).join("\n")
-      )
-    }
-    expect(offenders).toEqual([])
-  })
 })
