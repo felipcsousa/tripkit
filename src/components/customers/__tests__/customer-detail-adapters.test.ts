@@ -24,6 +24,11 @@ const baseDetail: CustomerDetail360 = {
   installments: [],
   hasMoreSubmissions: false,
   hasMoreInstallments: false,
+  // Next-action targets: the adapter doesn't read these, but the type
+  // extension requires the fields. Adapter tests stay isolated from the
+  // next-action feature.
+  wonWithoutPlan: null,
+  followUp: null,
   stats: {
     submissionsCount: 3,
     wonCount: 1,
@@ -295,6 +300,157 @@ describe("toCustomerDetailViewModel", () => {
     })
     expect(vm.upcomingInstallments).toHaveLength(1)
     expect(vm.upcomingInstallments[0]?.id).toBe("00000000-0000-4000-8000-000000000010")
+  })
+})
+
+describe("toCustomerDetailViewModel — next-action target pass-through", () => {
+  const NOW = new Date("2026-07-16T12:00:00.000Z")
+
+  it("forwards wonWithoutPlan and followUp targets onto the view model", () => {
+    const wonWithoutPlan = {
+      submissionId: "00000000-0000-4000-8000-000000000aaa",
+      tripGroupId: "00000000-0000-4000-8000-000000000bbb",
+    }
+    const followUp = {
+      submissionId: "00000000-0000-4000-8000-000000000ccc",
+      tripGroupId: "00000000-0000-4000-8000-000000000ddd",
+    }
+
+    const vm = toCustomerDetailViewModel({
+      detail: { ...baseDetail, wonWithoutPlan, followUp },
+      now: NOW,
+    })
+
+    expect(vm.wonWithoutPlan).toEqual(wonWithoutPlan)
+    expect(vm.followUp).toEqual(followUp)
+  })
+
+  it("derives nextAction.kind='collect' from stats when overdue installments exist", () => {
+    const vm = toCustomerDetailViewModel({
+      detail: {
+        ...baseDetail,
+        stats: {
+          ...baseDetail.stats,
+          overdueInstallmentsCount: 2,
+          overdueAmountCents: 123456,
+        },
+        wonWithoutPlan: {
+          submissionId: "00000000-0000-4000-8000-000000000aaa",
+          tripGroupId: "00000000-0000-4000-8000-000000000bbb",
+        },
+        followUp: {
+          submissionId: "00000000-0000-4000-8000-000000000ccc",
+          tripGroupId: "00000000-0000-4000-8000-000000000ddd",
+        },
+      },
+      now: NOW,
+    })
+
+    expect(vm.nextAction?.kind).toBe("collect")
+    expect(vm.nextAction?.href).toBe(`/receivables?traveler=${TRAVELER_ID}`)
+    expect(vm.nextAction?.callout).toBe(true)
+    expect(vm.nextAction?.label).toBe("Cobrar R$ 1.234,56")
+  })
+
+  it("collect overrides create_plan and follow_up signals (priority order)", () => {
+    // Both overdue and won-without-plan and follow-up targets are present.
+    // The locked priority is collect > create_plan > follow_up. The
+    // adapter must surface the overdue action, not the soft signals.
+    const vm = toCustomerDetailViewModel({
+      detail: {
+        ...baseDetail,
+        stats: {
+          ...baseDetail.stats,
+          overdueInstallmentsCount: 1,
+          overdueAmountCents: 5000,
+        },
+        wonWithoutPlan: {
+          submissionId: "00000000-0000-4000-8000-000000000aaa",
+          tripGroupId: "00000000-0000-4000-8000-000000000bbb",
+        },
+        followUp: {
+          submissionId: "00000000-0000-4000-8000-000000000ccc",
+          tripGroupId: "00000000-0000-4000-8000-000000000ddd",
+        },
+      },
+      now: NOW,
+    })
+
+    expect(vm.nextAction?.kind).toBe("collect")
+  })
+
+  it("derives nextAction.kind='create_plan' when no overdue and a wonWithoutPlan target exists", () => {
+    const wonWithoutPlan = {
+      submissionId: "00000000-0000-4000-8000-000000000aaa",
+      tripGroupId: "00000000-0000-4000-8000-000000000bbb",
+    }
+
+    const vm = toCustomerDetailViewModel({
+      detail: { ...baseDetail, wonWithoutPlan, followUp: null },
+      now: NOW,
+    })
+
+    expect(vm.nextAction?.kind).toBe("create_plan")
+    expect(vm.nextAction?.href).toBe(
+      `/trips/${wonWithoutPlan.tripGroupId}/submissions?submission=${wonWithoutPlan.submissionId}`
+    )
+    expect(vm.nextAction?.callout).toBe(false)
+    expect(vm.nextAction?.label).toBe("Criar plano de pagamento")
+  })
+
+  it("derives nextAction.kind='follow_up' for a novo customer with <=1 submission and a followUp target", () => {
+    const followUp = {
+      submissionId: "00000000-0000-4000-8000-000000000ccc",
+      tripGroupId: "00000000-0000-4000-8000-000000000ddd",
+    }
+
+    const vm = toCustomerDetailViewModel({
+      detail: {
+        ...baseDetail,
+        customer: {
+          ...baseDetail.customer,
+          status: "novo",
+          submissionsCount: 1,
+        },
+        followUp,
+        wonWithoutPlan: null,
+        stats: {
+          ...baseDetail.stats,
+          submissionsCount: 1,
+        },
+      },
+      now: NOW,
+    })
+
+    expect(vm.nextAction?.kind).toBe("follow_up")
+    expect(vm.nextAction?.href).toBe(
+      `/trips/${followUp.tripGroupId}/submissions?submission=${followUp.submissionId}`
+    )
+    expect(vm.nextAction?.callout).toBe(false)
+    expect(vm.nextAction?.label).toBe("Continuar atendimento")
+  })
+
+  it("returns nextAction=null when no signal has a routable target", () => {
+    // Recurring customer with no overdue, no won-without-plan, no
+    // follow-up target, and recent activity. Pure data surface; the
+    // block must render nothing.
+    const vm = toCustomerDetailViewModel({
+      detail: {
+        ...baseDetail,
+        stats: { ...baseDetail.stats, lastActivityAt: "2026-07-10T00:00:00.000Z" },
+      },
+      now: NOW,
+    })
+
+    expect(vm.nextAction).toBeNull()
+  })
+
+  it("forwards nextAction=null on the view model when upstream derivation returns null", () => {
+    const vm = toCustomerDetailViewModel({
+      detail: baseDetail,
+      now: NOW,
+    })
+    expect(vm.nextAction).toBeNull()
   })
 })
 

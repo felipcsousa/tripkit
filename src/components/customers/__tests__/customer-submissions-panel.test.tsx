@@ -47,15 +47,29 @@ const baseView: CustomerDetail360ViewModel = {
   trips: [],
   hasMoreSubmissions: false,
   hasMoreInstallments: false,
+  wonWithoutPlan: null,
+  followUp: null,
+  nextAction: null,
 }
 
 describe("<CustomerSubmissionsPanel />", () => {
-  it("renders EmptyState when no submissions", () => {
+  it("renders the Inscrições section with the empty-state copy in pt-BR", () => {
     render(<CustomerSubmissionsPanel model={baseView} />)
-    expect(screen.getByText(/Esse cliente ainda não tem interessados/i)).toBeInTheDocument()
+    // Title and accessible name use 'Inscrições' (P2 critique: aligns
+    // with the locked column-label rename on /travelers directory, and
+    // matches the domain's submission pipeline vocabulary better than
+    // the previous 'Interessados' since submissions aren't guaranteed
+    // non-terminal — won submissions are also 'inscrições').
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Inscrições" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Inscrições" })).toBeInTheDocument()
+    expect(
+      screen.getByText(/Esse cliente ainda não tem inscrições/i),
+    ).toBeInTheDocument()
   })
 
-  it("renders the singular counter when 1 submission", () => {
+  it("renders the singular counter '1 inscrição' when 1 submission", () => {
     render(
       <CustomerSubmissionsPanel
         model={{
@@ -74,8 +88,48 @@ describe("<CustomerSubmissionsPanel />", () => {
         }}
       />
     )
-    expect(screen.getByText(/1 interessado/)).toBeInTheDocument()
+    expect(screen.getByText(/1 inscrição/)).toBeInTheDocument()
     expect(screen.getByText("Fernando de Noronha")).toBeInTheDocument()
+  })
+
+  it("renders the plural counter 'N inscrições' when more than 1 submission", () => {
+    render(
+      <CustomerSubmissionsPanel
+        model={{
+          ...baseView,
+          recentSubmissions: [
+            {
+              id: "00000000-0000-4000-8000-000000000001",
+              tripGroupId: "00000000-0000-4000-8000-000000000099",
+              tripName: "Fernando de Noronha",
+              tripSlug: "noronha",
+              status: "new",
+              submittedAt: "2026-06-15T12:00:00.000Z",
+              source: "public_form",
+            },
+            {
+              id: "00000000-0000-4000-8000-000000000002",
+              tripGroupId: "00000000-0000-4000-8000-000000000099",
+              tripName: "Fernando de Noronha",
+              tripSlug: "noronha",
+              status: "contacted",
+              submittedAt: "2026-06-12T12:00:00.000Z",
+              source: "public_form",
+            },
+            {
+              id: "00000000-0000-4000-8000-000000000003",
+              tripGroupId: "00000000-0000-4000-8000-000000000099",
+              tripName: "Fernando de Noronha",
+              tripSlug: "noronha",
+              status: "won",
+              submittedAt: "2026-06-01T12:00:00.000Z",
+              source: "public_form",
+            },
+          ],
+        }}
+      />
+    )
+    expect(screen.getByText(/3 inscrições/)).toBeInTheDocument()
   })
 
   it("deep-links to /trips/[tripId]/submissions?submission=<id>", () => {

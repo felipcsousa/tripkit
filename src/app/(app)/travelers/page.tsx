@@ -31,11 +31,10 @@ export default async function ClientesPage() {
           initialPage.totalCount > 0 ? (
             <>
               <span className="font-mono tabular-nums">
-                {initialPage.totalCount} cliente
-                {initialPage.totalCount === 1 ? "" : "s"} registrado
-                {initialPage.totalCount === 1 ? "" : "s"}
-              </span>
-              .
+                {initialPage.totalCount}{" "}
+                {initialPage.totalCount === 1 ? "pessoa" : "pessoas"}
+              </span>{" "}
+              · Histórico e pendências por pessoa. Cobrança do dia em Recebíveis. Vendas em andamento ficam em Interessados, na viagem.
             </>
           ) : (
             "Seus clientes e leads aparecem aqui."

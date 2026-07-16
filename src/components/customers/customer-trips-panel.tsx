@@ -7,7 +7,7 @@ interface CustomerTripsPanelProps {
   model: CustomerDetail360ViewModel
 }
 
-function tripCounter(count: number): string {
+function tripsCounter(count: number): string {
   return `${count} ${count === 1 ? "viagem" : "viagens"}`
 }
 
@@ -15,15 +15,19 @@ export function CustomerTripsPanel({ model }: CustomerTripsPanelProps) {
   const trips = model.trips
   return (
     <section
-      aria-label="Viagens"
+      aria-label="Viagens de interesse"
       className="border-t border-border-hairline pt-6 md:pt-8"
     >
-      <CustomerPanelHeader title="Viagens" counter={tripCounter(trips.length)} />
+      <CustomerPanelHeader
+        title="Viagens de interesse"
+        counter={tripsCounter(trips.length)}
+      />
       <div className="mt-5">
         {trips.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Plane className="size-4 shrink-0" aria-hidden="true" />
-            Nenhuma viagem ainda. Quando o cliente se inscrever em uma viagem, aparece aqui.
+            Nenhuma viagem de interesse ainda. Quando o cliente demonstrar interesse em
+            uma viagem, ela aparece aqui.
           </p>
         ) : (
           <div className="space-y-3">

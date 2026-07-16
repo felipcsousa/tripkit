@@ -5,6 +5,7 @@ vi.mock("../../repositories/customer-directory", () => ({
   selectTravelerAggregatesByAgency: vi.fn(),
   getCustomerCountByAgency: vi.fn(),
   selectCustomerDetailById: vi.fn(),
+  selectTravelerDisplayNameById: vi.fn(),
 }))
 
 import {
@@ -12,11 +13,13 @@ import {
   selectTravelerAggregatesByAgency,
   getCustomerCountByAgency,
   selectCustomerDetailById,
+  selectTravelerDisplayNameById,
 } from "../../repositories/customer-directory"
 import {
   mergeCustomerRowsToViews,
   loadCustomersDirectory,
   loadCustomerDetail,
+  getTravelerDisplayName,
 } from "../customers"
 
 const baseRow = {
@@ -146,5 +149,21 @@ describe("loadCustomerDetail", () => {
     vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(null)
     const out = await loadCustomerDetail("missing", "a-1")
     expect(out).toBeNull()
+  })
+})
+
+describe("getTravelerDisplayName", () => {
+  it("uses the narrow display-name lookup with the agency scope", async () => {
+    vi.mocked(selectTravelerDisplayNameById).mockResolvedValueOnce("Maria")
+
+    await expect(getTravelerDisplayName("a-1", baseRow.id)).resolves.toBe("Maria")
+    expect(selectTravelerDisplayNameById).toHaveBeenCalledWith(baseRow.id, "a-1")
+    expect(selectCustomerDetailById).not.toHaveBeenCalled()
+  })
+
+  it("returns null when the traveler is not found", async () => {
+    vi.mocked(selectTravelerDisplayNameById).mockResolvedValueOnce(null)
+
+    await expect(getTravelerDisplayName("a-1", "missing")).resolves.toBeNull()
   })
 })

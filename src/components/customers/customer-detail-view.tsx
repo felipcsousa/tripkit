@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/layouts/page-header"
 import { CustomerIdentity } from "@/components/customers/customer-identity"
 import { CustomerStatusBadge } from "@/components/customers/customer-status-badge"
-import { CustomerInsightBanner } from "@/components/customers/customer-insight-banner"
+import { CustomerNextActionBlock } from "@/components/customers/customer-next-action-block"
 import { CustomerTripsPanel } from "@/components/customers/customer-trips-panel"
 import { CustomerSubmissionsPanel } from "@/components/customers/customer-submissions-panel"
 import { CustomerPaymentsPanel } from "@/components/customers/customer-payments-panel"
@@ -12,6 +12,11 @@ import type { CustomerDetail360ViewModel } from "./customer-detail-adapters"
 export function CustomerDetailView({ model }: { model: CustomerDetail360ViewModel }) {
   const { customer } = model
   const waHref = buildWhatsAppHref(customer)
+  // Spec: WhatsApp is secondary when the next action is collect. Drop
+  // the desktop PageHeader primary so the overdue terracota block is the
+  // single canonical CTA on the fiche. The sticky mobile WhatsApp stays
+  // — operators still need a phone utility in the field.
+  const demoteWhatsAppHeader = model.nextAction?.kind === "collect"
 
   return (
     <div className="space-y-4 pb-24 md:space-y-6 md:pb-0">
@@ -23,8 +28,12 @@ export function CustomerDetailView({ model }: { model: CustomerDetail360ViewMode
             <CustomerStatusBadge status={customer.status} />
           </span>
         }
-        description={<CustomerInsightBanner model={model} />}
-        primaryAction={<WhatsAppButton customer={customer} className="hidden md:inline-flex" />}
+        description={<CustomerNextActionBlock model={model} />}
+        primaryAction={
+          demoteWhatsAppHeader || !waHref ? undefined : (
+            <WhatsAppButton customer={customer} className="hidden md:inline-flex" />
+          )
+        }
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">

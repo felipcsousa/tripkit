@@ -11,7 +11,7 @@ interface CustomerSubmissionsPanelProps {
 }
 
 function submissionCounter(count: number): string {
-  return `${count} ${count === 1 ? "interessado" : "interessados"}`
+  return `${count} ${count === 1 ? "inscrição" : "inscrições"}`
 }
 
 function groupByTrip(items: SubmissionListItem[]): Map<string, { tripName: string; items: SubmissionListItem[] }> {
@@ -31,23 +31,23 @@ export function CustomerSubmissionsPanel({ model }: CustomerSubmissionsPanelProp
   const items = model.recentSubmissions
   return (
     <section
-      aria-label="Interessados"
+      aria-label="Inscrições"
       className="border-t border-border-hairline pt-6 md:pt-8"
     >
       <CustomerPanelHeader
-        title="Interessados"
+        title="Inscrições"
         counter={submissionCounter(items.length)}
       />
       <div className="mt-5">
         {items.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Send className="size-4 shrink-0" aria-hidden="true" />
-            Esse cliente ainda não tem interessados. Quando ele se inscrever em uma viagem, aparece aqui.
+            Esse cliente ainda não tem inscrições. Quando ele se inscrever em uma viagem, aparece aqui.
           </p>
         ) : (
           <div className="space-y-4">
             {Array.from(groupByTrip(items).entries()).map(([tripGroupId, group]) => (
-              <section key={tripGroupId} aria-label={`Interessados em ${group.tripName}`} className="space-y-2">
+              <section key={tripGroupId} aria-label={`Inscrições em ${group.tripName}`} className="space-y-2">
                 <h3 className="text-sm font-semibold text-foreground">{group.tripName}</h3>
                 <ul className="space-y-1">
                   {group.items.map((s) => (

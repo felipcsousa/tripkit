@@ -5,6 +5,7 @@ import {
   selectTravelerAggregatesByAgency,
   getCustomerCountByAgency,
   selectCustomerDetailById,
+  selectTravelerDisplayNameById,
 } from "../repositories/customer-directory"
 import { deriveCustomerStatus } from "../customer-status"
 import type {
@@ -82,3 +83,10 @@ export const loadCustomerDetail = cache(
     return { customer: toCustomerView(row, aggregates[row.id], new Date()) }
   },
 )
+
+export async function getTravelerDisplayName(
+  agencyId: string,
+  travelerId: string,
+): Promise<string | null> {
+  return selectTravelerDisplayNameById(travelerId, agencyId)
+}

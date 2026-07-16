@@ -3,7 +3,7 @@ import { MonoText } from "@/components/ui/mono-text"
 
 type CustomerPanelHeaderProps = {
   title: string
-  /** Already-formatted counter label, e.g. "2 viagens". Rendered mono. */
+  /** Already-formatted counter label, e.g. "2 inscrições" or "2 interesses". Rendered mono. */
   counter?: string
   action?: ReactNode
 }

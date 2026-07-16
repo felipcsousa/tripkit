@@ -31,7 +31,14 @@ export function PageHeader({
       <div className="min-w-0 flex-1">
         <h1 className={titleClassName}>{title}</h1>
         {description !== undefined && (
-          <p className="mt-1 text-sm text-muted-foreground max-w-2xl">{description}</p>
+          // `<div>` (not `<p>`) so block-level children — e.g. the
+          // CustomerNextActionBlock / InsightCallout on the /travelers/[id]
+          // 360 — render as valid HTML. Earlier <p> wrapping produced
+          // "<aside> cannot be a descendant of <p>" hydration errors
+          // (dogfood 2026-07-16).
+          <div className="mt-1 text-sm text-muted-foreground max-w-2xl">
+            {description}
+          </div>
         )}
       </div>
       {hasActions && (

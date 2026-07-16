@@ -3,6 +3,7 @@ import "server-only"
 export {
   loadCustomersDirectory,
   loadCustomerDetail,
+  getTravelerDisplayName,
 } from "./services/customers"
 export {
   loadCustomerFullDetail,

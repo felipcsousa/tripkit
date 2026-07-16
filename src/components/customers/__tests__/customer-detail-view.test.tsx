@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
 
 import { CustomerDetailView } from "../customer-detail-view"
 import type { CustomerDetail360ViewModel } from "../customer-detail-adapters"
+import type { CustomerNextAction } from "@/domains/travelers/services/customer-next-action"
 
 afterEach(() => cleanup())
 
@@ -47,6 +48,18 @@ const baseView: CustomerDetail360ViewModel = {
   trips: [],
   hasMoreSubmissions: false,
   hasMoreInstallments: false,
+  wonWithoutPlan: null,
+  followUp: null,
+  nextAction: null,
+}
+
+const collectAction: CustomerNextAction = {
+  kind: "collect",
+  label: "Cobrar R$ 750,00",
+  href: "/receivables?traveler=11111111-1111-4111-8111-111111111111",
+  headline: "2 parcelas em atraso",
+  body: "Entre em contato para regularizar o pagamento.",
+  callout: true,
 }
 
 describe("<CustomerDetailView />", () => {
@@ -55,11 +68,27 @@ describe("<CustomerDetailView />", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Maria Silva/i })).toBeInTheDocument()
   })
 
-  it("renders the three panels (Viagens, Interessados, Pagamentos)", () => {
+  it("renders the three panels (Viagens de interesse, Inscrições, Pagamentos)", () => {
+    // Truth-in-labeling: the trips panel is interest-derived from
+    // demonstrated submissions, not confirmed travel. It counts UNIQUE
+    // trip groups, so its heading is "Viagens de interesse" — distinct
+    // from "Inscrições", which counts the submission records themselves
+    // (and from bare "Viagens", which would imply confirmed travel).
     render(<CustomerDetailView model={baseView} />)
-    expect(screen.getByRole("heading", { level: 2, name: /Viagens/ })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 2, name: /Interessados/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { level: 2, name: /^Viagens de interesse$/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: /^Inscrições$/ })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 2, name: /Pagamentos/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /^Viagens$/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /^Interesses$/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /^Interessados$/ }),
+    ).not.toBeInTheDocument()
   })
 
   it("renders the WhatsApp sticky CTA on mobile (md:hidden)", () => {
@@ -124,6 +153,97 @@ describe("<CustomerDetailView />", () => {
       render(<CustomerDetailView model={baseView} />)
       const h1 = screen.getByRole("heading", { level: 1 })
       expect(h1.className).toContain("font-display")
+    })
+  })
+
+  describe("next-action block ownership of the PageHeader description", () => {
+    it("does NOT render the legacy CustomerInsightBanner — only the next-action block owns the slot", () => {
+      // Regression for the customer-next-action-loop cycle: the fiche
+      // must surface a single prioritized CTA, not the previous passive
+      // banner + competing WhatsApp primary. Even when nextAction is
+      // null, no second banner can creep in.
+      const { container } = render(<CustomerDetailView model={baseView} />)
+      // The old banner reused InsightCallout for overdue. With null
+      // nextAction the page must not render a terracota callout.
+      const aside = container.querySelector("aside")
+      expect(aside).toBeNull()
+    })
+
+    it("renders the overdue InsightCallout from the next-action block when kind is collect", () => {
+      const { container } = render(
+        <CustomerDetailView model={{ ...baseView, nextAction: collectAction }} />,
+      )
+      const aside = container.querySelector("aside")
+      expect(aside).not.toBeNull()
+      expect(aside!.className).toContain("bg-accent-terracota-soft")
+    })
+
+    it("demotes WhatsApp in the PageHeader when nextAction.kind === 'collect' (no competing primary)", () => {
+      // Spec: when collect is the priority, WhatsApp must not compete
+      // with the overdue CTA on the desktop PageHeader. The mobile sticky
+      // bar remains for the field operator. This is the locked demotion.
+      render(
+        <CustomerDetailView model={{ ...baseView, nextAction: collectAction }} />,
+      )
+      const waButtons = screen.getAllByRole("button", { name: /WhatsApp/i })
+      // Only the sticky-mobile remains. The PageHeader desktop primary
+      // is omitted by passing `undefined` to primaryAction.
+      expect(waButtons).toHaveLength(1)
+      expect(waButtons[0]!.closest('[data-testid="sticky-mobile-whatsapp"]')).not.toBeNull()
+    })
+
+    it("still renders the collect CTA as the only operational primary on the fiche", () => {
+      render(
+        <CustomerDetailView model={{ ...baseView, nextAction: collectAction }} />,
+      )
+      // Exactly one overdue CTA — the locked amount-aware label.
+      const ctas = screen.getAllByRole("button", { name: /Cobrar R\$\s*750,00/i })
+      expect(ctas).toHaveLength(1)
+      expect(ctas[0]?.getAttribute("href")).toBe(
+        "/receivables?traveler=11111111-1111-4111-8111-111111111111"
+      )
+    })
+
+    it("distills the payments panel when nextAction.kind === 'collect' (no KPI group, no destructive chip)", () => {
+      // Spec: when collecting, the terracota callout already owns the
+      // overdue signal — the payment panel drops its KPI row + the
+      // "N em atraso" badge so neither competes with the callout.
+      // CustomerPaymentsPanel derives the collect state from the same model.
+      const overduePaymentView = {
+        ...baseView,
+        stats: {
+          ...baseView.stats,
+          overdueInstallmentsCount: 2,
+          overdueAmountCents: 75000,
+          unpaidAmountCents: 175000,
+          lifetimeRevenueCents: 480000,
+        },
+        upcomingInstallments: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            tripGroupId: "00000000-0000-4000-8000-000000000099",
+            tripName: "Noronha",
+            paymentPlanId: "00000000-0000-4000-8000-0000000000aa",
+            position: 1,
+            dueDate: "2026-06-01",
+            amountCents: 75000,
+            effectiveStatus: "overdue" as const,
+            currency: "BRL",
+            paidAmountCents: null,
+            paidAt: null,
+          },
+        ],
+        nextAction: collectAction,
+      }
+      render(<CustomerDetailView model={overduePaymentView} />)
+      // KPI group is gone
+      expect(
+        screen.queryByRole("group", { name: /Indicadores financeiros/i }),
+      ).toBeNull()
+      // Destructive chip is gone
+      expect(screen.queryByLabelText(/parcelas em atraso/i)).toBeNull()
+      // Receivables link still present (the deep-link from the callout)
+      expect(screen.getByRole("link", { name: /ver recebíveis/i })).toBeInTheDocument()
     })
   })
 })

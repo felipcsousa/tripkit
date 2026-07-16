@@ -144,6 +144,22 @@ export async function getCustomerCountByAgency(
   return count ?? 0
 }
 
+export async function selectTravelerDisplayNameById(
+  id: string,
+  agencyId: string,
+): Promise<string | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("travelers")
+    .select("full_name")
+    .eq("id", id)
+    .eq("agency_id", agencyId)
+    .maybeSingle()
+  if (error) throw error
+  const row = data as Pick<CustomerRow, "full_name"> | null
+  return row?.full_name ?? null
+}
+
 export async function selectCustomerDetailById(
   id: string,
   agencyId: string,

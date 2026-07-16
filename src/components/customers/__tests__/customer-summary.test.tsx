@@ -53,7 +53,21 @@ describe("<CustomerSummary />", () => {
       />,
     )
     expect(screen.getByLabelText("Maria Silva")).toBeInTheDocument()
-    expect(screen.getByText(/3 viagens · última em/)).toBeInTheDocument()
+    // Truth-in-labeling: mobile card counts submitted *records*
+    // (trip_submissions rows), not confirmed travel. Use "inscrições" +
+    // "última atividade em" so the number reads as a count of records.
+    expect(screen.getByText(/3 inscrições · última atividade em/)).toBeInTheDocument()
+  })
+
+  it("uses singular '1 inscrição · última atividade em' when submissionsCount === 1", () => {
+    render(
+      <CustomerSummary
+        customer={toCustomerListViewFromCustomerView({ ...base, submissionsCount: 1 })}
+        variant="mobile-card"
+      />,
+    )
+    expect(screen.getByText(/^1 inscrição · última atividade em/)).toBeInTheDocument()
+    expect(screen.queryByText(/1 inscrições/)).not.toBeInTheDocument()
   })
 
   it("renders '—' when lastActivityAt is null", () => {
@@ -103,7 +117,32 @@ describe("<CustomerSummary />", () => {
         variant="mobile-card"
       />,
     )
-    expect(screen.queryByText(/última em —/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/última atividade em —/)).not.toBeInTheDocument()
+  })
+
+  it("mobile-card never presents bare 'viagens · última em' copy", () => {
+    // Spec: list/detail must not show submissionsCount as bare "Viagens".
+    render(
+      <CustomerSummary
+        customer={toCustomerListViewFromCustomerView(base)}
+        variant="mobile-card"
+      />,
+    )
+    expect(screen.queryByText(/viagens · última em/)).not.toBeInTheDocument()
+  })
+
+  it("mobile-card uses 'inscrições' (submission records), not 'interesses' (trip groups)", () => {
+    // Spec vocabulary alignment: mobile card counts *submitted records*,
+    // so the noun must be "inscrição/inscrições". "Interesse/interesses"
+    // is reserved for unique trip groups on the 360 panel.
+    render(
+      <CustomerSummary
+        customer={toCustomerListViewFromCustomerView(base)}
+        variant="mobile-card"
+      />,
+    )
+    expect(screen.queryByText(/\d+\s+interesse(s)?\s+·/)).not.toBeInTheDocument()
+    expect(screen.getByText(/3 inscrições · última atividade em/)).toBeInTheDocument()
   })
 
   describe("Mono Rule — list-row numerics use font-mono", () => {
@@ -119,7 +158,7 @@ describe("<CustomerSummary />", () => {
       expect(count.className).toContain("font-mono")
     })
 
-    it("the list-row 'última viagem' date cell uses font-mono", () => {
+    it("the list-row 'Última atividade' date cell uses font-mono", () => {
       render(
         <CustomerSummary
           customer={toCustomerListViewFromCustomerView(base)}

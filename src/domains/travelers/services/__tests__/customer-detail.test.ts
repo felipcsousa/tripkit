@@ -13,11 +13,16 @@ vi.mock("@/domains/payments/repositories/payment-installments", () => ({
   selectUnpaidInstallmentsForTraveler: vi.fn(),
 }))
 
+vi.mock("@/domains/payments/repositories/payment-plans", () => ({
+  selectSubmissionIdsWithActivePlan: vi.fn(),
+}))
+
 vi.mock("server-only", () => ({}))
 
 import { selectCustomerDetailById, selectTravelerAggregatesByAgency } from "../../repositories/customer-directory"
 import { selectSubmissionsForTraveler, type SubmissionForDetailRow } from "@/domains/leads/repositories/submissions"
 import { selectUnpaidInstallmentsForTraveler } from "@/domains/payments/repositories/payment-installments"
+import { selectSubmissionIdsWithActivePlan } from "@/domains/payments/repositories/payment-plans"
 import { loadCustomerFullDetail } from "../customer-detail"
 
 const TRAVELER_ID = "11111111-1111-4111-8111-111111111111"
@@ -45,6 +50,9 @@ const TODAY = new Date("2026-06-25T12:00:00.000Z")
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // Default: no won submission has an active plan. Existing tests do
+  // not care; the next-action-target tests override per-case.
+  vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValue(new Set())
 })
 
 describe("loadCustomerFullDetail", () => {
@@ -257,7 +265,14 @@ describe("loadCustomerFullDetail", () => {
   it("flags hasMoreSubmissions and trims to 50 when repo returns more than 50 rows", async () => {
     vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
     vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
-    const manySubs = Array.from({ length: 51 }, (_, i) => ({ id: `s${i}` })) as unknown as SubmissionForDetailRow[]
+    // The picker needs status/trip_group_id/submitted_at — pad with
+    // minimal valid values. This test only checks the slicing behavior.
+    const manySubs = Array.from({ length: 51 }, (_, i) => ({
+      id: `s${i}`,
+      trip_group_id: `tg${i}`,
+      status: "new" as const,
+      submitted_at: `2026-06-${String(51 - i).padStart(2, "0")}T12:00:00.000Z`,
+    })) as unknown as SubmissionForDetailRow[]
     vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce(manySubs)
     vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
 
@@ -279,6 +294,269 @@ describe("loadCustomerFullDetail", () => {
     expect(out).not.toBeNull()
     // service used a fresh Date internally without throwing
     expect(before).toBeLessThanOrEqual(after)
+  })
+})
+
+describe("loadCustomerFullDetail — next-action targets", () => {
+  function mkSub(args: {
+    id: string
+    tripGroupId: string
+    status: SubmissionForDetailRow["status"]
+    submittedAt: string
+    departureDate?: string
+    returnDate?: string
+  }): SubmissionForDetailRow {
+    return {
+      id: args.id,
+      trip_group_id: args.tripGroupId,
+      traveler_id: TRAVELER_ID,
+      party_size: 1,
+      notes: null,
+      status: args.status,
+      custom_field_values: {},
+      submitted_at: args.submittedAt,
+      created_at: args.submittedAt,
+      updated_at: args.submittedAt,
+      source: "manual",
+      created_by_user_id: null,
+      travelers: {
+        id: TRAVELER_ID,
+        full_name: "Maria Silva",
+        email: "maria@example.com",
+        phone: "+55 11 99999-9999",
+      },
+      trip_group: {
+        id: args.tripGroupId,
+        name: "Trip",
+        slug: args.tripGroupId,
+        agency_id: AGENCY_ID,
+        departure_date: args.departureDate ?? "2026-12-01",
+        return_date: args.returnDate ?? "2026-12-10",
+        status: "open",
+        destination: "Beach",
+        total_spots: 10,
+        price_per_person_cents: 100000,
+      },
+    }
+  }
+
+  it("returns both targets null when there are no submissions", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.wonWithoutPlan).toBeNull()
+    expect(out?.followUp).toBeNull()
+    // Empty won list still passes through the repo (fast-path empty Set),
+    // but it must carry the agency's id so the repo can scope the lookup.
+    expect(selectSubmissionIdsWithActivePlan).toHaveBeenCalledWith([], AGENCY_ID)
+  })
+
+  it("picks newest won without active plan and the newest non-terminal follow-up", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({ id: "old-won", tripGroupId: "trip-old", status: "won", submittedAt: "2026-05-01T12:00:00.000Z" }),
+      mkSub({ id: "newest-won", tripGroupId: "trip-new", status: "won", submittedAt: "2026-06-10T12:00:00.000Z" }),
+      mkSub({ id: "contacted", tripGroupId: "trip-c", status: "contacted", submittedAt: "2026-06-15T12:00:00.000Z" }),
+      mkSub({ id: "lost", tripGroupId: "trip-l", status: "lost", submittedAt: "2026-06-20T12:00:00.000Z" }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    // Only the older won has an active plan.
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set(["old-won"]))
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.wonWithoutPlan).toEqual({ submissionId: "newest-won", tripGroupId: "trip-new" })
+    expect(out?.followUp).toEqual({ submissionId: "contacted", tripGroupId: "trip-c" })
+    // Only the won ids cross the repo boundary — never the full submission set.
+    expect(selectSubmissionIdsWithActivePlan).toHaveBeenCalledWith(
+      ["old-won", "newest-won"],
+      AGENCY_ID,
+    )
+  })
+
+  it("promotes customer.status to 'em-viagem' when a won trip covers today (P2 critique)", async () => {
+    // The 360 fiche previously always showed activeTrip: null, so
+    // deriveCustomerStatus could never emit 'em-viagem'. The picker
+    // now feeds the won trip window into toCustomerView via the
+    // service, surfacing the locked status badge label.
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({
+        id: "won-trip",
+        tripGroupId: "trip-current",
+        status: "won",
+        submittedAt: "2026-04-10T12:00:00.000Z",
+        departureDate: "2026-06-20",
+        returnDate: "2026-06-30",
+      }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set())
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    // TODAY = 2026-06-25, trip window covers 2026-06-20 → 2026-06-30.
+    // active trip + wonCount = 1 → recurring baseline is overridden
+    // by em-viagem (vip threshold not met).
+    expect(out?.customer.status).toBe("em-viagem")
+  })
+
+  it("keeps status='recorrente' when the won trip ended before today", async () => {
+    // Defensive: a won submission whose window is already in the past
+    // must not promote the customer to em-viagem, even though the
+    // submission is still 'won'.
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({
+        id: "old-won-trip",
+        tripGroupId: "trip-past",
+        status: "won",
+        submittedAt: "2026-01-15T12:00:00.000Z",
+        departureDate: "2026-04-01",
+        returnDate: "2026-04-10",
+      }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set())
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.customer.status).toBe("recorrente")
+  })
+
+  it("keeps status='recorrente' when only non-terminal submissions cover today", async () => {
+    // The picker restricts to status='won'; a 'contacted' or
+    // 'negotiating' submission covering today does not promote the
+    // customer. The sale isn't booked yet.
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({
+        id: "negotiating-active",
+        tripGroupId: "trip-current",
+        status: "negotiating",
+        submittedAt: "2026-04-10T12:00:00.000Z",
+        departureDate: "2026-06-20",
+        returnDate: "2026-06-30",
+      }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set())
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.customer.status).toBe("recorrente")
+  })
+
+  it("falls back to the older won when the newest already has an active plan", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({ id: "old-won", tripGroupId: "trip-old", status: "won", submittedAt: "2026-05-01T12:00:00.000Z" }),
+      mkSub({ id: "newest-won", tripGroupId: "trip-new", status: "won", submittedAt: "2026-06-10T12:00:00.000Z" }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set(["newest-won"]))
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.wonWithoutPlan).toEqual({ submissionId: "old-won", tripGroupId: "trip-old" })
+  })
+
+  it("returns wonWithoutPlan null when every won submission already has a plan", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({ id: "won-1", tripGroupId: "trip-1", status: "won", submittedAt: "2026-05-01T12:00:00.000Z" }),
+      mkSub({ id: "won-2", tripGroupId: "trip-2", status: "won", submittedAt: "2026-06-01T12:00:00.000Z" }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set(["won-1", "won-2"]))
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.wonWithoutPlan).toBeNull()
+    // followUp: no non-terminal rows, falls back to latest any status -> won-2.
+    expect(out?.followUp).toEqual({ submissionId: "won-2", tripGroupId: "trip-2" })
+  })
+
+  it("falls back to the latest any-status submission when no non-terminal row exists", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({ id: "won-1", tripGroupId: "trip-1", status: "won", submittedAt: "2026-05-01T12:00:00.000Z" }),
+      mkSub({ id: "won-2", tripGroupId: "trip-2", status: "won", submittedAt: "2026-06-01T12:00:00.000Z" }),
+      mkSub({ id: "lost", tripGroupId: "trip-l", status: "lost", submittedAt: "2026-06-20T12:00:00.000Z" }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set(["won-1", "won-2"]))
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.followUp).toEqual({ submissionId: "lost", tripGroupId: "trip-l" })
+    expect(out?.wonWithoutPlan).toBeNull()
+  })
+
+  it("returns wonWithoutPlan null and a contacted follow-up when only non-terminal rows exist", async () => {
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce([
+      mkSub({ id: "new", tripGroupId: "trip-n", status: "new", submittedAt: "2026-06-01T12:00:00.000Z" }),
+      mkSub({ id: "contacted", tripGroupId: "trip-c", status: "contacted", submittedAt: "2026-06-15T12:00:00.000Z" }),
+      mkSub({ id: "negotiating", tripGroupId: "trip-ne", status: "negotiating", submittedAt: "2026-06-10T12:00:00.000Z" }),
+    ])
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set())
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.wonWithoutPlan).toBeNull()
+    expect(out?.followUp).toEqual({ submissionId: "contacted", tripGroupId: "trip-c" })
+    // No won rows at all — still hits the repo with [] so the fast-path
+    // empty Set runs without a query.
+    expect(selectSubmissionIdsWithActivePlan).toHaveBeenCalledWith([], AGENCY_ID)
+  })
+
+  it("picks targets from RAW submissions before the FETCH_LIMIT slice (newest target not lost)", async () => {
+    // Regression: the picker must see submissions beyond the 50-row
+    // display slice. If we sliced first, the only won-without-plan row
+    // (51st, oldest) would never reach pickNewestWonWithoutActivePlan.
+    vi.mocked(selectCustomerDetailById).mockResolvedValueOnce(baseRow)
+    vi.mocked(selectTravelerAggregatesByAgency).mockResolvedValueOnce({ [TRAVELER_ID]: baseAgg })
+
+    const newestContacted: SubmissionForDetailRow[] = Array.from(
+      { length: 50 },
+      (_, i) =>
+        mkSub({
+          id: `contacted-${i}`,
+          tripGroupId: `trip-c-${i}`,
+          status: "contacted",
+          submittedAt: new Date(2026, 5, 15 - i).toISOString(),
+        }),
+    )
+    // 51st row (oldest by submitted_at): the only won without a plan.
+    const oldestWon = mkSub({
+      id: "oldest-won",
+      tripGroupId: "trip-oldest",
+      status: "won",
+      submittedAt: "2025-01-01T12:00:00.000Z",
+    })
+    const manySubs = [...newestContacted, oldestWon]
+    vi.mocked(selectSubmissionsForTraveler).mockResolvedValueOnce(manySubs)
+    vi.mocked(selectUnpaidInstallmentsForTraveler).mockResolvedValueOnce([])
+    vi.mocked(selectSubmissionIdsWithActivePlan).mockResolvedValueOnce(new Set())
+
+    const out = await loadCustomerFullDetail(AGENCY_ID, TRAVELER_ID, TODAY)
+    expect(out?.hasMoreSubmissions).toBe(true)
+    expect(out?.submissions).toHaveLength(50)
+    // Despite being outside the display slice, the picker found it.
+    expect(out?.wonWithoutPlan).toEqual({
+      submissionId: "oldest-won",
+      tripGroupId: "trip-oldest",
+    })
+    // followUp is the newest non-terminal in the raw set (newestContacted[0]).
+    expect(out?.followUp).toEqual({
+      submissionId: "contacted-0",
+      tripGroupId: "trip-c-0",
+    })
   })
 })
 

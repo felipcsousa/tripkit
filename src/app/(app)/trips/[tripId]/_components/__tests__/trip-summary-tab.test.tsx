@@ -34,10 +34,15 @@ describe("TripSummaryTab", () => {
     expect(heroValue?.className).toContain("font-mono")
   })
 
-  it("renders perdidos insight callout with terracota border", () => {
+  it("renders perdidos insight callout with terracota surface (no side-stripe)", () => {
+    // P1 critique: the side-stripe (border-l-2 border-accent-terracota-line)
+    // was too quiet against the warm panel background and was dropped.
+    // The callout now relies on the soft terracota background alone.
     const { container } = render(<TripSummaryTab {...props} />)
     const callout = container.querySelector("aside")
-    expect(callout?.className).toContain("border-accent-terracota-line")
+    expect(callout?.className).toContain("bg-accent-terracota-soft")
+    expect(callout?.className ?? "").not.toMatch(/\bborder-l-2\b/)
+    expect(callout?.className ?? "").not.toMatch(/\bborder-accent-terracota-line\b/)
   })
 
   it("renders distribution section title in display font", () => {

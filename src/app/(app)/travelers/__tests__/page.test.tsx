@@ -50,7 +50,51 @@ describe("/travelers page", () => {
       render(jsx as React.ReactElement)
     })
     expect(screen.getByRole("heading", { name: /Clientes/i })).toBeInTheDocument()
-    expect(screen.getByText(/1 cliente registrado/i)).toBeInTheDocument()
+  })
+
+  it("teaches the three-door map in the PageHeader description when there is at least one customer", async () => {
+    // Spec: when totalCount > 0, the description must show the count
+    // plus the route map for the three operational surfaces
+    // (Clientes, Recebíveis, Interessados). Singular "1 pessoa".
+    const jsx = await Page()
+    const { container } = await act(async () => render(jsx as React.ReactElement))
+    const headerText = (container.textContent ?? "").replace(/\s+/g, " ")
+    expect(headerText).toMatch(
+      /1 pessoa\s*·\s*Histórico e pendências por pessoa\.\s*Cobrança do dia em Recebíveis\.\s*Vendas em andamento ficam em Interessados, na viagem\./i,
+    )
+    // Legacy "cliente registrado" wording is removed.
+    expect(screen.queryByText(/cliente registrado/i)).not.toBeInTheDocument()
+  })
+
+  it("uses plural 'pessoas' when the directory has more than one customer", async () => {
+    vi.resetModules()
+    vi.doMock("@/domains/_shared/current-agency", () => ({
+      getCurrentAgencyId: vi.fn(async () => "a-1"),
+    }))
+    vi.doMock("@/domains/travelers/services/customers", () => ({
+      loadCustomersDirectory: vi.fn(async () => ({
+        ...list,
+        totalCount: 7,
+        rows: [
+          ...list.rows,
+          {
+            ...list.rows[0],
+            id: "22222222-2222-4222-8222-222222222222",
+            fullName: "João Pereira",
+            email: "joao@example.com",
+          },
+        ],
+      })),
+    }))
+    const { default: PluralPage } = await import("../page")
+    const jsx = await PluralPage()
+    const { container } = render(jsx as React.ReactElement)
+    const headerText = (container.textContent ?? "").replace(/\s+/g, " ")
+    expect(headerText).toMatch(
+      /7 pessoas\s*·\s*Histórico e pendências por pessoa\.\s*Cobrança do dia em Recebíveis\.\s*Vendas em andamento ficam em Interessados, na viagem\./i,
+    )
+    vi.doUnmock("@/domains/travelers/services/customers")
+    vi.doUnmock("@/domains/_shared/current-agency")
   })
 
   it("renders the clientes list component with the initial page", async () => {

@@ -78,7 +78,9 @@ function MobileCard({ customer }: { customer: CustomerListView }) {
         <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
           <span className="truncate">{customer.email}</span>
           <MonoText className="text-xs text-muted-foreground">
-            {customer.submissionsCount} viagens · última em{" "}
+            {customer.submissionsCount}{" "}
+            {customer.submissionsCount === 1 ? "inscrição" : "inscrições"} · última
+            atividade em{" "}
             {customer.lastActivityAt
               ? formatDate(customer.lastActivityAt.substring(0, 10))
               : "—"}

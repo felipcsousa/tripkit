@@ -33,6 +33,7 @@ function KpiChip({
 
 export function CustomerPaymentsPanel({ model }: CustomerPaymentsPanelProps) {
   const items = model.upcomingInstallments
+  const isCollecting = model.nextAction?.kind === "collect"
   const overdueCount = model.stats.overdueInstallmentsCount
   const overdueAmountCents = model.stats.overdueAmountCents
   const next = items[0]
@@ -55,7 +56,7 @@ export function CustomerPaymentsPanel({ model }: CustomerPaymentsPanelProps) {
           </PanelActionLink>
         }
       />
-      {hasFinancialActivity && (
+      {!isCollecting && hasFinancialActivity && (
         <div
           role="group"
           aria-label="Indicadores financeiros"

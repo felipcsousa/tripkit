@@ -19,6 +19,7 @@ import {
   selectTravelerAggregatesByAgency,
   getCustomerCountByAgency,
   selectCustomerDetailById,
+  selectTravelerDisplayNameById,
   normalizeCustomerSearch,
   CUSTOMER_SEARCH_MAX_LEN,
 } from "../customer-directory"
@@ -311,6 +312,31 @@ describe("getCustomerCountByAgency", () => {
   it("throws when supabase returns an error", async () => {
     setupBuilder({ travelers: { data: null, error: { message: "boom" } } })
     await expect(getCustomerCountByAgency("agency-1")).rejects.toThrow()
+  })
+})
+
+describe("selectTravelerDisplayNameById", () => {
+  it("selects only full_name scoped by traveler id and agency", async () => {
+    const { builder, fromFn } = setupBuilder({
+      travelers: { data: { full_name: "Maria" } },
+    })
+
+    await expect(
+      selectTravelerDisplayNameById("t-1", "agency-1"),
+    ).resolves.toBe("Maria")
+    expect(fromFn).toHaveBeenCalledWith("travelers")
+    expect(builder.select).toHaveBeenCalledWith("full_name")
+    expect(builder.eq).toHaveBeenCalledWith("id", "t-1")
+    expect(builder.eq).toHaveBeenCalledWith("agency_id", "agency-1")
+    expect(builder.maybeSingle).toHaveBeenCalled()
+  })
+
+  it("returns null when the traveler is not found", async () => {
+    setupBuilder({ travelers: { data: null } })
+
+    await expect(
+      selectTravelerDisplayNameById("missing", "agency-1"),
+    ).resolves.toBeNull()
   })
 })
 

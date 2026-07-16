@@ -232,6 +232,81 @@ describe("selectInstallmentsForAgency", () => {
 
     expect(chain.limitCalls).toEqual([])
   })
+
+  it("does not apply payment_plans.traveler_id when travelerId is omitted", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectInstallmentsForAgency(AGENCY_ID, { status: "pending" })
+
+    const travelerCall = chain.eqCalls.find(
+      ([col]) => col === "payment_plans.traveler_id",
+    )
+    expect(travelerCall).toBeUndefined()
+  })
+
+  it("filters by payment_plans.traveler_id when travelerId is set", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    const TRAVELER_ID = "11111111-1111-4111-8111-111111111111"
+    await selectInstallmentsForAgency(AGENCY_ID, {
+      status: "overdue",
+      travelerId: TRAVELER_ID,
+    })
+
+    const travelerCall = chain.eqCalls.find(
+      ([col]) => col === "payment_plans.traveler_id",
+    )
+    expect(travelerCall).toEqual(["payment_plans.traveler_id", TRAVELER_ID])
+  })
+
+  it("select projection includes payment_plans.traveler_id so the eq path resolves at runtime", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectInstallmentsForAgency(AGENCY_ID, { status: "pending" })
+
+    const projection = chain.select.mock.calls[0]?.[0] as string
+    expect(projection).toMatch(
+      /payment_plans!inner\([^)]*traveler_id[^)]*\)/,
+    )
+  })
+
+  it("combines travelerId with other filters (status, dateFrom, dateTo, limit)", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    const TRAVELER_ID = "11111111-1111-4111-8111-111111111111"
+    await selectInstallmentsForAgency(AGENCY_ID, {
+      status: "pending",
+      dateFrom: "2026-07-01",
+      dateTo: "2026-07-31",
+      limit: 10,
+      travelerId: TRAVELER_ID,
+    })
+
+    expect(chain.eqCalls).toContainEqual([
+      "payment_plans.traveler_id",
+      TRAVELER_ID,
+    ])
+    expect(chain.eqCalls).toContainEqual(["effective_status", "pending"])
+    expect(chain.gteCalls).toEqual([["due_date", "2026-07-01"]])
+    expect(chain.lteCalls).toEqual([["due_date", "2026-07-31"]])
+    expect(chain.limitCalls).toEqual([10])
+  })
+
+  it("does not apply a bare traveler_id column (regression: view lacks it)", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectInstallmentsForAgency(AGENCY_ID, {
+      travelerId: "11111111-1111-4111-8111-111111111111",
+    })
+
+    const bareTravelerCall = chain.eqCalls.find(([col]) => col === "traveler_id")
+    expect(bareTravelerCall).toBeUndefined()
+  })
 })
 
 describe("selectOverdueTotalsForAgency", () => {
@@ -375,8 +450,56 @@ describe("selectPaidInstallmentsForAgencyInMonth", () => {
       selectPaidInstallmentsForAgencyInMonth(AGENCY_ID, {
         monthStart: "2026-07-01",
         monthEnd: "2026-07-31",
-      })
+      }),
     ).rejects.toEqual({ message: "boom" })
+  })
+
+  it("does not apply payment_plans.traveler_id when travelerId is omitted", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectPaidInstallmentsForAgencyInMonth(AGENCY_ID, {
+      monthStart: "2026-07-01",
+      monthEnd: "2026-07-31",
+    })
+
+    const travelerCall = chain.eqCalls.find(
+      ([col]) => col === "payment_plans.traveler_id",
+    )
+    expect(travelerCall).toBeUndefined()
+  })
+
+  it("filters by payment_plans.traveler_id when range.travelerId is set", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    const TRAVELER_ID = "11111111-1111-4111-8111-111111111111"
+    await selectPaidInstallmentsForAgencyInMonth(AGENCY_ID, {
+      monthStart: "2026-07-01",
+      monthEnd: "2026-07-31",
+      travelerId: TRAVELER_ID,
+    })
+
+    const travelerCall = chain.eqCalls.find(
+      ([col]) => col === "payment_plans.traveler_id",
+    )
+    expect(travelerCall).toEqual(["payment_plans.traveler_id", TRAVELER_ID])
+  })
+
+  it("paid-in-month select projection includes payment_plans.traveler_id", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectPaidInstallmentsForAgencyInMonth(AGENCY_ID, {
+      monthStart: "2026-07-01",
+      monthEnd: "2026-07-31",
+      travelerId: "11111111-1111-4111-8111-111111111111",
+    })
+
+    const projection = chain.select.mock.calls[0]?.[0] as string
+    expect(projection).toMatch(
+      /payment_plans!inner\([^)]*traveler_id[^)]*\)/,
+    )
   })
 })
 

@@ -12,11 +12,27 @@ export type PaymentInstallmentRow =
 export type PaymentInstallmentWithStatus =
   Database["public"]["Views"]["payment_installments_with_status"]["Row"]
 
+const AGENCY_INSTALLMENT_PROJECTION =
+  "*, payment_plans!inner(id, traveler_id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
+
+function buildAgencyInstallmentsQuery(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  agencyId: string,
+) {
+  return supabase
+    .from("payment_installments_with_status")
+    .select(AGENCY_INSTALLMENT_PROJECTION)
+    .eq("payment_plans.agency_id", agencyId)
+    .is("payment_plans.archived_at", null)
+}
+
 export async function selectInstallmentsForAgency(
   agencyId: string,
   filters: {
     status?: "pending" | "paid" | "canceled" | "overdue"
     tripGroupId?: string
+    /** Filter to one traveler via the embedded payment_plans join. */
+    travelerId?: string
     dateFrom?: string
     dateTo?: string
     /** Optional row cap (e.g. overdue list UI). Oldest due first via order. */
@@ -24,20 +40,19 @@ export async function selectInstallmentsForAgency(
   } = {}
 ): Promise<ReceivableView[]> {
   const supabase = await createClient()
-  let query = supabase
-    .from("payment_installments_with_status")
-    .select(
-      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
-    )
-    .eq("payment_plans.agency_id", agencyId)
-    .is("payment_plans.archived_at", null)
-    .order("due_date", { ascending: true })
+  let query = buildAgencyInstallmentsQuery(supabase, agencyId).order(
+    "due_date",
+    { ascending: true },
+  )
 
   if (filters.status) {
     query = query.eq("effective_status", filters.status)
   }
   if (filters.tripGroupId) {
     query = query.eq("payment_plans.trip_group_id", filters.tripGroupId)
+  }
+  if (filters.travelerId) {
+    query = query.eq("payment_plans.traveler_id", filters.travelerId)
   }
   if (filters.dateFrom) {
     query = query.gte("due_date", filters.dateFrom)
@@ -84,21 +99,24 @@ export async function selectOverdueTotalsForAgency(
  */
 export async function selectPaidInstallmentsForAgencyInMonth(
   agencyId: string,
-  range: { monthStart: string; monthEnd: string }
+  range: {
+    monthStart: string
+    monthEnd: string
+    /** Optional. Filter to one traveler via the embedded payment_plans join. */
+    travelerId?: string
+  }
 ): Promise<ReceivableView[]> {
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("payment_installments_with_status")
-    .select(
-      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
-    )
-    .eq("payment_plans.agency_id", agencyId)
-    .is("payment_plans.archived_at", null)
+  let query = buildAgencyInstallmentsQuery(supabase, agencyId)
     .eq("effective_status", "paid")
     .gte("paid_at", `${range.monthStart}T00:00:00-03:00`)
     .lte("paid_at", `${range.monthEnd}T23:59:59.999-03:00`)
-    .order("paid_at", { ascending: false })
 
+  if (range.travelerId) {
+    query = query.eq("payment_plans.traveler_id", range.travelerId)
+  }
+
+  const { data, error } = await query.order("paid_at", { ascending: false })
   if (error) throw error
   return (data ?? []) as unknown as ReceivableView[]
 }

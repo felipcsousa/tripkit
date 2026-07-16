@@ -7,6 +7,7 @@ type InsightCalloutProps = {
   children?: React.ReactNode
   action?: React.ReactNode
   className?: string
+  "data-testid"?: string
 }
 
 export function InsightCallout({
@@ -15,11 +16,13 @@ export function InsightCallout({
   children,
   action,
   className,
+  "data-testid": dataTestId,
 }: InsightCalloutProps) {
   return (
     <aside
+      data-testid={dataTestId}
       className={cn(
-        "border-l-2 border-accent-terracota-line bg-accent-terracota-soft p-5 md:p-6",
+        "bg-accent-terracota-soft p-5 md:p-6",
         className
       )}
     >

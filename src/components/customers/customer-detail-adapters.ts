@@ -5,7 +5,11 @@ import type {
   CustomerDetail360,
   CustomerDetail360Stats,
 } from "@/domains/travelers/server"
-import type { CustomerView } from "@/domains/travelers"
+import {
+  deriveCustomerNextAction,
+  type CustomerNextAction,
+  type CustomerView,
+} from "@/domains/travelers"
 import type { SubmissionForDetailRow } from "@/domains/leads/repositories/submissions"
 import type { ReceivableView } from "@/domains/payments"
 import type { TripSummaryView } from "@/components/trips/trip-summary-adapters"
@@ -22,12 +26,24 @@ export interface CustomerDetail360ViewModel {
   recentSubmissions: SubmissionListItem[]
   upcomingInstallments: InstallmentListItem[]
   trips: CustomerDetailTripView[]
+  /** Newest won submission without an active payment plan, or null. */
+  wonWithoutPlan: CustomerDetail360["wonWithoutPlan"]
+  /** Latest non-terminal (or latest any-status) submission, or null. */
+  followUp: CustomerDetail360["followUp"]
+  /** Resolved single operational next action, or null when none qualifies. */
+  nextAction: CustomerNextAction | null
   hasMoreSubmissions: boolean
   hasMoreInstallments: boolean
 }
 
 export interface ToCustomerDetailViewModelArgs {
   detail: CustomerDetail360
+  /**
+   * Optional deterministic clock for the next-action derivation. Tests
+   * inject a fixed date; production callers omit it and the adapter uses
+   * `new Date()` inside the pure service.
+   */
+  now?: Date
 }
 
 function parseTripGroupStatus(value: string | null | undefined): TripGroupStatus | null {
@@ -69,6 +85,7 @@ function toInstallmentListItem(row: ReceivableView): InstallmentListItem | null 
 
 export function toCustomerDetailViewModel({
   detail,
+  now,
 }: ToCustomerDetailViewModelArgs): CustomerDetail360ViewModel {
   const recentSubmissions = detail.submissions
     .map(toSubmissionListItem)
@@ -115,12 +132,33 @@ export function toCustomerDetailViewModel({
     })
   }
 
+  // Next-action derivation runs against the pure service. Stats already
+  // expose overdue counters + amount; the customer view exposes status +
+  // submission count + last activity. Targets come straight from the
+  // loader (Task 2 / customer-detail) which ran the active-plan lookup
+  // and follow-up pick. The adapter is the only place that turns the
+  // raw detail shape into the locked single-CTA view-model contract.
+  const nextAction = deriveCustomerNextAction({
+    travelerId: detail.customer.id,
+    overdueInstallmentsCount: detail.stats.overdueInstallmentsCount,
+    overdueAmountCents: detail.stats.overdueAmountCents,
+    customerStatus: detail.customer.status,
+    submissionsCount: detail.stats.submissionsCount,
+    lastActivityAt: detail.stats.lastActivityAt,
+    wonWithoutPlan: detail.wonWithoutPlan,
+    followUp: detail.followUp,
+    ...(now !== undefined ? { now } : {}),
+  })
+
   return {
     customer: detail.customer,
     stats: detail.stats,
     recentSubmissions,
     upcomingInstallments,
     trips: Array.from(tripsById.values()),
+    wonWithoutPlan: detail.wonWithoutPlan,
+    followUp: detail.followUp,
+    nextAction,
     hasMoreSubmissions: detail.hasMoreSubmissions,
     hasMoreInstallments: detail.hasMoreInstallments,
   }

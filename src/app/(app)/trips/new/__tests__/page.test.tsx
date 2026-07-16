@@ -51,7 +51,7 @@ describe("/trips/new page — PageHeader surface (R3)", () => {
   it("renders the PageHeader description under the H1", async () => {
     const jsx = await NewTripPage()
     render(jsx as React.ReactElement)
-    // PageHeader wraps description in a <p class="text-sm text-muted-foreground">.
+    // PageHeader wraps the description in a <div class="text-sm text-muted-foreground">.
     const description = screen.getByText(/Comece com o essencial/i)
     expect(description).toBeInTheDocument()
   })

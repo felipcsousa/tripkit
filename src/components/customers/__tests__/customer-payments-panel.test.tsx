@@ -47,6 +47,9 @@ const baseView: CustomerDetail360ViewModel = {
   trips: [],
   hasMoreSubmissions: false,
   hasMoreInstallments: false,
+  wonWithoutPlan: null,
+  followUp: null,
+  nextAction: null,
 }
 
 describe("<CustomerPaymentsPanel />", () => {
@@ -243,6 +246,113 @@ describe("<CustomerPaymentsPanel />", () => {
     // \s matches both regular space and NBSP.
     expect(valueEl!.textContent ?? "").toMatch(/R\$\s*0,00/)
     expect(valueEl!.className).toContain("font-mono")
+  })
+
+  describe("collect next action", () => {
+    // When the 360 header is presenting a terracota collect callout,
+    // the panel distills: the 3 KPI chips + the destructive "N em
+    // atraso" badge are hidden (the callout already owns that signal)
+    // and the next-installment list + receivables link stay visible.
+    const overdueView: CustomerDetail360ViewModel = {
+      ...baseView,
+      nextAction: {
+        kind: "collect",
+        label: "Cobrar R$ 750,00",
+        href: "/receivables?traveler=11111111-1111-4111-8111-111111111111",
+        headline: "2 parcelas em atraso",
+        body: "Entre em contato para regularizar o pagamento.",
+        callout: true,
+      },
+      stats: {
+        ...baseView.stats,
+        overdueInstallmentsCount: 2,
+        overdueAmountCents: 75000,
+        unpaidAmountCents: 175000,
+        lifetimeRevenueCents: 480000,
+      },
+      upcomingInstallments: [
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          tripGroupId: "00000000-0000-4000-8000-000000000099",
+          tripName: "Noronha",
+          paymentPlanId: "00000000-0000-4000-8000-0000000000aa",
+          position: 1,
+          dueDate: "2026-06-01",
+          amountCents: 75000,
+          effectiveStatus: "overdue",
+          currency: "BRL",
+          paidAmountCents: null,
+          paidAt: null,
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000002",
+          tripGroupId: "00000000-0000-4000-8000-000000000099",
+          tripName: "Noronha",
+          paymentPlanId: "00000000-0000-4000-8000-0000000000aa",
+          position: 2,
+          dueDate: "2026-07-15",
+          amountCents: 100000,
+          effectiveStatus: "pending",
+          currency: "BRL",
+          paidAmountCents: null,
+          paidAt: null,
+        },
+      ],
+    }
+
+    it("does not render the 3 KPI row (A receber / Em atraso / Recebido)", () => {
+      render(<CustomerPaymentsPanel model={overdueView} />)
+      // The KPI group's accessible label must be absent — not just
+      // visually hidden — so screen readers don't get a redundant
+      // summary competing with the callout.
+      expect(
+        screen.queryByRole("group", { name: /Indicadores financeiros/i }),
+      ).toBeNull()
+      expect(screen.queryByText("A receber")).toBeNull()
+      expect(screen.queryByText("Em atraso")).toBeNull()
+      expect(screen.queryByText("Recebido")).toBeNull()
+    })
+
+    it("does not render the destructive 'N em atraso' badge", () => {
+      render(<CustomerPaymentsPanel model={overdueView} />)
+      expect(screen.queryByLabelText(/parcelas em atraso/i)).toBeNull()
+    })
+
+    it("still renders the panel header, the next installment card, and the receivables link", () => {
+      render(<CustomerPaymentsPanel model={overdueView} />)
+      // Header (counter + title)
+      expect(screen.getByText(/2 parcelas/)).toBeInTheDocument()
+      // Receivables link stays — it's the deep link from the callout CTA
+      expect(screen.getByRole("link", { name: /ver recebíveis/i })).toBeInTheDocument()
+      // Lead card with the overdue installment is still shown
+      expect(screen.getByText(/próxima parcela/i)).toBeInTheDocument()
+      expect(screen.getAllByText(/R\$ 750,00/).length).toBeGreaterThanOrEqual(1)
+    })
+
+    it("renders the KPI row for non-collect next actions", () => {
+      render(
+        <CustomerPaymentsPanel
+          model={{
+            ...overdueView,
+            nextAction: {
+              kind: "create_plan",
+              label: "Criar plano de pagamento",
+              href: "/trips/trip-1/submissions?submission=sub-1",
+              headline: "Venda confirmada sem plano de pagamento",
+              body: "Crie o plano para acompanhar os próximos recebimentos.",
+              callout: false,
+            },
+          }}
+        />,
+      )
+      expect(
+        screen.getByRole("group", { name: /Indicadores financeiros/i }),
+      ).toBeInTheDocument()
+      expect(screen.getByText("A receber")).toBeInTheDocument()
+      expect(screen.getByText("Em atraso")).toBeInTheDocument()
+      expect(screen.getByText("Recebido")).toBeInTheDocument()
+      expect(screen.getByLabelText(/parcelas em atraso/i)).toBeInTheDocument()
+    })
   })
 
   describe("Mono Rule — KPIs and amounts use font-mono", () => {

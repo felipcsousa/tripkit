@@ -47,6 +47,9 @@ const baseView: CustomerDetail360ViewModel = {
   trips: [],
   hasMoreSubmissions: false,
   hasMoreInstallments: false,
+  wonWithoutPlan: null,
+  followUp: null,
+  nextAction: null,
 }
 
 const tripFixture = (overrides: Partial<CustomerDetailTripView> = {}): CustomerDetailTripView => ({
@@ -67,7 +70,12 @@ const tripFixture = (overrides: Partial<CustomerDetailTripView> = {}): CustomerD
 describe("<CustomerTripsPanel />", () => {
   it("renders the singular counter when 1 trip", () => {
     render(<CustomerTripsPanel model={{ ...baseView, trips: [tripFixture()] }} />)
-    expect(screen.getByText(/1 viagem\b/)).toBeInTheDocument()
+    // Truth-in-labeling: panel counts unique trip groups derived from
+    // submissions, so the counter reads "1 viagem" / "N viagens" (and
+    // the panel title carries the "de interesse" qualifier to make the
+    // distinction from "Inscrições" obvious).
+    expect(screen.getByText(/^1 viagem\b/)).toBeInTheDocument()
+    expect(screen.queryByText(/^1 interesse\b/)).not.toBeInTheDocument()
   })
 
   it("renders only one TripSummary per trip (no md:hidden duplicate)", () => {
@@ -77,7 +85,8 @@ describe("<CustomerTripsPanel />", () => {
 
   it("renders the plural counter when 0 trips", () => {
     render(<CustomerTripsPanel model={{ ...baseView, trips: [] }} />)
-    expect(screen.getByText(/0 viagens/)).toBeInTheDocument()
+    expect(screen.getByText(/^0 viagens/)).toBeInTheDocument()
+    expect(screen.queryByText(/^0 interesses/)).not.toBeInTheDocument()
   })
 
   it("renders the plural counter when 3 trips", () => {
@@ -93,12 +102,42 @@ describe("<CustomerTripsPanel />", () => {
         }}
       />
     )
-    expect(screen.getByText(/3 viagens/)).toBeInTheDocument()
+    expect(screen.getByText(/^3 viagens/)).toBeInTheDocument()
+    expect(screen.queryByText(/^3 interesses/)).not.toBeInTheDocument()
+  })
+
+  it("uses 'Viagens de interesse' as the panel heading (distinct from 'Inscrições')", () => {
+    // Spec vocabulary: the panel counts unique trip groups derived from
+    // submission records, not the submission records themselves. The
+    // title must read "Viagens de interesse" so the operator can tell
+    // this panel apart from "Inscrições" (which counts records).
+    render(<CustomerTripsPanel model={{ ...baseView, trips: [] }} />)
+    expect(
+      screen.getByRole("heading", { level: 2, name: /^Viagens de interesse$/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /^Interesses$/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 2, name: /^Viagens$/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("uses the section aria-label 'Viagens de interesse' (screen reader contract)", () => {
+    // The aria-label mirrors the heading so assistive tech announces
+    // the same distinct label operators see.
+    render(<CustomerTripsPanel model={{ ...baseView, trips: [] }} />)
+    expect(
+      screen.getByRole("region", { name: /Viagens de interesse/i }),
+    ).toBeInTheDocument()
   })
 
   it("renders EmptyState when no trips", () => {
+    // Empty copy must mention "viagens de interesse" so the operator
+    // understands the panel is waiting for *trips the customer showed
+    // interest in*, not bare trip records.
     render(<CustomerTripsPanel model={{ ...baseView, trips: [] }} />)
-    expect(screen.getByText(/Nenhuma viagem ainda/i)).toBeInTheDocument()
+    expect(screen.getByText(/Nenhuma viagem de interesse/i)).toBeInTheDocument()
   })
 
   it("counter is rendered in the panel header", () => {

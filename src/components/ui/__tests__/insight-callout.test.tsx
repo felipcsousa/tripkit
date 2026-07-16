@@ -23,7 +23,19 @@ describe("InsightCallout", () => {
     )
     const aside = container.querySelector("aside")
     expect(aside?.className).toContain("bg-accent-terracota-soft")
-    expect(aside?.className).toContain("border-accent-terracota-line")
+  })
+
+  it("does not render the legacy side-stripe (border-l-2 + border-accent-terracota-line)", () => {
+    // The critic's P1 call: the side-stripe competed with the warm panel
+    // background and was too quiet. We removed the entire border-l-2 +
+    // border-accent-terracota-line pair so the callout now relies solely
+    // on the soft terracota background for its visual weight.
+    const { container } = render(
+      <InsightCallout label="x" headline="y">z</InsightCallout>
+    )
+    const aside = container.querySelector("aside")
+    expect(aside?.className ?? "").not.toMatch(/\bborder-l-2\b/)
+    expect(aside?.className ?? "").not.toMatch(/\bborder-accent-terracota-line\b/)
   })
 
   it("renders headline in display font", () => {
