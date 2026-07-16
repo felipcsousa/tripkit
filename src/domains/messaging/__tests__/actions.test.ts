@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/telemetry", () => ({ trackEvent: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/domains/_shared/current-agency", async () => {
   const actual = await vi.importActual<typeof import("@/domains/_shared/current-agency")>(
     "@/domains/_shared/current-agency"
@@ -12,49 +13,101 @@ vi.mock("@/domains/_shared/current-agency", async () => {
   }
 })
 vi.mock("@/domains/messaging/repositories/message-templates", () => ({
-  selectPublishedTemplates: vi.fn(),
+  selectManageableTemplates: vi.fn(),
+  selectComposedTemplates: vi.fn(),
+  insertTemplate: vi.fn(),
+  updateTemplate: vi.fn(),
+  duplicateTemplate: vi.fn(),
+  setTemplateStatus: vi.fn(),
+  deleteTemplate: vi.fn(),
   templateExists: vi.fn(),
 }))
 
-import { logTemplateComposedAction, listTemplatesAction } from "../actions"
+import {
+  logTemplateComposedAction,
+  listManageableTemplatesAction,
+  listTemplatesForContextAction,
+  createTemplateAction,
+  updateTemplateAction,
+  duplicateTemplateAction,
+  setTemplateActiveAction,
+  deleteTemplateAction,
+} from "../actions"
 import { trackEvent } from "@/lib/telemetry"
 import {
-  selectPublishedTemplates,
+  selectManageableTemplates,
+  selectComposedTemplates,
+  insertTemplate,
+  updateTemplate,
+  duplicateTemplate,
+  setTemplateStatus,
+  deleteTemplate,
   templateExists,
 } from "@/domains/messaging/repositories/message-templates"
 import { getCurrentAgencyId, UnauthenticatedError } from "@/domains/_shared/current-agency"
+import type { MessageTemplate } from "../types"
+
+const templateFixture: MessageTemplate = {
+  id: "t1",
+  name: "Confirmação",
+  description: null,
+  category: "inscricao",
+  channel: "whatsapp",
+  context: "lead",
+  body: "Oi {{nome}}!",
+  variables: [{ name: "nome", type: "string" }],
+  sortOrder: 10,
+  status: "published",
+  isSystem: true,
+}
+
+const validInput = {
+  name: "Meu template",
+  description: "desc",
+  category: "cobranca",
+  context: "cobranca" as const,
+  body: "Oi {{nome}}, {{valor}} vence {{vencimento}}.",
+  channel: "whatsapp" as const,
+}
 
 describe("logTemplateComposedAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it("emite template_composed com somente IDs (sem PII, sem actorId)", async () => {
+  it("emite template_composed com IDs, contexto e origem (sem PII, sem actorId)", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
     vi.mocked(templateExists).mockResolvedValue(true)
 
     const res = await logTemplateComposedAction({
       templateId: "t1",
       channel: "whatsapp",
+      context: "lead",
+      isSystem: true,
     })
 
     expect(res).toEqual({ ok: true, data: { logged: true } })
     expect(trackEvent).toHaveBeenCalledWith({
       name: "template_composed",
-      payload: { templateId: "t1", channel: "whatsapp", agencyId: "a1" },
+      payload: {
+        templateId: "t1",
+        channel: "whatsapp",
+        context: "lead",
+        isSystem: true,
+        agencyId: "a1",
+      },
     })
   })
 
   it("descarta silenciosamente templateId fabricado (não emite evento)", async () => {
-    // A compromised client could submit a fake `templateId` to skew
-    // per-template analytics. The action calls `templateExists` and
-    // silently no-ops if the row is not a published system template.
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
     vi.mocked(templateExists).mockResolvedValue(false)
 
     const res = await logTemplateComposedAction({
       templateId: "fabricated-id",
       channel: "whatsapp",
+      context: "lead",
+      isSystem: true,
     })
 
     expect(res).toEqual({ ok: true, data: { logged: true } })
@@ -67,6 +120,8 @@ describe("logTemplateComposedAction", () => {
     const res = await logTemplateComposedAction({
       templateId: "t1",
       channel: "whatsapp",
+      context: "lead",
+      isSystem: true,
     })
 
     expect(res.ok).toBe(false)
@@ -81,6 +136,8 @@ describe("logTemplateComposedAction", () => {
     const res = await logTemplateComposedAction({
       templateId: "t1",
       channel: "whatsapp",
+      context: "lead",
+      isSystem: true,
     })
 
     expect(res).toEqual({
@@ -90,79 +147,344 @@ describe("logTemplateComposedAction", () => {
     expect(trackEvent).not.toHaveBeenCalled()
   })
 
-  it("propaga outros erros de getCurrentAgencyId (DB outage não é silencioso)", async () => {
-    // Only `UnauthenticatedError` is swallowed. Any other error (e.g. a
-    // DB outage during the membership lookup) propagates so the caller
-    // can surface it. Without this, a membership-table outage would be
-    // misclassified as "unauthenticated" and the telemetry path would
-    // fail to distinguish outages from real auth failures.
+  it("não interrompe o fluxo quando a busca da agência falha", async () => {
     vi.mocked(getCurrentAgencyId).mockRejectedValue(
       new Error("connection terminated")
     )
 
-    await expect(
-      logTemplateComposedAction({ templateId: "t1", channel: "whatsapp" })
-    ).rejects.toThrow("connection terminated")
+    const res = await logTemplateComposedAction({
+      templateId: "t1",
+      channel: "whatsapp",
+      context: "lead",
+      isSystem: true,
+    })
+
+    expect(res).toEqual({ ok: true, data: { logged: true } })
     expect(trackEvent).not.toHaveBeenCalled()
   })
 })
 
-describe("listTemplatesAction", () => {
+describe("agency lookup failures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getCurrentAgencyId).mockRejectedValue(
+      new Error("connection terminated")
+    )
+  })
+
+  it.each([
+    [
+      "listManageableTemplatesAction",
+      () => listManageableTemplatesAction(),
+      "Não foi possível carregar os templates. Tente novamente em alguns instantes.",
+    ],
+    [
+      "listTemplatesForContextAction",
+      () => listTemplatesForContextAction({ context: "lead" }),
+      "Não foi possível carregar os templates. Tente novamente em alguns instantes.",
+    ],
+    [
+      "createTemplateAction",
+      () => createTemplateAction(validInput),
+      "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    ],
+    [
+      "updateTemplateAction",
+      () => updateTemplateAction({ ...validInput, id: "t1" }),
+      "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    ],
+    [
+      "duplicateTemplateAction",
+      () => duplicateTemplateAction({ templateId: "t1" }),
+      "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    ],
+    [
+      "setTemplateActiveAction",
+      () => setTemplateActiveAction({ templateId: "t1", active: true }),
+      "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    ],
+    [
+      "deleteTemplateAction",
+      () => deleteTemplateAction({ templateId: "t1" }),
+      "Não foi possível excluir o template. Tente novamente em alguns instantes.",
+    ],
+  ])("sanitizes agency lookup errors in %s", async (_name, action, error) => {
+    await expect(action()).resolves.toEqual({ ok: false, error })
+  })
+})
+
+describe("listManageableTemplatesAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it("retorna templates publicados quando autenticado", async () => {
+  it("retorna templates gerenciáveis quando autenticado", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
-    vi.mocked(selectPublishedTemplates).mockResolvedValue([
-      {
-        id: "t1",
-        name: "Confirmação",
-        description: null,
-        category: "inscricao",
-        channel: "whatsapp",
-        body: "Oi",
-        variables: [],
-        sortOrder: 10,
-        status: "published",
-        isSystem: true,
-      },
-    ])
+    vi.mocked(selectManageableTemplates).mockResolvedValue([templateFixture])
 
-    const res = await listTemplatesAction()
+    const res = await listManageableTemplatesAction()
 
-    expect(res.ok).toBe(true)
-    expect(res).toEqual({
-      ok: true,
-      data: [
-        {
-          id: "t1",
-          name: "Confirmação",
-          description: null,
-          category: "inscricao",
-          channel: "whatsapp",
-          body: "Oi",
-          variables: [],
-          sortOrder: 10,
-          status: "published",
-          isSystem: true,
-        },
-      ],
-    })
+    expect(res).toEqual({ ok: true, data: [templateFixture] })
+    expect(selectManageableTemplates).toHaveBeenCalledWith("a1")
   })
 
-  it("retorna { ok: false, error } (sanitizado) quando o banco falha", async () => {
-    vi.mocked(selectPublishedTemplates).mockRejectedValue(
-      new Error("permission denied for table message_templates")
-    )
+  it("retorna erro de autenticação quando não há agência", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue(null)
 
-    const res = await listTemplatesAction()
+    const res = await listManageableTemplatesAction()
 
-    // Lock in the exact sanitized string so future re-throws fail loudly.
+    expect(res).toEqual({ ok: false, error: "Você precisa estar logado." })
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(selectManageableTemplates).mockRejectedValue(new Error("boom"))
+
+    const res = await listManageableTemplatesAction()
+
+    expect(res.ok).toBe(false)
     expect(res).toEqual({
       ok: false,
       error:
-        "Não foi possível carregar os modelos. Tente novamente em alguns instantes.",
+        "Não foi possível carregar os templates. Tente novamente em alguns instantes.",
+    })
+  })
+})
+
+describe("listTemplatesForContextAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("retorna templates do contexto quando autenticado", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(selectComposedTemplates).mockResolvedValue([templateFixture])
+
+    const res = await listTemplatesForContextAction({ context: "lead" })
+
+    expect(res).toEqual({ ok: true, data: [templateFixture] })
+    expect(selectComposedTemplates).toHaveBeenCalledWith("a1", "lead")
+  })
+
+  it("rejeita contexto inválido", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+
+    const res = await listTemplatesForContextAction({ context: "marketing" } as never)
+
+    expect(res).toEqual({
+      ok: false,
+      error: "Dados inválidos. Verifique os campos e tente novamente.",
+    })
+  })
+
+  it("retorna erro de autenticação quando não há agência", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue(null)
+
+    const res = await listTemplatesForContextAction({ context: "lead" })
+
+    expect(res).toEqual({ ok: false, error: "Você precisa estar logado." })
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(selectComposedTemplates).mockRejectedValue(new Error("boom"))
+
+    const res = await listTemplatesForContextAction({ context: "lead" })
+
+    expect(res.ok).toBe(false)
+  })
+})
+
+describe("createTemplateAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("cria template quando input é válido", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(insertTemplate).mockResolvedValue(templateFixture)
+
+    const res = await createTemplateAction(validInput)
+
+    expect(res).toEqual({ ok: true, data: templateFixture })
+    expect(insertTemplate).toHaveBeenCalledWith("a1", expect.objectContaining({
+      name: validInput.name,
+      context: "cobranca",
+    }))
+  })
+
+  it("rejeita input inválido (body com variável desconhecida)", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+
+    const res = await createTemplateAction({
+      ...validInput,
+      context: "lead",
+      body: "Oi {{nome}}, {{valor}}",
+    })
+
+    expect(res).toEqual({
+      ok: false,
+      error: "Dados inválidos. Verifique os campos e tente novamente.",
+    })
+    expect(insertTemplate).not.toHaveBeenCalled()
+  })
+
+  it("retorna erro de autenticação quando não há agência", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue(null)
+
+    const res = await createTemplateAction(validInput)
+
+    expect(res).toEqual({ ok: false, error: "Você precisa estar logado." })
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(insertTemplate).mockRejectedValue(new Error("constraint"))
+
+    const res = await createTemplateAction(validInput)
+
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    })
+  })
+})
+
+describe("updateTemplateAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("atualiza template quando input é válido", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(updateTemplate).mockResolvedValue(templateFixture)
+
+    const res = await updateTemplateAction({ ...validInput, id: "t1" })
+
+    expect(res).toEqual({ ok: true, data: templateFixture })
+    expect(updateTemplate).toHaveBeenCalledWith(
+      "a1",
+      "t1",
+      expect.objectContaining({ name: validInput.name }),
+    )
+  })
+
+  it("rejeita input sem id", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+
+    const res = await updateTemplateAction(validInput as never)
+
+    expect(res.ok).toBe(false)
+    expect(updateTemplate).not.toHaveBeenCalled()
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(updateTemplate).mockRejectedValue(new Error("RLS denied"))
+
+    const res = await updateTemplateAction({ ...validInput, id: "t1" })
+
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    })
+  })
+})
+
+describe("duplicateTemplateAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("duplica template quando templateId é válido", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(duplicateTemplate).mockResolvedValue(templateFixture)
+
+    const res = await duplicateTemplateAction({ templateId: "t1" })
+
+    expect(res).toEqual({ ok: true, data: templateFixture })
+    expect(duplicateTemplate).toHaveBeenCalledWith("a1", "t1")
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(duplicateTemplate).mockRejectedValue(new Error("not found"))
+
+    const res = await duplicateTemplateAction({ templateId: "t1" })
+
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    })
+  })
+})
+
+describe("setTemplateActiveAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("ativa template (active=true)", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(setTemplateStatus).mockResolvedValue(templateFixture)
+
+    const res = await setTemplateActiveAction({ templateId: "t1", active: true })
+
+    expect(res).toEqual({ ok: true, data: true })
+    expect(setTemplateStatus).toHaveBeenCalledWith("a1", "t1", true)
+  })
+
+  it("desativa template (active=false)", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(setTemplateStatus).mockResolvedValue(templateFixture)
+
+    await setTemplateActiveAction({ templateId: "t1", active: false })
+
+    expect(setTemplateStatus).toHaveBeenCalledWith("a1", "t1", false)
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(setTemplateStatus).mockRejectedValue(new Error("RLS"))
+
+    const res = await setTemplateActiveAction({ templateId: "t1", active: true })
+
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    })
+  })
+})
+
+describe("deleteTemplateAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("exclui template quando templateId é válido", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(deleteTemplate).mockResolvedValue(undefined)
+
+    const res = await deleteTemplateAction({ templateId: "t1" })
+
+    expect(res).toEqual({ ok: true, data: true })
+    expect(deleteTemplate).toHaveBeenCalledWith("a1", "t1")
+  })
+
+  it("retorna erro sanitizado quando o banco falha", async () => {
+    vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    vi.mocked(deleteTemplate).mockRejectedValue(new Error("permission denied"))
+
+    const res = await deleteTemplateAction({ templateId: "t1" })
+
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível excluir o template. Tente novamente em alguns instantes.",
     })
   })
 })

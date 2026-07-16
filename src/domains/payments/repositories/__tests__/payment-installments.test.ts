@@ -104,6 +104,16 @@ describe("selectInstallmentsForAgency", () => {
     expect(chain.eq).toHaveBeenCalledWith("payment_plans.agency_id", AGENCY_ID)
   })
 
+  it("includes traveler phone in the receivable projection", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectInstallmentsForAgency(AGENCY_ID)
+
+    const projection = chain.select.mock.calls[0]?.[0] as string
+    expect(projection).toContain("travelers(id, full_name, phone)")
+  })
+
   it("excludes archived plans from active receivables (.is archived_at null)", async () => {
     const chain = setupSelectMock({ data: [], error: null })
     createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
@@ -290,6 +300,19 @@ describe("selectPaidInstallmentsForAgencyInMonth", () => {
 
     expect(chain.eq).toHaveBeenCalledWith("payment_plans.agency_id", AGENCY_ID)
     expect(chain.isCalls).toContainEqual(["payment_plans.archived_at", null])
+  })
+
+  it("includes traveler phone in the paid-in-month projection", async () => {
+    const chain = setupSelectMock({ data: [], error: null })
+    createClientMock.mockResolvedValue({ from: vi.fn().mockReturnValue(chain) })
+
+    await selectPaidInstallmentsForAgencyInMonth(AGENCY_ID, {
+      monthStart: "2026-07-01",
+      monthEnd: "2026-07-31",
+    })
+
+    const projection = chain.select.mock.calls[0]?.[0] as string
+    expect(projection).toContain("travelers(id, full_name, phone)")
   })
 
   it("filters paid via effective_status and paid_at SP month bounds", async () => {

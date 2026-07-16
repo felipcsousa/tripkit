@@ -17,6 +17,12 @@ export interface ReceivableTripGroup {
 export interface ReceivableTraveler {
   id: string
   full_name: string
+  /**
+   * E.164 or Brazilian-formatted phone from `travelers.phone`. Optional
+   * because some older select projections may not include it; the
+   * WhatsApp collection composer requires it.
+   */
+  phone?: string | null
 }
 
 export interface ReceivablePaymentPlan {

@@ -14,6 +14,7 @@ function tpl(
     description: null,
     category,
     channel: "whatsapp",
+    context: "lead",
     body: "Oi",
     variables: [],
     sortOrder,

@@ -23,16 +23,21 @@ vi.mock("../mark-as-paid-trigger", () => ({
   MarkAsPaidTrigger: () => <div data-testid="mark-as-paid-stub" />,
 }))
 
+vi.mock("../collect-on-whatsapp-trigger", () => ({
+  CollectOnWhatsappTrigger: () => <div data-testid="collect-on-whatsapp-stub" />,
+}))
+
 afterEach(cleanup)
 
 function mkReceivable(
-  overrides: Partial<Pick<ReceivableView, "amount_cents" | "position">> & {
+  overrides: Partial<Pick<ReceivableView, "amount_cents" | "position" | "effective_status">> & {
     total_cents?: number
     travelerName?: string
     tripName?: string
     travelerId?: string
     tripId?: string
     submissionId?: string
+    phone?: string | null
   } = {}
 ): ReceivableView {
   return {
@@ -44,7 +49,7 @@ function mkReceivable(
     paid_at: null,
     paid_method: null,
     due_date: "2026-07-15",
-    effective_status: "pending",
+    effective_status: overrides.effective_status ?? "pending",
     status: "pending",
     notes: null,
     receipt_url: null,
@@ -61,6 +66,7 @@ function mkReceivable(
       travelers: {
         id: overrides.travelerId ?? "t-1",
         full_name: overrides.travelerName ?? "Cliente",
+        phone: overrides.phone,
       },
     },
   }
@@ -219,5 +225,77 @@ describe("ReceivableRow — accessible name for EntityLink", () => {
     const link = screen.getByRole("link", { name: "Viajante não identificado" })
     expect(link).toHaveAttribute("aria-label", "Viajante não identificado")
     expect(link).toHaveAttribute("title", "Viajante não identificado")
+  })
+})
+
+describe("ReceivableRow — WhatsApp collection trigger visibility", () => {
+  it("shows the collect trigger for a pending installment with a phone (table)", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "pending", phone: "(11) 99999-9999" })}
+        variant="table"
+      />,
+    )
+    expect(screen.getByTestId("collect-on-whatsapp-stub")).toBeInTheDocument()
+    expect(screen.getByTestId("mark-as-paid-stub")).toBeInTheDocument()
+  })
+
+  it("shows the collect trigger for an overdue installment with a phone (mobile card)", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "overdue", phone: "(11) 99999-9999" })}
+        variant="card"
+      />,
+    )
+    expect(screen.getByTestId("collect-on-whatsapp-stub")).toBeInTheDocument()
+  })
+
+  it("hides the collect trigger when the traveler has no phone", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "pending", phone: null })}
+        variant="table"
+      />,
+    )
+    expect(screen.queryByTestId("collect-on-whatsapp-stub")).not.toBeInTheDocument()
+    expect(screen.getByTestId("mark-as-paid-stub")).toBeInTheDocument()
+  })
+
+  it("hides the collect trigger for a paid installment even with a phone", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "paid", phone: "(11) 99999-9999" })}
+        variant="table"
+      />,
+    )
+    expect(screen.queryByTestId("collect-on-whatsapp-stub")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("mark-as-paid-stub")).not.toBeInTheDocument()
+  })
+
+  it("hides the collect trigger for a canceled installment even with a phone", () => {
+    render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "canceled", phone: "(11) 99999-9999" })}
+        variant="card"
+      />,
+    )
+    expect(screen.queryByTestId("collect-on-whatsapp-stub")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("mark-as-paid-stub")).not.toBeInTheDocument()
+  })
+
+  it("keeps the collect trigger and pay action in the same actions cell (status stays separate)", () => {
+    const { container } = render(
+      <ReceivableRow
+        receivable={mkReceivable({ effective_status: "pending", phone: "(11) 99999-9999" })}
+        variant="table"
+      />,
+    )
+    const cells = container.querySelectorAll('[role="cell"]')
+    expect(cells.length).toBe(6)
+    const statusCell = cells[4]!
+    const actionCell = cells[5]!
+    expect(statusCell.querySelector('[data-testid="collect-on-whatsapp-stub"]')).toBeNull()
+    expect(actionCell.querySelector('[data-testid="collect-on-whatsapp-stub"]')).not.toBeNull()
+    expect(actionCell.querySelector('[data-testid="mark-as-paid-stub"]')).not.toBeNull()
   })
 })

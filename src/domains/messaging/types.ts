@@ -1,6 +1,47 @@
 export type Channel = "whatsapp" | "sms" | "push" | "email"
 export type VarType = "string" | "number" | "date" | "boolean" | "enum" | "list"
 
+export type MessageTemplateContext = "lead" | "cobranca"
+
+/**
+ * Human-readable labels for each `MessageTemplateContext`. Single source of
+ * truth shared by every UI surface (template library list rows, editor
+ * `<select>` options, etc.) so labels stay consistent across screens.
+ */
+export const CONTEXT_LABELS: Record<MessageTemplateContext, string> = {
+  lead: "Captação",
+  cobranca: "Cobrança",
+}
+
+export type MessageComposeContext =
+  | {
+      context: "lead"
+      phone: string
+      values: { nome: string; viagem: string }
+    }
+  | {
+      context: "cobranca"
+      phone: string
+      values: {
+        /**
+         * `cobranca` allows `nome` and `viagem` to be `undefined` so the
+         * strict renderer (`renderTemplateForContext` with
+         * `missingVarMode: "error"`) emits `missing_var` and the
+         * composer blocks the CTA. Inventing a textual fallback here
+         * would let a "Viajante não identificado" literal reach the
+         * recipient. The `lead` variant stays strict because the lead
+         * drawer hero already disables the CTA when either value is
+         * missing — the `cobranca` surface (a per-row trigger in a
+         * table/card) cannot intercept the click before forwarding the
+         * context, so it relies on the composer to enforce the rule.
+         */
+        nome: string | undefined
+        viagem: string | undefined
+        valor: string
+        vencimento: string
+      }
+    }
+
 export interface TemplateVariable {
   name: string
   type: VarType
@@ -50,6 +91,7 @@ export interface MessageTemplate {
   description: string | null
   category: string
   channel: Channel
+  context: MessageTemplateContext
   body: string
   variables: TemplateVariable[]
   sortOrder: number

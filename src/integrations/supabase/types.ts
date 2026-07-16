@@ -151,6 +151,7 @@ export type Database = {
           body: string
           category: string
           channel: Database["public"]["Enums"]["message_template_channel"]
+          context: Database["public"]["Enums"]["message_template_context"]
           created_at: string
           description: string | null
           id: string
@@ -166,6 +167,7 @@ export type Database = {
           body: string
           category?: string
           channel?: Database["public"]["Enums"]["message_template_channel"]
+          context: Database["public"]["Enums"]["message_template_context"]
           created_at?: string
           description?: string | null
           id?: string
@@ -181,6 +183,7 @@ export type Database = {
           body?: string
           category?: string
           channel?: Database["public"]["Enums"]["message_template_channel"]
+          context?: Database["public"]["Enums"]["message_template_context"]
           created_at?: string
           description?: string | null
           id?: string
@@ -742,6 +745,7 @@ export type Database = {
     }
     Enums: {
       message_template_channel: "whatsapp" | "sms" | "push" | "email"
+      message_template_context: "lead" | "cobranca"
       message_template_status: "draft" | "published"
       payment_installment_status: "pending" | "paid" | "canceled"
       payment_method:
@@ -882,6 +886,7 @@ export const Constants = {
   public: {
     Enums: {
       message_template_channel: ["whatsapp", "sms", "push", "email"],
+      message_template_context: ["lead", "cobranca"],
       message_template_status: ["draft", "published"],
       payment_installment_status: ["pending", "paid", "canceled"],
       payment_method: [

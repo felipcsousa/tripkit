@@ -27,7 +27,7 @@ export async function selectInstallmentsForAgency(
   let query = supabase
     .from("payment_installments_with_status")
     .select(
-      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name))"
+      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
     )
     .eq("payment_plans.agency_id", agencyId)
     .is("payment_plans.archived_at", null)
@@ -90,7 +90,7 @@ export async function selectPaidInstallmentsForAgencyInMonth(
   const { data, error } = await supabase
     .from("payment_installments_with_status")
     .select(
-      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name))"
+      "*, payment_plans!inner(id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
     )
     .eq("payment_plans.agency_id", agencyId)
     .is("payment_plans.archived_at", null)
@@ -118,7 +118,7 @@ export async function selectUnpaidInstallmentsForTraveler(
   const { data, error } = await supabase
     .from("payment_installments_with_status")
     .select(
-      "*, payment_plans!inner(id, traveler_id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups!inner(id, name, agency_id), travelers(id, full_name))"
+      "*, payment_plans!inner(id, traveler_id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups!inner(id, name, agency_id), travelers(id, full_name, phone))"
     )
     .eq("payment_plans.traveler_id", travelerId)
     .eq("payment_plans.agency_id", agencyId)

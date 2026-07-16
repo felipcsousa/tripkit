@@ -42,13 +42,12 @@ describe("SubmissionsDrawer — ResponsiveSurface canonical surface", () => {
   // a hard-coded side). ResponsiveSurface owns the mobile/desktop side
   // decision — mobile = bottom sheet, desktop = right sheet.
   //
-  // The drawer's tree contains a second ResponsiveSurface (inside
-  // LeadDrawerHero → LeadTemplatePickerButton → TemplatePicker); that
+  // The drawer's tree may contain a second ResponsiveSurface (inside
+  // LeadDrawerHero → WhatsAppComposerTrigger → WhatsAppComposer); that
   // one is unrelated to the drawer's own surface. We identify the
   // drawer's sheet by walking from the submission H2 up to its enclosing
-  // sheet-content. The template-picker's ResponsiveSurface is closed
-  // (open=false) so it renders no SheetContent; the dropdown's
-  // SheetContent is gated behind user interaction. The drawer's sheet
+  // sheet-content. The composer's ResponsiveSurface is closed
+  // (open=false) so it renders no SheetContent; the drawer's sheet
   // is the only one open at render time.
   //
   // The Drawer's ResponsiveSurface wrapper is in the React tree, while
@@ -65,9 +64,8 @@ describe("SubmissionsDrawer — ResponsiveSurface canonical surface", () => {
 
   // Find the drawer's main sheet-content by walking from the visible
   // H2 ("Maria Silva") up to its enclosing dialog (sheet-content). The
-  // template-picker's ResponsiveSurface is closed (open=false) so it
-  // renders no SheetContent; the dropdown's SheetContent is also gated
-  // behind user interaction. The drawer's sheet is the only one open at
+  // composer's ResponsiveSurface is closed (open=false) so it renders
+  // no SheetContent. The drawer's sheet is the only one open at
   // render time, identified by being an ancestor of the submission H2.
   function getDrawerSheet(): Element | null {
     const h2 = document.querySelector("h2")

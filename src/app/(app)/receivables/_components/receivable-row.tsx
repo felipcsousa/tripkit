@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import type { ReceivableEffectiveStatus, ReceivableView } from "@/domains/payments"
 import { RECEIVABLES_DIRECTORY_GRID } from "./receivables-directory-columns"
 import { MarkAsPaidTrigger } from "./mark-as-paid-trigger"
+import { CollectOnWhatsappTrigger } from "./collect-on-whatsapp-trigger"
 
 interface ReceivableRowProps {
   receivable: ReceivableView
@@ -89,6 +90,63 @@ function EntityLink({
   )
 }
 
+interface ReceivableRowActionsProps {
+  phone: string | null
+  travelerName: string | undefined
+  tripName: string | undefined
+  installmentId: string
+  amountCents: number
+  paidMethod: Database["public"]["Enums"]["payment_method"]
+  position: number
+  dueDate: string
+  canMarkPaid: boolean
+}
+
+/**
+ * Action bar shared by the directory table row and the mobile hairline
+ * stack. Renders nothing when the installment is not actionable (paid or
+ * canceled). When a phone is available, shows the WhatsApp collection
+ * trigger alongside the mark-as-paid trigger; otherwise only the
+ * mark-as-paid trigger is shown.
+ */
+function ReceivableRowActions({
+  phone,
+  travelerName,
+  tripName,
+  installmentId,
+  amountCents,
+  paidMethod,
+  position,
+  dueDate,
+  canMarkPaid,
+}: ReceivableRowActionsProps) {
+  if (!canMarkPaid) return null
+
+  return (
+    <div className="flex items-center gap-1">
+      {phone && (
+        <CollectOnWhatsappTrigger
+          phone={phone}
+          travelerName={travelerName}
+          tripName={tripName}
+          amountCents={amountCents}
+          dueDate={dueDate}
+        />
+      )}
+      <MarkAsPaidTrigger
+        installmentId={installmentId}
+        amountCents={amountCents}
+        paidMethod={paidMethod}
+        position={position}
+        dueDate={dueDate}
+        travelerName={travelerName ?? "Viajante não identificado"}
+        tripName={tripName ?? "Viagem não identificada"}
+        compact
+      />
+    </div>
+  )
+}
+
 export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowProps) {
   const trip = receivable.payment_plans?.trip_groups
   const traveler = receivable.payment_plans?.travelers
@@ -100,6 +158,7 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
   const canMarkPaid =
     receivable.effective_status !== "paid" &&
     receivable.effective_status !== "canceled"
+  const phone = traveler?.phone?.trim() || null
   const travelerHref = traveler?.id ? `/travelers/${traveler.id}` : null
   const submissionId = receivable.payment_plans?.submission_id
   const tripHref = buildTripHref(trip?.id, submissionId)
@@ -146,17 +205,18 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
         <div role="cell" className="flex justify-end">
           <StatusBadge status={receivable.effective_status} />
         </div>
-        <div role="cell" className="flex justify-end">
+        <div role="cell" className="flex justify-end gap-1">
           {canMarkPaid ? (
-            <MarkAsPaidTrigger
+            <ReceivableRowActions
+              phone={phone}
+              travelerName={traveler?.full_name}
+              tripName={trip?.name}
               installmentId={receivable.id}
               amountCents={receivable.amount_cents}
               paidMethod={paidMethod}
               position={position}
               dueDate={receivable.due_date}
-              travelerName={traveler?.full_name ?? "Viajante não identificado"}
-              tripName={trip?.name ?? "Viagem não identificada"}
-              compact
+              canMarkPaid={canMarkPaid}
             />
           ) : (
             <span className="sr-only">Sem ação</span>
@@ -201,19 +261,18 @@ export function ReceivableRow({ receivable, variant = "card" }: ReceivableRowPro
           <StatusBadge status={receivable.effective_status} />
         </div>
       </div>
-      <div className="flex items-center justify-end">
-        {canMarkPaid && (
-          <MarkAsPaidTrigger
-            installmentId={receivable.id}
-            amountCents={receivable.amount_cents}
-            paidMethod={paidMethod}
-            position={position}
-            dueDate={receivable.due_date}
-            travelerName={traveler?.full_name ?? "Viajante não identificado"}
-            tripName={trip?.name ?? "Viagem não identificada"}
-            compact
-          />
-        )}
+      <div className="flex items-center justify-end gap-1">
+        <ReceivableRowActions
+          phone={phone}
+          travelerName={traveler?.full_name}
+          tripName={trip?.name}
+          installmentId={receivable.id}
+          amountCents={receivable.amount_cents}
+          paidMethod={paidMethod}
+          position={position}
+          dueDate={receivable.due_date}
+          canMarkPaid={canMarkPaid}
+        />
       </div>
     </div>
   )

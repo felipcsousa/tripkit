@@ -5,22 +5,31 @@
 export const fetchedSubmission = {
   id: "sub-1",
   trip_group_id: "trip-uuid-1234567890abcdef",
+  traveler_id: "trav-1",
+  party_size: 1,
   status: "contacted" as const,
   notes: null,
-  custom_values: { "f-custom-1": "Aventura com snorkel" },
+  custom_field_values: { "f-custom-1": "Aventura com snorkel" },
   submitted_at: "2026-06-07T15:21:00Z",
+  created_at: "2026-06-07T15:21:00Z",
+  updated_at: "2026-06-07T15:21:00Z",
+  source: "public_form" as const,
+  created_by_user_id: null,
   travelers: {
     id: "trav-1",
     full_name: "Maria Silva",
     email: "maria@example.com",
     phone: "11999998888",
   },
-  trips: { name: "Maragogi", slug: "maragogi" },
+  trip_groups: { name: "Maragogi", agency_id: "agency-1" },
 }
 
 export const fetchedResponse = {
   submission: fetchedSubmission,
   others: [],
   history: [],
+  formFields: [],
+  paymentPlan: null,
   notes: [],
+  userNames: {},
 }

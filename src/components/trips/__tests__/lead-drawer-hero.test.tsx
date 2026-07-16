@@ -1,6 +1,19 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup } from "@testing-library/react"
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+
+const { useIsMobileMock } = vi.hoisted(() => ({
+  useIsMobileMock: vi.fn(),
+}))
+
+vi.mock("@/hooks/use-is-mobile", () => ({
+  useIsMobile: () => useIsMobileMock(),
+}))
+
+vi.mock("@/domains/messaging/actions", () => ({
+  listTemplatesForContextAction: vi.fn(),
+  logTemplateComposedAction: vi.fn(),
+}))
 
 afterEach(() => cleanup())
 
@@ -15,7 +28,12 @@ describe("LeadDrawerHero", () => {
     currentStatus: "negotiating" as const,
     statusSince: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
     source: "public_form" as const,
+    tripName: "Patagônia 2026",
   }
+
+  beforeEach(() => {
+    useIsMobileMock.mockReturnValue(false)
+  })
 
   it("renders avatar with first letter of the name", () => {
     render(<LeadDrawerHero {...baseProps} />)
@@ -40,25 +58,12 @@ describe("LeadDrawerHero", () => {
 
   it("shows submission time as secondary context", () => {
     render(<LeadDrawerHero {...baseProps} />)
-    // G3 split the time into a mono span, so the "manifestou" label
-    // and the relative time now live in adjacent elements. Use a
-    // matcher for the multi-element text (RTL docs: "text broken up by
-    // multiple elements") and a separate query for the mono span.
     expect(
       screen.getByText((_content, element) => {
         return element?.tagName === "SPAN" && /^manifestou\s/.test(element.textContent ?? "")
       }),
     ).toBeInTheDocument()
     expect(screen.getByText("há 2 semanas")).toBeInTheDocument()
-  })
-
-  it("renders the WhatsApp link as a full-width primary action", () => {
-    render(<LeadDrawerHero {...baseProps} />)
-    const link = screen.getByText("Abrir conversa no WhatsApp").closest("a")
-    expect(link).not.toBeNull()
-    expect(link!.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/55/)
-    expect(link).toHaveAttribute("target", "_blank")
-    expect(link).toHaveAttribute("rel", "noopener noreferrer")
   })
 
   it("marks stale leads (>7 days) with destructive color", () => {
@@ -92,12 +97,8 @@ describe("LeadDrawerHero", () => {
     expect(h2).toHaveClass("font-display")
   })
 
-  // G3: numeric fragments (relative times) live inside mono spans so
-  // digits align vertically. The status label stays Manrope; only the
-  // time-bearing span becomes mono.
   it("renders the in-status relative time inside a font-mono span", () => {
     render(<LeadDrawerHero {...baseProps} />)
-    // baseProps.statusSince = 3 days ago → formatter returns "há 3 dias"
     const timeSpan = screen.getByText((_content, element) => {
       return (
         element?.tagName === "SPAN" &&
@@ -109,9 +110,6 @@ describe("LeadDrawerHero", () => {
 
   it("renders the submission relative time inside a font-mono span", () => {
     render(<LeadDrawerHero {...baseProps} />)
-    // baseProps.submittedAt = 12 days ago → formatter picks "week" unit
-    // and rounds to 2 → "há 2 semanas". This is unique to the submission
-    // line (the status line is "há 3 dias").
     const timeSpan = screen.getByText((_content, element) => {
       return (
         element?.tagName === "SPAN" &&
@@ -119,5 +117,64 @@ describe("LeadDrawerHero", () => {
       )
     })
     expect(timeSpan).toHaveClass("font-mono")
+  })
+
+  /* ---------- WhatsApp single CTA (Task 6) ---------- */
+
+  it("renders a single Conversar no WhatsApp button (no parallel wa.me link)", () => {
+    render(<LeadDrawerHero {...baseProps} />)
+    // Exactly one CTA, not a link, not a "Templates" button
+    const buttons = screen.getAllByRole("button", { name: /conversar no whatsapp/i })
+    expect(buttons).toHaveLength(1)
+    expect(document.querySelector("a[href*='wa.me']")).toBeNull()
+    expect(screen.queryByRole("button", { name: /^templates$/i })).not.toBeInTheDocument()
+  })
+
+  it("renders the Conversar no WhatsApp button using the dark variant", () => {
+    render(<LeadDrawerHero {...baseProps} />)
+    const btn = screen.getByRole("button", { name: /conversar no whatsapp/i })
+    // The dark variant uses bg-foreground / text-background
+    expect(btn.className).toMatch(/bg-foreground/)
+    expect(btn.className).not.toMatch(/bg-primary/)
+  })
+
+  // M4: the disabled CTA stays visually consistent with the enabled one
+  // (both use the dark variant). The hand-rolled outline+reason branch
+  // was removed so the CTA can't drift away from the enabled look.
+  it("uses the dark Button (matching enabled) for a disabled WhatsApp CTA", () => {
+    render(<LeadDrawerHero {...baseProps} phone="" />)
+    const btn = screen.getByRole("button", { name: /conversar no whatsapp/i })
+
+    expect(btn).toHaveAttribute("data-slot", "button")
+    expect(btn).toHaveAttribute("aria-describedby", "whatsapp-cta-reason")
+    expect(btn).toHaveClass("w-full", "min-h-11", "md:min-h-10")
+    // The dark variant is shared between enabled and disabled so the
+    // disabled CTA reads as the same affordance, just inactive.
+    expect(btn.className).toMatch(/bg-foreground/)
+  })
+
+  it("disables the CTA and explains when phone is missing", () => {
+    render(<LeadDrawerHero {...baseProps} phone="" />)
+    const btn = screen.getByRole("button", { name: /conversar no whatsapp/i })
+    expect(btn).toBeDisabled()
+    const note = screen.getByTestId("whatsapp-cta-reason")
+    expect(note).toHaveTextContent(/telefone/i)
+  })
+
+  it("disables the CTA and explains when tripName is missing", () => {
+    render(<LeadDrawerHero {...baseProps} tripName="" />)
+    const btn = screen.getByRole("button", { name: /conversar no whatsapp/i })
+    expect(btn).toBeDisabled()
+    const note = screen.getByTestId("whatsapp-cta-reason")
+    expect(note).toHaveTextContent(/viagem/i)
+  })
+
+  it("does not fabricate placeholder values when missing data", () => {
+    render(<LeadDrawerHero {...baseProps} phone="" tripName="" />)
+    const btn = screen.getByRole("button", { name: /conversar no whatsapp/i })
+    expect(btn).toBeDisabled()
+    const note = screen.getByTestId("whatsapp-cta-reason").textContent ?? ""
+    expect(note).not.toMatch(/\[/)
+    expect(note).not.toMatch(/placeholder/i)
   })
 })

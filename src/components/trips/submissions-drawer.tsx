@@ -207,6 +207,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
             fullName={submission.travelers.full_name}
             email={submission.travelers.email}
             phone={submission.travelers.phone}
+            tripName={submission.trip_groups?.name ?? ""}
             submittedAt={submission.submitted_at}
             currentStatus={currentStatus}
             statusSince={statusSince ?? submission.submitted_at}

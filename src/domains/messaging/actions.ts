@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import {
   getCurrentAgencyId,
@@ -8,33 +9,54 @@ import {
 import type { ActionResult } from "@/domains/_shared/action-result"
 import { trackEvent } from "@/lib/telemetry"
 import {
-  selectPublishedTemplates,
+  selectManageableTemplates,
+  selectComposedTemplates,
+  insertTemplate,
+  updateTemplate,
+  duplicateTemplate,
+  setTemplateStatus,
+  deleteTemplate,
   templateExists,
 } from "./repositories/message-templates"
-import type { MessageTemplate } from "./types"
+import { messageTemplateInputSchema } from "./schemas/message-template"
+import { templateVariablesFor } from "./services/template-context"
+import type { MessageTemplate, MessageTemplateContext } from "./types"
 
 const STATIC_ERRORS = {
   unauthenticated: "Você precisa estar logado.",
   loadFailed:
-    "Não foi possível carregar os modelos. Tente novamente em alguns instantes.",
+    "Não foi possível carregar os templates. Tente novamente em alguns instantes.",
   invalidTelemetry:
     "Pedido inválido. Atualize a página e tente novamente.",
+  saveFailed:
+    "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+  deleteFailed:
+    "Não foi possível excluir o template. Tente novamente em alguns instantes.",
+  invalidInput: "Dados inválidos. Verifique os campos e tente novamente.",
 } as const
 
 const logInputSchema = z.object({
-  // .max() before .regex() per AGENTS §Security (ReDoS); UUIDs are 36 chars.
   templateId: z.string().min(1).max(64),
-  // Strict allowlist so spamming with unknown channels can't skew the metric.
   channel: z.enum(["whatsapp", "sms", "push", "email"]),
+  context: z.enum(["lead", "cobranca"]),
+  isSystem: z.boolean(),
 })
 
-type LogTemplateComposedInput = z.input<typeof logInputSchema>
+const idSchema = z.string().min(1).max(64)
 
-/**
- * Returns the current agencyId or null when the session is missing /
- * the user has no membership. Surfaces any *other* error to the caller
- * so DB outages are not silently swallowed as "no agency".
- */
+const contextInputSchema = z.object({
+  context: z.enum(["lead", "cobranca"]),
+})
+
+const toggleSchema = z.object({
+  templateId: idSchema,
+  active: z.boolean(),
+})
+
+const templateIdSchema = z.object({
+  templateId: idSchema,
+})
+
 async function currentAgencyIdOrNull(): Promise<string | null> {
   try {
     return await getCurrentAgencyId()
@@ -44,43 +66,28 @@ async function currentAgencyIdOrNull(): Promise<string | null> {
   }
 }
 
-/**
- * Published built-in templates for the picker.
- *
- * Returns `ActionResult<MessageTemplate[]>` so the host can distinguish:
- *   - loading → action not called yet (caller's initial state);
- *   - `ok: true, data: []` → genuinely empty → picker shows empty state;
- *   - `ok: false, error` → unexpected failure (DB / network) → picker
- *     shows a real retryable error instead of hanging on a skeleton.
- *
- * Templates are system-wide (not agency-scoped), so this action does NOT
- * call `getCurrentAgencyId()`. Auth is therefore not enforced here — the
- * repository's RLS + `is_published = true` filter are the only gate.
- * If we ever add per-agency custom templates, the auth call returns.
- */
-export async function listTemplatesAction(): Promise<ActionResult<MessageTemplate[]>> {
+async function runMessagingAction<TInput, TOut>(
+  opts: {
+    input: TInput
+    schema: { safeParse: (i: TInput) => { success: true; data: TInput } | { success: false } }
+    errorKey: "loadFailed" | "saveFailed" | "deleteFailed"
+    revalidate?: string
+    run: (data: TInput, agencyId: string) => Promise<TOut>
+  }
+): Promise<ActionResult<TOut>> {
+  const parsed = opts.schema.safeParse(opts.input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
   try {
-    const templates = await selectPublishedTemplates()
-    return { ok: true, data: templates }
+    const agencyId = await currentAgencyIdOrNull()
+    if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+    const data = await opts.run(parsed.data, agencyId)
+    if (opts.revalidate) revalidatePath(opts.revalidate)
+    return { ok: true, data }
   } catch {
-    return { ok: false, error: STATIC_ERRORS.loadFailed }
+    return { ok: false, error: STATIC_ERRORS[opts.errorKey] }
   }
 }
 
-/**
- * Fire-and-forget telemetry for the WhatsApp compose action. Fired when the
- * user clicks "Abrir no WhatsApp". The compose/preview themselves run pure
- * client-side (fast, no round-trip); this action exists only to emit a
- * server-side `template_composed` event with identifiers only (no PII, no
- * message body) — closing the validation measurement loop.
- *
- * The validation metric is agency-level, so only agencyId + templateId +
- * channel are emitted (no actorId — avoids a second `auth.getClaims()` call).
- *
- * The input is Zod-validated with a strict cap and channel allowlist so a
- * compromised client cannot skew the metric by spamming unknown channels
- * or arbitrarily-long IDs.
- */
 export async function logTemplateComposedAction(
   input: z.input<typeof logInputSchema>
 ): Promise<ActionResult<{ logged: true }>> {
@@ -89,26 +96,132 @@ export async function logTemplateComposedAction(
     return { ok: false, error: STATIC_ERRORS.invalidTelemetry }
   }
 
-  const agencyId = await currentAgencyIdOrNull()
-  if (!agencyId) {
-    return { ok: false, error: STATIC_ERRORS.unauthenticated }
+  try {
+    const agencyId = await currentAgencyIdOrNull()
+    if (!agencyId) {
+      return { ok: false, error: STATIC_ERRORS.unauthenticated }
+    }
+
+    const known = await templateExists(parsed.data.templateId)
+    if (!known) return { ok: true, data: { logged: true } }
+
+    trackEvent({
+      name: "template_composed",
+      payload: {
+        templateId: parsed.data.templateId,
+        channel: parsed.data.channel,
+        context: parsed.data.context,
+        isSystem: parsed.data.isSystem,
+        agencyId,
+      },
+    })
+
+    return { ok: true, data: { logged: true } }
+  } catch {
+    return { ok: true, data: { logged: true } }
   }
+}
 
-  // Reject fabricated templateIds so a compromised client cannot skew
-  // the per-template metric. Silently drop rather than error out —
-  // telemetry is non-critical and the user already committed to the
-  // wa.me click by the time this action runs.
-  const known = await templateExists(parsed.data.templateId)
-  if (!known) return { ok: true, data: { logged: true } }
+export async function listManageableTemplatesAction(): Promise<ActionResult<MessageTemplate[]>> {
+  try {
+    const agencyId = await currentAgencyIdOrNull()
+    if (!agencyId) {
+      return { ok: false, error: STATIC_ERRORS.unauthenticated }
+    }
 
-  trackEvent({
-    name: "template_composed",
-    payload: {
-      templateId: parsed.data.templateId,
-      channel: parsed.data.channel,
-      agencyId,
+    const templates = await selectManageableTemplates(agencyId)
+    return { ok: true, data: templates }
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.loadFailed }
+  }
+}
+
+export async function listTemplatesForContextAction(
+  input: z.input<typeof contextInputSchema>
+): Promise<ActionResult<MessageTemplate[]>> {
+  return runMessagingAction({
+    input,
+    schema: contextInputSchema,
+    errorKey: "loadFailed",
+    run: async (data, agencyId) =>
+      selectComposedTemplates(agencyId, data.context as MessageTemplateContext),
+  })
+}
+
+export async function createTemplateAction(
+  input: z.input<typeof messageTemplateInputSchema>
+): Promise<ActionResult<MessageTemplate>> {
+  return runMessagingAction({
+    input,
+    schema: messageTemplateInputSchema,
+    errorKey: "saveFailed",
+    revalidate: "/settings/messages",
+    run: async (data, agencyId) => {
+      const variables = templateVariablesFor(data.context)
+      return insertTemplate(agencyId, { ...data, variables })
     },
   })
+}
 
-  return { ok: true, data: { logged: true } }
+const updateInputSchema = messageTemplateInputSchema.extend({
+  id: idSchema,
+})
+
+export async function updateTemplateAction(
+  input: z.input<typeof updateInputSchema>
+): Promise<ActionResult<MessageTemplate>> {
+  return runMessagingAction({
+    input,
+    schema: updateInputSchema,
+    errorKey: "saveFailed",
+    revalidate: "/settings/messages",
+    run: async (data, agencyId) => {
+      const { id, ...rest } = data
+      const variables = templateVariablesFor(data.context)
+      return updateTemplate(agencyId, id, { ...rest, variables })
+    },
+  })
+}
+
+export async function duplicateTemplateAction(
+  input: z.input<typeof templateIdSchema>
+): Promise<ActionResult<MessageTemplate>> {
+  return runMessagingAction({
+    input,
+    schema: templateIdSchema,
+    errorKey: "saveFailed",
+    revalidate: "/settings/messages",
+    run: async (data, agencyId) =>
+      duplicateTemplate(agencyId, data.templateId),
+  })
+}
+
+export async function setTemplateActiveAction(
+  input: z.input<typeof toggleSchema>
+): Promise<ActionResult<true>> {
+  return runMessagingAction({
+    input,
+    schema: toggleSchema,
+    errorKey: "saveFailed",
+    revalidate: "/settings/messages",
+    run: async (data, agencyId) => {
+      await setTemplateStatus(agencyId, data.templateId, data.active)
+      return true as const
+    },
+  })
+}
+
+export async function deleteTemplateAction(
+  input: z.input<typeof templateIdSchema>
+): Promise<ActionResult<true>> {
+  return runMessagingAction({
+    input,
+    schema: templateIdSchema,
+    errorKey: "deleteFailed",
+    revalidate: "/settings/messages",
+    run: async (data, agencyId) => {
+      await deleteTemplate(agencyId, data.templateId)
+      return true as const
+    },
+  })
 }

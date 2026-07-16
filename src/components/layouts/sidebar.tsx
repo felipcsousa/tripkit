@@ -10,6 +10,7 @@ import {
   Building2,
   LogOut,
   ChevronsUpDown,
+  MessageSquareText,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -119,6 +120,15 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
               >
                 <Building2 className="size-3.5" />
                 Agência
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem>
+              <Link
+                href="/settings/messages"
+                className="flex w-full items-center gap-2 text-[13px]"
+              >
+                <MessageSquareText className="size-3.5" />
+                Mensagens
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

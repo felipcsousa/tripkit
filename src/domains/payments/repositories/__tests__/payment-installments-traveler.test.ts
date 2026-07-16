@@ -182,4 +182,13 @@ describe("selectUnpaidInstallmentsForTraveler", () => {
       expect(inStatusCall[1]).toEqual(expect.arrayContaining(["pending", "overdue"]))
     }
   })
+
+  it("includes traveler phone in the unpaid-for-traveler projection", async () => {
+    const { chain } = setupSelectMock({ data: [], error: null })
+    await import("../payment-installments").then((m) =>
+      m.selectUnpaidInstallmentsForTraveler(AGENCY_ID, TRAVELER_ID)
+    )
+    const projection = chain.select.mock.calls[0]?.[0] as string
+    expect(projection).toContain("travelers(id, full_name, phone)")
+  })
 })

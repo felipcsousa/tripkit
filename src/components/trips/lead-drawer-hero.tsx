@@ -1,16 +1,20 @@
-import { MessageCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { formatRelativeTime } from "@/lib/format"
-import { buildWhatsAppUrl } from "@/lib/whatsapp-link"
 import { avatarColor } from "@/lib/initials"
 import { statusLabel, type SubmissionStatus } from "@/domains/leads"
-import { LeadTemplatePickerButton } from "@/components/messaging/lead-template-picker-button"
+import type { MessageComposeContext } from "@/domains/messaging"
+import { WhatsAppComposerTrigger } from "@/components/messaging/whatsapp-composer-trigger"
 
 interface Props {
   fullName: string
   email: string
   phone: string
+  /**
+   * Trip name used to pre-fill the lead context (`{{viagem}}`).
+   * When missing, the WhatsApp CTA is disabled with an explanation —
+   * never fabricated with a placeholder.
+   */
+  tripName?: string
   submittedAt: string
   currentStatus: SubmissionStatus
   statusSince: string
@@ -23,12 +27,38 @@ function isStatusStale(statusSince: string): boolean {
   return Date.now() - new Date(statusSince).getTime() > STALE_THRESHOLD_MS
 }
 
-export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentStatus, statusSince, source }: Props) {
+export function LeadDrawerHero({
+  fullName,
+  email,
+  phone,
+  tripName,
+  submittedAt,
+  currentStatus,
+  statusSince,
+  source,
+}: Props) {
   const isStale = isStatusStale(statusSince)
-  const waHref = buildWhatsAppUrl({
-    phone,
-    message: `Oi ${fullName.split(" ")[0] ?? fullName}, tudo bem?`,
-  })
+  const firstName = fullName.split(" ")[0] ?? fullName
+
+  const trimmedPhone = phone.trim()
+  const trimmedTrip = tripName?.trim() ?? ""
+  const missingPhone = trimmedPhone.length === 0
+  const missingTrip = trimmedTrip.length === 0
+  const canCompose = !missingPhone && !missingTrip
+
+  const disabledReason = missingPhone
+    ? "Adicione um telefone antes de conversar no WhatsApp."
+    : missingTrip
+      ? "Sem viagem definida para este lead."
+      : null
+
+  const composeContext: MessageComposeContext | null = canCompose
+    ? {
+        context: "lead",
+        phone: trimmedPhone,
+        values: { nome: firstName, viagem: trimmedTrip },
+      }
+    : null
 
   return (
     <div className="pb-5 pt-4 md:pt-5">
@@ -64,23 +94,12 @@ export function LeadDrawerHero({ fullName, email, submittedAt, phone, currentSta
         </div>
       </div>
 
-      <Button
-        size="default"
-        variant="dark"
-        render={
-          <a
-            href={waHref ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-          />
-        }
-        className="mt-5 w-full min-h-11 md:min-h-10"
-      >
-        <MessageCircle className="size-4" />
-        Abrir conversa no WhatsApp
-      </Button>
-
-      <LeadTemplatePickerButton fullName={fullName} phone={phone} />
+      <div className="mt-5 space-y-2">
+        <WhatsAppComposerTrigger
+          composeContext={composeContext}
+          disabledReason={disabledReason ?? undefined}
+        />
+      </div>
     </div>
   )
 }
