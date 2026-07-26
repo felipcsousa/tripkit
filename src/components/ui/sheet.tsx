@@ -73,7 +73,7 @@ function SheetContent({
               />
             }
           >
-            <XIcon
+            <XIcon aria-hidden="true"
             />
             <span className="sr-only">Fechar</span>
           </SheetPrimitive.Close>

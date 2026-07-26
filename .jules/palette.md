@@ -1,0 +1,3 @@
+## $(date +%Y-%m-%d) - Decorative SVGs in Base Components
+**Learning:** Purely decorative icons in structural or action components (like XIcon for closing dialogs or sheets, and Copy for copy buttons) without `aria-hidden` attributes cause screen reader redundancy and clutter. Some buttons handle the text fallback via an adjacent `.sr-only` span or `aria-label`, leaving the SVG itself as an unlabelled graphic.
+**Action:** Always verify decorative `lucide-react` icons (or any purely visual SVG) contain `aria-hidden="true"` to prevent assistive technology from exposing them as nameless elements or announcing confusing defaults. Check shared/base UI components as they replicate this issue globally.

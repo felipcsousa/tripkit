@@ -27,7 +27,7 @@ export function CopyButton({ value, label }: CopyButtonProps) {
         }
       }}
     >
-      <Copy className="size-3.5" />
+      <Copy className="size-3.5" aria-hidden="true" />
     </Button>
   )
 }
