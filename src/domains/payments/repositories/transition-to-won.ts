@@ -13,7 +13,7 @@ import {
  * directly from `p_metadata`. The Zod schema validates the RPC's
  * return shape so callers don't have to `as string` the result.
  */
-const rpcReturnSchema = z.string().uuid()
+const rpcReturnSchema = z.string().max(36).uuid()
 
 export interface TransitionToWonWithPlanInput {
   submissionId: string

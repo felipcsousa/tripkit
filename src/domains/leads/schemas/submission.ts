@@ -97,8 +97,8 @@ export function validateStatusMetadata(
 }
 
 export const SubmissionListItemSchema = z.object({
-  id: z.string().uuid().max(64),
-  tripGroupId: z.string().uuid().max(64),
+  id: z.string().max(36).uuid(),
+  tripGroupId: z.string().max(36).uuid(),
   tripName: z.string().max(200),
   tripSlug: z.string().max(120),
   status: submissionStatusEnum,

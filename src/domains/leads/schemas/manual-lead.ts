@@ -19,7 +19,7 @@ export const manualLeadKindSchema = z.object({
 export const manualLeadFirstStepSchema = z
   .object({
     kind: z.literal("first"),
-    trip_group_id: z.string().uuid(),
+    trip_group_id: z.string().max(36).uuid(),
     fixed: manualLeadFixedSchema,
     custom: z
       .record(z.string(), z.unknown())
@@ -31,13 +31,13 @@ export const manualLeadFirstStepSchema = z
 export const manualLeadConfirmSchema = z
   .object({
     kind: z.literal("confirm"),
-    trip_group_id: z.string().uuid(),
+    trip_group_id: z.string().max(36).uuid(),
     fixed: manualLeadFixedSchema,
     custom: z
       .record(z.string(), z.unknown())
       .default({})
       .superRefine(customFieldLimits),
-    confirm_reuse_traveler_id: z.string().uuid(),
+    confirm_reuse_traveler_id: z.string().max(36).uuid(),
     sync_traveler_fields: z.boolean(),
   })
   .strict()

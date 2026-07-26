@@ -23,7 +23,7 @@ export const createTripGroupSchema = z.object({
 })
 
 export const updateTripGroupSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().max(36).uuid(),
   name: z.string().min(2, { message: "Informe um nome com pelo menos 2 caracteres." }).max(120).optional(),
   destination: z.string().min(2, { message: "Informe um destino com pelo menos 2 caracteres." }).max(120).optional(),
   departureDate: z.coerce.date({ message: "Informe uma data de ida válida." }).optional(),

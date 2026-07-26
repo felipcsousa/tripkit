@@ -25,7 +25,7 @@ const formFieldOptionSchema = z.object({
 // new `label`). Keeping the defaults on the create schema lets the
 // update schema preserve "omitted vs explicit".
 const formFieldBaseSchema = z.object({
-  tripGroupId: z.string().uuid(),
+  tripGroupId: z.string().max(36).uuid(),
   type: formFieldTypeSchema,
   label: z.string().min(1).max(200),
   placeholder: z.string().max(200).nullable().optional(),
@@ -52,12 +52,12 @@ export const createFormFieldSchema = formFieldBaseSchema
   })
 
 export const updateFormFieldSchema = formFieldBaseSchema.partial().extend({
-  id: z.string().uuid(),
+  id: z.string().max(36).uuid(),
 })
 
 export const reorderFormFieldsSchema = z.object({
-  tripGroupId: z.string().uuid(),
-  orderedIds: z.array(z.string().uuid()).min(1).max(50),
+  tripGroupId: z.string().max(36).uuid(),
+  orderedIds: z.array(z.string().max(36).uuid()).min(1).max(50),
 })
 
 /**

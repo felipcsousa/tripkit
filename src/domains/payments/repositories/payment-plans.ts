@@ -257,7 +257,7 @@ export interface CreatePaymentPlanForSubmissionInput {
  * typed payload without `as string` casts at every site (mirrors the
  * `transition-to-won.ts` pattern).
  */
-const rpcReturnSchema = z.string().uuid()
+const rpcReturnSchema = z.string().max(36).uuid()
 
 /** YYYY-MM-DD slice from a Date — the create-plan RPC consumes date-only strings. */
 function toIsoDate(d: Date): string {

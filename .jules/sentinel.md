@@ -1,0 +1,4 @@
+## 2025-02-21 - [Zod Schema DoS Vulnerability Fix]
+**Vulnerability:** Regular Expression Denial of Service (ReDoS) vulnerability due to missing `.max()` constraints before regex validations like `.uuid()`.
+**Learning:** `z.string().uuid()` uses an internal regex for validation in Zod. If user input is unrestricted in length, this can cause exponential backtracking and tie up the server (DoS). The project's Zod Schema Security Rule explicitly states: Always chain `.max()` length constraints before formatting validations like `.regex()`, `.email()`, `.url()`, or `.uuid()` on string and array schemas to prevent Regular Expression Denial of Service (ReDoS) vulnerabilities. For UUIDs, strictly use `.max(36).uuid()`.
+**Prevention:** Always enforce a maximum length limit *before* any regex-based validation in schemas. Applied `.max(36)` before `.uuid()` across the codebase schemas to fix this class of vulnerabilities.
