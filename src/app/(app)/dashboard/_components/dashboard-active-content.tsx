@@ -111,7 +111,7 @@ function buildPipeline(data: DashboardData): PipelineBar[] {
 
 export function DashboardActiveContent({ data }: { data: DashboardData }) {
   const steps = buildOnboardingSteps(data)
-  const onboardingState = buildOperationalOnboarding(data, new Date())
+  const onboardingState = buildOperationalOnboarding(data)
 
   return (
     <>

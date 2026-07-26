@@ -163,9 +163,7 @@ function testIdFor(milestone: OperationalMilestone): string {
  * does not depend on it.
  */
 export function buildOperationalOnboarding(
-  data: DashboardData,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _now?: Date
+  data: DashboardData
 ): OperationalOnboardingState {
   // Predicate per spec §4.1. Each milestone's raw signal cascades the
   // "downstream" signals: `won` (m5Raw) implies `qualified` (a won
