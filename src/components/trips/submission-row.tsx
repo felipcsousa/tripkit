@@ -81,13 +81,12 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
         </div>
       </button>
       <Button
-        render={<a href={waHref ?? undefined} target="_blank" rel="noopener noreferrer" />}
+        render={<a href={waHref ?? undefined} target="_blank" rel="noopener noreferrer" aria-label="Abrir conversa no WhatsApp" />}
         variant="ghost"
         size="icon-lg"
         className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
-        aria-label="Abrir conversa no WhatsApp"
       >
-        <MessageCircle className="size-4" />
+        <MessageCircle className="size-4" aria-hidden="true" />
       </Button>
       <LeadStatusTransitionController
         submissionId={submission.id}
@@ -99,7 +98,7 @@ export function SubmissionRow({ submission, onOpen, selected = false, onToggleSe
           "min-h-11 min-w-11 md:min-h-9 md:min-w-9",
         )}
         triggerAriaLabel="Mais ações"
-        triggerContent={<MoreHorizontal className="size-4" />}
+        triggerContent={<MoreHorizontal className="size-4" aria-hidden="true" />}
         onComplete={() => router.refresh()}
       />
     </div>
