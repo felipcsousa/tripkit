@@ -74,7 +74,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ submiss
     })
   } catch (err) {
     const { status, code } = classifyError(err)
-    if (status >= 500) console.error("[api/submissions] failed", err)
+    if (status >= 500) console.error("[api/submissions] failed", err instanceof Error ? err.message : String(err))
     return NextResponse.json({ error: code }, { status })
   }
 }

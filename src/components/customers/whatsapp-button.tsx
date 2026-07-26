@@ -42,7 +42,7 @@ export function WhatsAppButton({
         />
       }
     >
-      <MessageCircle className="size-4" />
+      <MessageCircle className="size-4" aria-hidden="true" />
       WhatsApp
     </Button>
   )

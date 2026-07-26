@@ -23,7 +23,7 @@ export default async function TripsPage() {
 
   const createTripCta = (
     <Button render={<Link href="/trips/new" />}>
-      <Plus />
+      <Plus aria-hidden="true" />
       Criar viagem
     </Button>
   )
@@ -37,7 +37,7 @@ export default async function TripsPage() {
           hidePrimaryAction
         />
         <EmptyState
-          icon={<Plus className="size-4" />}
+          icon={<Plus className="size-4" aria-hidden="true" />}
           title="Nenhuma viagem ainda"
           description="Crie sua primeira viagem para começar a captar interessados."
           action={createTripCta}

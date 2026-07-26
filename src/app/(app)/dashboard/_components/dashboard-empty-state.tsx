@@ -11,7 +11,7 @@ export function DashboardEmptyState() {
       description="Crie sua primeira viagem para captar interessados, organizar pagamentos e acompanhar o pipeline em um só lugar."
       action={
         <Button render={<Link href="/trips/new" />}>
-          <Plus />
+          <Plus aria-hidden="true" />
           Criar viagem
         </Button>
       }

@@ -19,7 +19,7 @@ export function FormBuilderEmpty({ onAddClick }: { onAddClick?: () => void }) {
           onClick={onAddClick}
           className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline md:hidden"
         >
-          <Plus className="size-3.5" /> Adicionar campo
+          <Plus className="size-3.5" aria-hidden="true" /> Adicionar campo
         </button>
       )}
     </div>

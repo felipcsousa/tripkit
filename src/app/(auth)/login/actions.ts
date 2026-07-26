@@ -107,7 +107,6 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
       console.error("create_agency_for_user failed", {
         emailFp: fingerprint,
         code: rpcError.code,
-        message: rpcError.message,
       })
       return { error: "Não foi possível criar a agência. Tente novamente.", values }
     }

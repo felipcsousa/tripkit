@@ -36,7 +36,7 @@ export default async function DashboardPage() {
 
   const primaryAction = (
     <Button render={<Link href="/trips/new" />}>
-      <Plus />
+      <Plus aria-hidden="true" />
       Criar viagem
     </Button>
   )

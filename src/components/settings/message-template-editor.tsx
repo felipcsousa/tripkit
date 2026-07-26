@@ -247,7 +247,7 @@ function EditorForm({ mode, template, onSaved, onOpenChange }: EditorFormProps) 
                   aria-label={`Inserir variável ${v.name}`}
                   className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:bg-muted md:min-h-8"
                 >
-                  <Plus className="size-3" />
+                  <Plus className="size-3" aria-hidden="true" />
                   {v.name}
                 </button>
               ))}

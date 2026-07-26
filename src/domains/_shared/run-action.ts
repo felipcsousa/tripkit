@@ -60,7 +60,7 @@ export async function runAction<T>(
     if (err instanceof AgencyRoleError) {
       return { error: err.message }
     }
-    console.error(`[${label}]`, err)
+    console.error(`[${label}]`, err instanceof Error ? err.message : String(err))
     return { error: GENERIC_ERROR }
   }
 }
