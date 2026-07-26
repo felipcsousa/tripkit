@@ -72,6 +72,18 @@ export async function restoreFormField(id: string): Promise<void> {
   if (error) throw error
 }
 
+export async function updateFormFieldsSortOrder(
+  tripGroupId: string,
+  orderedIds: string[]
+): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("reorder_form_fields", {
+    p_trip_group_id: tripGroupId,
+    p_ordered_ids: orderedIds,
+  })
+  if (error) throw error
+}
+
 export async function countSubmissionsByField(
   tripGroupId: string
 ): Promise<Record<string, number>> {

@@ -8,6 +8,7 @@ import {
   softDeleteFormField,
   updateFormField,
   type FormFieldRow,
+  updateFormFieldsSortOrder,
 } from "../repositories/form-fields"
 import {
   createFormFieldSchema,
@@ -84,8 +85,6 @@ export async function reinstateFormField(id: string, tripGroupId: string): Promi
 
 export async function reorderFormFields(tripGroupId: string, orderedIds: string[]): Promise<void> {
   reorderFormFieldsSchema.parse({ tripGroupId, orderedIds })
-  await Promise.all(
-    orderedIds.map((id, i) => updateFormField(id, { sort_order: i }))
-  )
+  await updateFormFieldsSortOrder(tripGroupId, orderedIds)
   revalidatePath(`/trips/${tripGroupId}`, "layout")
 }

@@ -20,6 +20,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reorder_form_fields: {
+        Args: {
+          p_trip_group_id: string
+          p_ordered_ids: string[]
+        }
+        Returns: undefined
+      }
       graphql: {
         Args: {
           extensions?: Json

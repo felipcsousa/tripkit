@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const insertFormFieldMock = vi.fn()
 const updateFormFieldMock = vi.fn()
+const updateFormFieldsSortOrderMock = vi.fn()
 const softDeleteFormFieldMock = vi.fn()
 const restoreFormFieldMock = vi.fn()
 const selectFormFieldsByTripMock = vi.fn()
@@ -15,6 +16,7 @@ vi.mock("next/cache", () => ({
 vi.mock("../../repositories/form-fields", () => ({
   insertFormField: (...args: unknown[]) => insertFormFieldMock(...args),
   updateFormField: (...args: unknown[]) => updateFormFieldMock(...args),
+  updateFormFieldsSortOrder: (...args: unknown[]) => updateFormFieldsSortOrderMock(...args),
   softDeleteFormField: (...args: unknown[]) => softDeleteFormFieldMock(...args),
   restoreFormField: (...args: unknown[]) => restoreFormFieldMock(...args),
   selectFormFieldsByTrip: (...args: unknown[]) => selectFormFieldsByTripMock(...args),
@@ -195,7 +197,7 @@ describe("form-fields service", () => {
 
   describe("reorderFormFields", () => {
     it("updates sort_order sequentially and revalidates the trip layout", async () => {
-      updateFormFieldMock.mockResolvedValue({ id: FIELD_ID })
+      updateFormFieldsSortOrderMock.mockResolvedValue(undefined)
 
       const ids = [
         "11111111-1111-4111-8111-111111111111",
@@ -204,35 +206,21 @@ describe("form-fields service", () => {
       ]
       await reorderFormFields(TRIP_GROUP_ID, ids)
 
-      expect(updateFormFieldMock).toHaveBeenCalledTimes(3)
-      expect(updateFormFieldMock).toHaveBeenNthCalledWith(
-        1,
-        "11111111-1111-4111-8111-111111111111",
-        { sort_order: 0 }
-      )
-      expect(updateFormFieldMock).toHaveBeenNthCalledWith(
-        2,
-        "22222222-2222-4222-8222-222222222222",
-        { sort_order: 1 }
-      )
-      expect(updateFormFieldMock).toHaveBeenNthCalledWith(
-        3,
-        "33333333-3333-4333-8333-333333333333",
-        { sort_order: 2 }
-      )
+      expect(updateFormFieldsSortOrderMock).toHaveBeenCalledTimes(1)
+      expect(updateFormFieldsSortOrderMock).toHaveBeenCalledWith(TRIP_GROUP_ID, ids)
       expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${TRIP_GROUP_ID}`, "layout")
     })
 
     it("rejects an empty orderedIds array", async () => {
       await expect(reorderFormFields(TRIP_GROUP_ID, [])).rejects.toThrow()
-      expect(updateFormFieldMock).not.toHaveBeenCalled()
+      expect(updateFormFieldsSortOrderMock).not.toHaveBeenCalled()
     })
 
     it("rejects a non-uuid tripGroupId", async () => {
       await expect(
         reorderFormFields("not-a-uuid", [FIELD_ID])
       ).rejects.toThrow()
-      expect(updateFormFieldMock).not.toHaveBeenCalled()
+      expect(updateFormFieldsSortOrderMock).not.toHaveBeenCalled()
     })
   })
 
