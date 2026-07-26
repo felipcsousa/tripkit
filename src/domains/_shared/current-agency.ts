@@ -95,15 +95,3 @@ export async function requireAgencyContext(
   }
   return { userId: sub, agencyId: member.agency_id, role }
 }
-
-/**
- * @deprecated Use `requireAgencyContext` for new code. This shim
- * preserves the previous "admin role only" contract that existing
- * callers depend on.
- */
-export async function requireAgencyAdminRole(
-  forbiddenMessage?: string
-): Promise<string> {
-  const ctx = await requireAgencyContext(forbiddenMessage)
-  return ctx.agencyId
-}

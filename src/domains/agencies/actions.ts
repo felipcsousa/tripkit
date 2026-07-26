@@ -11,7 +11,7 @@ import {
 } from "./services/storage"
 import { updateAgencyPublicBranding } from "./repositories/agencies"
 import { runAction } from "@/domains/_shared/run-action"
-import { requireAgencyAdminRole } from "@/domains/_shared/current-agency"
+import { requireAgencyContext } from "@/domains/_shared/current-agency"
 
 export type PublishAgencyBrandingInput = {
   branding: PublicBranding
@@ -32,7 +32,7 @@ export async function publishAgencyBrandingAction(
   formData?: FormData
 ): Promise<PublishAgencyBrandingResult> {
   return runAction("publishAgencyBrandingAction", async () => {
-    const agencyId = await requireAgencyAdminRole()
+    const { agencyId } = await requireAgencyContext()
 
     let uploadedLogo: { value: string; storagePath: string } | null = null
 

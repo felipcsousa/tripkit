@@ -23,7 +23,6 @@ vi.mock("@/domains/_shared/errors", () => ({
 vi.mock("@/domains/_shared/current-agency", () => ({
   getCurrentUserId: () => getCurrentUserIdMock(),
   requireAgencyContext: (msg?: string) => requireContextMock(msg),
-  requireAgencyAdminRole: (msg?: string) => requireContextMock(msg),
   AgencyRoleError: AgencyRoleErrorMock,
 }))
 vi.mock("@/domains/_shared/cache-tags", () => ({

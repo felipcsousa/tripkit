@@ -32,7 +32,7 @@ vi.mock("@/domains/trips/services/form-fields", () => ({
 }))
 
 vi.mock("@/domains/_shared/current-agency", () => ({
-  requireAgencyAdminRole: vi.fn(),
+  requireAgencyContext: vi.fn(),
   AgencyRoleError: class AgencyRoleError extends Error {},
 }))
 
@@ -40,7 +40,7 @@ import { render } from "@testing-library/react"
 import { getTripGroup } from "@/domains/trips/services/trip-groups"
 import { listSubmissions } from "@/domains/leads/services/submissions"
 import { getActiveFormFields } from "@/domains/trips/services/form-fields"
-import { requireAgencyAdminRole } from "@/domains/_shared/current-agency"
+import { requireAgencyContext } from "@/domains/_shared/current-agency"
 import TripSubmissionsPage from "../page"
 
 const tripFixture = {
@@ -57,12 +57,12 @@ describe("TripSubmissionsPage — deep-link wiring (slice C)", () => {
     vi.mocked(getTripGroup).mockReset()
     vi.mocked(listSubmissions).mockReset()
     vi.mocked(getActiveFormFields).mockReset()
-    vi.mocked(requireAgencyAdminRole).mockReset()
+    vi.mocked(requireAgencyContext).mockReset()
 
     vi.mocked(getTripGroup).mockResolvedValue(tripFixture as never)
     vi.mocked(listSubmissions).mockResolvedValue(submissionsFixture)
     vi.mocked(getActiveFormFields).mockResolvedValue(formFieldsFixture)
-    vi.mocked(requireAgencyAdminRole).mockResolvedValue("agency-1")
+    vi.mocked(requireAgencyContext).mockResolvedValue({ agencyId: "agency-1", userId: "user-1", role: "owner" })
   })
 
   it("forwards initialSubmissionId from searchParams.submission (string)", async () => {

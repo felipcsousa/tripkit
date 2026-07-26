@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const requireAdminMock = vi.fn()
+const requireContextMock = vi.fn()
 const uploadLogoMock = vi.fn()
 const deleteLogoMock = vi.fn()
 const updateBrandingMock = vi.fn()
@@ -18,7 +18,7 @@ vi.mock("@/domains/_shared/errors", () => ({
   },
 }))
 vi.mock("@/domains/_shared/current-agency", () => ({
-  requireAgencyAdminRole: () => requireAdminMock(),
+  requireAgencyContext: () => requireContextMock(),
 }))
 vi.mock("../services/storage", () => ({
   uploadAgencyLogo: (...args: unknown[]) => uploadLogoMock(...args),
@@ -41,7 +41,7 @@ const baseBranding = {
 describe("publishAgencyBrandingAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    requireAdminMock.mockResolvedValue("agency-1")
+    requireContextMock.mockResolvedValue({ agencyId: "agency-1", userId: "u-1", role: "owner" })
     updateBrandingMock.mockResolvedValue(undefined)
     deleteLogoMock.mockResolvedValue({ ok: true })
   })
@@ -239,7 +239,7 @@ describe("publishAgencyBrandingAction", () => {
   })
 
   it("returns permission error when admin role is denied", async () => {
-    requireAdminMock.mockRejectedValue(new AgencyRoleError())
+    requireContextMock.mockRejectedValue(new AgencyRoleError())
 
     const result = await publishAgencyBrandingAction({ branding: baseBranding })
 

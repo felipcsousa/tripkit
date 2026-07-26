@@ -13,7 +13,7 @@ import type { ActionResult } from "@/domains/_shared/action-result"
  *
  * Usage:
  *   return runAction("updateBranding", async () => {
- *     await requireAgencyAdminRole()
+ *     const { agencyId } = await requireAgencyContext()
  *     await updateAgencyPublicBranding(...)
  *     return { ok: true } as const
  *   })
