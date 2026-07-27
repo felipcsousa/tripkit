@@ -6,7 +6,7 @@ TripKit uses a multi-context structure. Each domain in `src/domains/` has its ow
 
 - [Leads](./src/domains/leads/CONTEXT.md) — receives and tracks inbound leads through the pipeline stages (Novo → Qualificado → Proposta → Negociação → Ganho/Perdido)
 - [Trips](./src/domains/trips/CONTEXT.md) — manages trip templates, pricing, and the form builder for data collection
-- [Payments](./src/domains/payments/CONTEXT.md) — processes payments and manages payment plans
+- [Payments](./src/domains/payments/CONTEXT.md) — processes payments and manages payment plans; owns the Submission plan lifecycle seam with Leads
 - [Messaging](./src/domains/messaging/CONTEXT.md) — WhatsApp template rendering, composition, and sending
 - [Travelers](./src/domains/travelers/CONTEXT.md) — traveler directory, deduplication, and matching
 - [Agencies](./src/domains/agencies/CONTEXT.md) — agency management, configuration, and personalization

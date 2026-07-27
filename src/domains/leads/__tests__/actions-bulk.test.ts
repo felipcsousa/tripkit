@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import type * as PaymentsServer from "@/domains/payments/server"
 
 const {
   createClientMock,
@@ -44,17 +45,17 @@ vi.mock("@/domains/leads/metrics", () => ({
   emitBulkMetric: (...args: unknown[]) => emitBulkMetricMock(...args),
 }))
 
-vi.mock("@/domains/payments/services/active-plan-guard", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/domains/payments/services/active-plan-guard")>()
+vi.mock("@/domains/payments/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof PaymentsServer>()
   return {
     ...actual,
-    assertNoPaymentPlansBlockStatusChange: (...args: unknown[]) =>
+    assertNoActivePlansForStatusChange: (...args: unknown[]) =>
       assertNoActivePlansMock(...args),
   }
 })
 
 import { bulkUpdateSubmissionStatusAction } from "../actions"
-import { ActivePaymentPlansBlockStatusChangeError } from "@/domains/payments/services/active-plan-guard"
+import { ActivePaymentPlansBlockStatusChangeError } from "@/domains/payments/server"
 
 const TRIP_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 const SUB_1 = "11111111-1111-4111-8111-111111111111"

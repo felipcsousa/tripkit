@@ -4,64 +4,75 @@ import { AgencyRoleError } from "@/domains/_shared/errors"
 import type { ActionResult } from "@/domains/_shared/action-result"
 
 /**
- * Canonical wrapper for server-action try/catch boilerplate.
+ * Canonical server-action wrappers.
  *
- * Domain actions repeat the same three-step pattern: call a service,
- * catch `AgencyRoleError` and surface its message, log + return a
- * generic localized fallback for anything else. This helper centralizes
- * that contract so each action only declares its business logic.
+ * Both helpers always return `ActionResult<T>`:
+ *   - `{ ok: true, data }` on success
+ *   - `{ ok: false, error }` on failure (never a bare `{ error }` catch shape)
  *
- * Usage:
- *   return runAction("updateBranding", async () => {
- *     const { agencyId } = await requireAgencyContext()
- *     await updateAgencyPublicBranding(...)
- *     return { ok: true } as const
- *   })
+ * Use `runAction` when the callback returns success **data** only.
+ * Use `runActionResult` when the callback already returns `ActionResult`
+ * (early business failures via `{ ok: false, error }` without throwing).
  *
- * The error string returned to the client is always one of:
- *  - The thrown `AgencyRoleError.message` (localized, set by the caller)
- *  - `GENERIC_ERROR` for anything unexpected
+ * Catch policy (identical for both):
+ *  1. `AgencyRoleError` → `{ ok: false, error: err.message }`
+ *  2. else `opts.mapError?.(err)` if provided
+ *  3. else log `[label]` + `{ ok: false, error: GENERIC_ACTION_ERROR }`
  *
- * The full error is always logged server-side via `console.error` so the
- * correlation between the client-facing string and the server log is
- * preserved.
- *
- * Type-contract trade-off (documented explicitly per code review):
- * `runAction<T>` returns `T | { error: string }`. Discrimination is
- * safe as long as `T` does NOT contain a plain `error` field — that is,
- * T must either be void, or a discriminated union like
- * `{ ok: true } | { needs_confirmation: true } | { error: string }`
- * where `error` only appears on a clearly distinct failure branch.
- *
- * Callbacks that need to signal failure should EITHER:
- *  - throw (caught here and translated to `{ error: GENERIC_ERROR }`
- *    unless the throw is an `AgencyRoleError` whose `.message` is the
- *    user-facing string), OR
- *  - return a discriminated union that includes an `error`-only branch
- *    so the caller can narrow with `isActionError`.
- *
- * Callbacks must NOT return `{ someField: ..., error: "..." }` with a
- * bare `error` field outside a tagged union — that would collide with
- * the failure shape and break discrimination.
+ * Multi-branch action unions (manual lead `needs_confirmation`, branding
+ * `uploadedLogo` on error, public `void | { error }`) stay outside these
+ * helpers — they are not `ActionResult`.
  */
-const GENERIC_ERROR = "Não foi possível concluir a operação. Tente novamente."
+export const GENERIC_ACTION_ERROR =
+  "Não foi possível concluir a operação. Tente novamente."
 
-type ErrorShape = { error: string }
+export type RunActionOptions = {
+  mapError?: (err: unknown) => string
+}
 
-type ActionOutcome<T> = T | ErrorShape
+function failureFromCatch(
+  label: string,
+  err: unknown,
+  opts?: RunActionOptions,
+): ActionResult<never> {
+  if (err instanceof AgencyRoleError) {
+    return { ok: false, error: err.message }
+  }
+  if (opts?.mapError) {
+    return { ok: false, error: opts.mapError(err) }
+  }
+  console.error(`[${label}]`, err instanceof Error ? err.message : String(err))
+  return { ok: false, error: GENERIC_ACTION_ERROR }
+}
 
+/**
+ * Callback returns success data; wrapper builds ActionResult.
+ */
 export async function runAction<T>(
   label: string,
-  fn: () => Promise<T>
-): Promise<ActionOutcome<T>> {
+  fn: () => Promise<T>,
+  opts?: RunActionOptions,
+): Promise<ActionResult<T>> {
+  try {
+    const data = await fn()
+    return { ok: true, data }
+  } catch (err) {
+    return failureFromCatch(label, err, opts)
+  }
+}
+
+/**
+ * Callback already returns ActionResult; wrapper only normalizes throws.
+ */
+export async function runActionResult<T>(
+  label: string,
+  fn: () => Promise<ActionResult<T>>,
+  opts?: RunActionOptions,
+): Promise<ActionResult<T>> {
   try {
     return await fn()
   } catch (err) {
-    if (err instanceof AgencyRoleError) {
-      return { error: err.message }
-    }
-    console.error(`[${label}]`, err instanceof Error ? err.message : String(err))
-    return { error: GENERIC_ERROR }
+    return failureFromCatch(label, err, opts)
   }
 }
 

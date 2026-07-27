@@ -1,35 +1,34 @@
 /**
- * Public action result type used by domains that prefer an explicit
- * `{ ok, data, error }` shape over the bare `{ error }` discriminated
- * by `isActionError`. The payments action maps its four distinct error
- * classes (unauthenticated / forbidden / not_found / validation) to
- * four distinct localized strings, so it deliberately stays on its
- * own try/catch path rather than collapsing them via `runAction`.
+ * Canonical action result for server actions that succeed with data or
+ * fail with a single user-facing error string.
+ *
+ * Prefer this over bare `{ error: string }` for new actions. Multi-branch
+ * unions (e.g. manual-lead `needs_confirmation`, branding `uploadedLogo`
+ * on error) stay as dedicated types outside `ActionResult`.
  *
  * This module is intentionally client-safe: no `server-only` import,
  * no `next/cache` or `@/integrations/supabase/server` references.
- * Client components import `isActionError` from here to narrow the
- * return type of server actions without dragging the server runtime
- * into the client bundle.
+ * Client components import `isActionError` from here to narrow results
+ * without dragging the server runtime into the client bundle.
  */
 export type ActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string }
 
 /**
- * Narrow an `ActionResult<T>` (or `T | { error: string }` from
- * `runAction`) to the error branch. We require the non-error branch
- * to expose `ok: true` so a successful T that happens to contain an
- * `error` key does not silently misclassify.
+ * Narrow a server-action result to a failure carrying `error: string`.
  *
- * Accepts `unknown` so callers can pass the raw result of a
- * `Promise<void | { error: string }>` server action without first
- * narrowing — `void` (`undefined`) trivially classifies as
- * non-error, which matches the M6 contract.
+ * Dual contract (intentional for this migration wave):
+ *  - Canonical: `{ ok: false, error }` (`ActionResult` failure)
+ *  - Legacy bare: `{ error }` without `ok` (manual lead, branding,
+ *    public interest, and any remaining `T | { error }` unions)
+ *
+ * Never treats `{ ok: true, ... }` as failure even if a stray `error`
+ * key is present. `void` / `undefined` success is non-error.
  */
 export function isActionError(v: unknown): v is { error: string } {
   if (typeof v !== "object" || v === null) return false
   if (!("error" in v)) return false
-  if ("ok" in v && (v as { ok: unknown }).ok === true) return false
+  if ("ok" in v && v.ok === true) return false
   return true
 }

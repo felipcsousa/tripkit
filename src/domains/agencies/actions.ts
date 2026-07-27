@@ -10,7 +10,8 @@ import {
   uploadAgencyLogo,
 } from "./services/storage"
 import { updateAgencyPublicBranding } from "./repositories/agencies"
-import { runAction } from "@/domains/_shared/run-action"
+import { AgencyRoleError } from "@/domains/_shared/errors"
+import { GENERIC_ACTION_ERROR } from "@/domains/_shared/run-action"
 import { requireAgencyContext } from "@/domains/_shared/current-agency"
 
 export type PublishAgencyBrandingInput = {
@@ -26,12 +27,15 @@ export type PublishAgencyBrandingResult =
 /**
  * Single publish path for agency branding (B1).
  * Owns final logo derivation: removeLogo | uploaded file | branding.logo.
+ *
+ * Multi-branch result (uploadedLogo on partial failure) — not ActionResult;
+ * keep local try/catch instead of runAction.
  */
 export async function publishAgencyBrandingAction(
   input: PublishAgencyBrandingInput,
   formData?: FormData
 ): Promise<PublishAgencyBrandingResult> {
-  return runAction("publishAgencyBrandingAction", async () => {
+  try {
     const { agencyId } = await requireAgencyContext()
 
     let uploadedLogo: { value: string; storagePath: string } | null = null
@@ -96,5 +100,14 @@ export async function publishAgencyBrandingAction(
     }
 
     return { ok: true as const, branding: final }
-  }) as Promise<PublishAgencyBrandingResult>
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { error: err.message }
+    }
+    console.error(
+      "[publishAgencyBrandingAction]",
+      err instanceof Error ? err.message : String(err)
+    )
+    return { error: GENERIC_ACTION_ERROR }
+  }
 }

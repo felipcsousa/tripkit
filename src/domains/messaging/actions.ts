@@ -7,6 +7,7 @@ import {
   UnauthenticatedError,
 } from "@/domains/_shared/current-agency"
 import type { ActionResult } from "@/domains/_shared/action-result"
+import { runAction } from "@/domains/_shared/run-action"
 import { trackEvent } from "@/lib/telemetry"
 import {
   selectManageableTemplates,
@@ -66,28 +67,6 @@ async function currentAgencyIdOrNull(): Promise<string | null> {
   }
 }
 
-async function runMessagingAction<TInput, TOut>(
-  opts: {
-    input: TInput
-    schema: { safeParse: (i: TInput) => { success: true; data: TInput } | { success: false } }
-    errorKey: "loadFailed" | "saveFailed" | "deleteFailed"
-    revalidate?: string
-    run: (data: TInput, agencyId: string) => Promise<TOut>
-  }
-): Promise<ActionResult<TOut>> {
-  const parsed = opts.schema.safeParse(opts.input)
-  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
-  try {
-    const agencyId = await currentAgencyIdOrNull()
-    if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
-    const data = await opts.run(parsed.data, agencyId)
-    if (opts.revalidate) revalidatePath(opts.revalidate)
-    return { ok: true, data }
-  } catch {
-    return { ok: false, error: STATIC_ERRORS[opts.errorKey] }
-  }
-}
-
 export async function logTemplateComposedAction(
   input: z.input<typeof logInputSchema>
 ): Promise<ActionResult<{ logged: true }>> {
@@ -96,6 +75,7 @@ export async function logTemplateComposedAction(
     return { ok: false, error: STATIC_ERRORS.invalidTelemetry }
   }
 
+  // Telemetry must never break the caller: swallow unexpected failures as success.
   try {
     const agencyId = await currentAgencyIdOrNull()
     if (!agencyId) {
@@ -122,45 +102,73 @@ export async function logTemplateComposedAction(
   }
 }
 
-export async function listManageableTemplatesAction(): Promise<ActionResult<MessageTemplate[]>> {
+export async function listManageableTemplatesAction(): Promise<
+  ActionResult<MessageTemplate[]>
+> {
+  let agencyId: string | null
   try {
-    const agencyId = await currentAgencyIdOrNull()
-    if (!agencyId) {
-      return { ok: false, error: STATIC_ERRORS.unauthenticated }
-    }
-
-    const templates = await selectManageableTemplates(agencyId)
-    return { ok: true, data: templates }
+    agencyId = await currentAgencyIdOrNull()
   } catch {
     return { ok: false, error: STATIC_ERRORS.loadFailed }
   }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "listManageableTemplatesAction",
+    async () => selectManageableTemplates(agencyId),
+    { mapError: () => STATIC_ERRORS.loadFailed },
+  )
 }
 
 export async function listTemplatesForContextAction(
   input: z.input<typeof contextInputSchema>
 ): Promise<ActionResult<MessageTemplate[]>> {
-  return runMessagingAction({
-    input,
-    schema: contextInputSchema,
-    errorKey: "loadFailed",
-    run: async (data, agencyId) =>
-      selectComposedTemplates(agencyId, data.context as MessageTemplateContext),
-  })
+  const parsed = contextInputSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.loadFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "listTemplatesForContextAction",
+    async () =>
+      selectComposedTemplates(
+        agencyId,
+        parsed.data.context as MessageTemplateContext,
+      ),
+    { mapError: () => STATIC_ERRORS.loadFailed },
+  )
 }
 
 export async function createTemplateAction(
   input: z.input<typeof messageTemplateInputSchema>
 ): Promise<ActionResult<MessageTemplate>> {
-  return runMessagingAction({
-    input,
-    schema: messageTemplateInputSchema,
-    errorKey: "saveFailed",
-    revalidate: "/settings/messages",
-    run: async (data, agencyId) => {
-      const variables = templateVariablesFor(data.context)
-      return insertTemplate(agencyId, { ...data, variables })
+  const parsed = messageTemplateInputSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.saveFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "createTemplateAction",
+    async () => {
+      const variables = templateVariablesFor(parsed.data.context)
+      const data = await insertTemplate(agencyId, { ...parsed.data, variables })
+      revalidatePath("/settings/messages")
+      return data
     },
-  })
+    { mapError: () => STATIC_ERRORS.saveFailed },
+  )
 }
 
 const updateInputSchema = messageTemplateInputSchema.extend({
@@ -170,58 +178,101 @@ const updateInputSchema = messageTemplateInputSchema.extend({
 export async function updateTemplateAction(
   input: z.input<typeof updateInputSchema>
 ): Promise<ActionResult<MessageTemplate>> {
-  return runMessagingAction({
-    input,
-    schema: updateInputSchema,
-    errorKey: "saveFailed",
-    revalidate: "/settings/messages",
-    run: async (data, agencyId) => {
-      const { id, ...rest } = data
-      const variables = templateVariablesFor(data.context)
-      return updateTemplate(agencyId, id, { ...rest, variables })
+  const parsed = updateInputSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.saveFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "updateTemplateAction",
+    async () => {
+      const { id, ...rest } = parsed.data
+      const variables = templateVariablesFor(parsed.data.context)
+      const data = await updateTemplate(agencyId, id, { ...rest, variables })
+      revalidatePath("/settings/messages")
+      return data
     },
-  })
+    { mapError: () => STATIC_ERRORS.saveFailed },
+  )
 }
 
 export async function duplicateTemplateAction(
   input: z.input<typeof templateIdSchema>
 ): Promise<ActionResult<MessageTemplate>> {
-  return runMessagingAction({
-    input,
-    schema: templateIdSchema,
-    errorKey: "saveFailed",
-    revalidate: "/settings/messages",
-    run: async (data, agencyId) =>
-      duplicateTemplate(agencyId, data.templateId),
-  })
+  const parsed = templateIdSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.saveFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "duplicateTemplateAction",
+    async () => {
+      const data = await duplicateTemplate(agencyId, parsed.data.templateId)
+      revalidatePath("/settings/messages")
+      return data
+    },
+    { mapError: () => STATIC_ERRORS.saveFailed },
+  )
 }
 
 export async function setTemplateActiveAction(
   input: z.input<typeof toggleSchema>
 ): Promise<ActionResult<true>> {
-  return runMessagingAction({
-    input,
-    schema: toggleSchema,
-    errorKey: "saveFailed",
-    revalidate: "/settings/messages",
-    run: async (data, agencyId) => {
-      await setTemplateStatus(agencyId, data.templateId, data.active)
+  const parsed = toggleSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.saveFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "setTemplateActiveAction",
+    async () => {
+      await setTemplateStatus(agencyId, parsed.data.templateId, parsed.data.active)
+      revalidatePath("/settings/messages")
       return true as const
     },
-  })
+    { mapError: () => STATIC_ERRORS.saveFailed },
+  )
 }
 
 export async function deleteTemplateAction(
   input: z.input<typeof templateIdSchema>
 ): Promise<ActionResult<true>> {
-  return runMessagingAction({
-    input,
-    schema: templateIdSchema,
-    errorKey: "deleteFailed",
-    revalidate: "/settings/messages",
-    run: async (data, agencyId) => {
-      await deleteTemplate(agencyId, data.templateId)
+  const parsed = templateIdSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
+
+  let agencyId: string | null
+  try {
+    agencyId = await currentAgencyIdOrNull()
+  } catch {
+    return { ok: false, error: STATIC_ERRORS.deleteFailed }
+  }
+  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
+
+  return runAction(
+    "deleteTemplateAction",
+    async () => {
+      await deleteTemplate(agencyId, parsed.data.templateId)
+      revalidatePath("/settings/messages")
       return true as const
     },
-  })
+    { mapError: () => STATIC_ERRORS.deleteFailed },
+  )
 }

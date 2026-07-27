@@ -9,7 +9,11 @@ import {
   getCurrentUserId,
   requireAgencyContext,
 } from "@/domains/_shared/current-agency"
-import { runAction } from "@/domains/_shared/run-action"
+import { AgencyRoleError } from "@/domains/_shared/errors"
+import {
+  GENERIC_ACTION_ERROR,
+  runActionResult,
+} from "@/domains/_shared/run-action"
 import type { ActionResult } from "@/domains/_shared/action-result"
 import {
   bulkUpdateSubmissionStatusSchema,
@@ -54,13 +58,15 @@ import {
   updateCustomFieldValuesSchema,
 } from "./schemas/lead-edit"
 import {
-  assertNoPaymentPlansBlockStatusChange,
+  resolveWonWithPlanIntent,
+  commitWonWithPlan,
+  prepareRevenueExit,
+  archiveAfterRevenueExit,
+  assertNoActivePlansForStatusChange,
   ActivePaymentPlansBlockStatusChangeError,
-} from "@/domains/payments/services/active-plan-guard"
-import { archiveActivePaymentPlanForSubmission } from "@/domains/payments/repositories/payment-plans"
-import { parsePaymentPlanField } from "@/domains/payments/services/payment-plan-fields"
-import { transitionLeadToWonWithPaymentPlan } from "./services/transition-to-won"
-import { createPaymentPlanSchema } from "@/domains/payments/schemas/payment-plan"
+  SUBMISSION_PLAN_LIFECYCLE_ERROR,
+  type SubmissionPlanLifecycleErrorCode,
+} from "@/domains/payments/server"
 import { getTripGroupForAgency } from "@/domains/trips/services/trip-groups"
 
 const ERRORS = {
@@ -95,6 +101,12 @@ const ERRORS = {
   NOTE_DELETE_FAILED: "Não foi possível excluir a nota.",
 } as const
 
+const LIFECYCLE_ERROR_MESSAGE: Record<SubmissionPlanLifecycleErrorCode, string> = {
+  [SUBMISSION_PLAN_LIFECYCLE_ERROR.INVALID_PAYMENT_PLAN]: ERRORS.INVALID_PAYMENT_PLAN,
+  [SUBMISSION_PLAN_LIFECYCLE_ERROR.ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM]:
+    ERRORS.ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM,
+}
+
 function mapOwnershipError(kind: "not_found" | "cross_agency"): string {
   return kind === "not_found" ? ERRORS.SUBMISSION_NOT_FOUND : ERRORS.SUBMISSION_CROSS_AGENCY
 }
@@ -118,7 +130,7 @@ interface ScopedMutationConfig<TParsed> {
 async function runScopedMutation<TParsed>(
   config: ScopedMutationConfig<TParsed>,
 ): Promise<ActionResult> {
-  const result = await runAction(config.name, async () => {
+  return runActionResult(config.name, async () => {
     const parsed = config.schema.safeParse(config.rawInput)
     if (!parsed.success) {
       return { ok: false as const, error: config.invalidError }
@@ -142,7 +154,6 @@ async function runScopedMutation<TParsed>(
     invalidateCustomerAffectedPaths({ tripId: own.tripGroupId })
     return { ok: true as const, data: undefined }
   })
-  return "ok" in result ? result : { ok: false as const, error: result.error }
 }
 
 export type CreateManualLeadResult =
@@ -157,7 +168,7 @@ export async function submitPublicInterestAction(
   tripSlug: string,
   payload: unknown
 ): Promise<SubmitPublicInterestResult> {
-  const result = await runAction("submitPublicInterestAction", async () => {
+  try {
     const parsed = publicSubmissionPayloadSchema.safeParse(payload)
     if (!parsed.success) {
       return { error: ERRORS.INVALID_PAYLOAD }
@@ -186,14 +197,22 @@ export async function submitPublicInterestAction(
     if (row?.trip_group_id) {
       invalidateCustomerAffectedPaths({ tripId: row.trip_group_id })
     }
-  })
-  return result
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { error: err.message }
+    }
+    console.error(
+      "[submitPublicInterestAction]",
+      err instanceof Error ? err.message : String(err),
+    )
+    return { error: GENERIC_ACTION_ERROR }
+  }
 }
 
 export async function createManualLeadAction(
   rawInput: unknown
 ): Promise<CreateManualLeadResult> {
-  const result = await runAction("createManualLeadAction", async () => {
+  try {
     // Explicit discriminator: the client must send kind: "first" or
     // kind: "confirm". This replaces the old shape-sniffing approach
     // ("confirm_reuse_traveler_id" in rawInput) with a named field.
@@ -265,11 +284,16 @@ export async function createManualLeadAction(
     invalidateCustomerAffectedPaths({ tripId: input.trip_group_id })
 
     return { ok: true as const }
-  })
-
-  // `runAction` flattens the failure branch to `{ error: string }`; on
-  // success it returns the action's own return shape unchanged.
-  return result
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { error: err.message }
+    }
+    console.error(
+      "[createManualLeadAction]",
+      err instanceof Error ? err.message : String(err),
+    )
+    return { error: GENERIC_ACTION_ERROR }
+  }
 }
 
 async function resolveTravelerId(args: {
@@ -300,9 +324,9 @@ async function resolveTravelerId(args: {
     })
     return { id: created.id }
   } catch (err) {
-    // Re-throw so runAction() can log + return the generic static
-    // fallback. Mapping every failure to TRAVELER_MISMATCH would lie to
-    // the user about a real DB / network problem.
+    // Re-throw so the action's local catch can log + return the generic
+    // static fallback. Mapping every failure to TRAVELER_MISMATCH would
+    // lie to the user about a real DB / network problem.
     console.error("createManualLeadAction traveler upsert failed:", err)
     throw err
   }
@@ -322,6 +346,8 @@ async function invalidateSubmissionPath(submissionId: string) {
 
 /**
  * Leaving revenue with an active plan must not orphan the plan.
+ * Pipeline facts (isRevenueStatus + Submission context) stay in leads;
+ * plan policy is delegated to payments prepareRevenueExit.
  * - Without confirmArchive: hard-block when any active plan exists.
  * - With confirmArchive=1: allow the transition and archive server-side
  *   after the status RPC (idempotent archive if no plan).
@@ -348,30 +374,25 @@ async function enforceRevenueExitPolicy(input: {
   }
 
   const agencyId = ctx.trip_groups.agency_id
-
-  if (!input.confirmArchive) {
-    try {
-      await assertNoPaymentPlansBlockStatusChange({
-        submissionIds: [input.submissionId],
-        agencyId,
-      })
-    } catch (e) {
-      if (e instanceof ActivePaymentPlansBlockStatusChangeError) {
-        return { ok: false, error: ERRORS.ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM }
-      }
-      throw e
-    }
-    return { ok: true, archiveAfterTransition: null }
+  const decision = await prepareRevenueExit({
+    submissionId: input.submissionId,
+    agencyId,
+    confirmArchive: input.confirmArchive,
+  })
+  if (!decision.ok) {
+    return { ok: false, error: LIFECYCLE_ERROR_MESSAGE[decision.error] }
   }
-
-  return { ok: true, archiveAfterTransition: { agencyId } }
+  return {
+    ok: true,
+    archiveAfterTransition: decision.archiveAfter,
+  }
 }
 
 export async function updateSubmissionStatusAction(
   submissionId: string,
   formData: FormData
 ): Promise<ActionResult> {
-  const result = await runAction("updateSubmissionStatusAction", async () => {
+  return runActionResult("updateSubmissionStatusAction", async () => {
     const toStatus = String(formData.get("toStatus") ?? "")
     const rawMetadata = formData.get("metadata")
     // Cap the raw metadata size before JSON.parse so a hostile caller
@@ -410,77 +431,35 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: revenueExit.error }
     }
 
-    // If transitioning to won with a payment plan payload, delegate
-    // the atomic RPC to the orchestration helper and short-circuit.
-    // Without a payment-plan field the action falls through to the
-    // generic transition_submission_status RPC below (legacy path
-    // for "mark won now, create plan later"). The revenue predicate
-    // here protects future revenue statuses (e.g. multi-tier
-    // campaigns) from accidentally triggering the plan-only branch.
-    //
-    // The plan field (parsed by `parsePaymentPlanField`) has three
-    // states: `absent` (legacy fall-through to the generic RPC is
-    // correct — empty strings are intentionally treated as absent so
-    // legacy forms that always set the key with an empty body keep
-    // working), `ok` (validate and dispatch to the plan RPC), and
-    // `invalid` (user shipped a malformed payload — surface the
-    // error WITHOUT falling through, so a malformed plan cannot
-    // silently transition the lead to "won" without one).
-    const rawPaymentPlan = formData.get("paymentPlan")
-    const plan = parsePaymentPlanField(rawPaymentPlan, ERRORS.INVALID_PAYMENT_PLAN)
-    if (isRevenueStatus(parsed.toStatus) && plan.status === "ok") {
-      // Defensive: `validateStatusMetadata` already constrains
-      // `closed_value_cents` to `z.number().int().positive()` upstream,
-      // but the legacy path passes `metadata` directly into the RPC
-      // without re-parsing. If the schema is ever loosened, `Number()` on
-      // a non-numeric value silently produces NaN and the createPaymentPlan
-      // schema rejects with a generic "Dados inválidos" toast. Pin the
-      // contract here so a non-number / missing value surfaces as the
-      // user-facing `INVALID_PAYMENT_PLAN` message instead.
-      const totalCentsRaw = metadata.closed_value_cents
-      const totalCents =
-        typeof totalCentsRaw === "number" ? totalCentsRaw : 0
-      if (!Number.isFinite(totalCents) || totalCents <= 0) {
-        console.error(
-          "updateSubmissionStatusAction closed_value_cents is not a finite positive number",
-          { closed_value_cents: totalCentsRaw },
-        )
-        return { ok: false as const, error: ERRORS.INVALID_PAYMENT_PLAN }
-      }
-      const planParsed = createPaymentPlanSchema.safeParse({
-        ...plan.value,
+    // Won + optional payment plan: payments owns parse/validate/commit.
+    // absent → legacy transition_submission_status (mark won, plan later).
+    // invalid → hard fail without transition.
+    // ready → atomic won+plan RPC via commitWonWithPlan.
+    if (isRevenueStatus(parsed.toStatus)) {
+      const intent = resolveWonWithPlanIntent({
+        rawPaymentPlan: formData.get("paymentPlan"),
         submissionId: parsed.submissionId,
-        totalCents,
+        closedValueCents: metadata.closed_value_cents,
       })
-      if (!planParsed.success) {
-        console.error(
-          "updateSubmissionStatusAction paymentPlan validation failed:",
-          planParsed.error.issues,
-        )
-        return { ok: false as const, error: ERRORS.INVALID_PAYMENT_PLAN }
+      if (intent.kind === "invalid") {
+        return {
+          ok: false as const,
+          error: LIFECYCLE_ERROR_MESSAGE[intent.error],
+        }
       }
-      try {
-        await transitionLeadToWonWithPaymentPlan({
-          submissionId: parsed.submissionId,
-          userId,
-          totalCents: planParsed.data.totalCents,
-          paymentPlan: {
-            depositCents: planParsed.data.depositCents,
-            installmentCount: planParsed.data.installmentCount,
-            firstDueDate: planParsed.data.firstDueDate,
-            paymentMethod: planParsed.data.paymentMethod,
-            notes: planParsed.data.notes,
-          },
-        })
-      } catch (rpcErr) {
-        console.error("updateSubmissionStatusAction transitionToWon RPC failed:", rpcErr)
-        return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+      if (intent.kind === "ready") {
+        try {
+          await commitWonWithPlan({
+            ...intent.input,
+            userId,
+          })
+        } catch (rpcErr) {
+          console.error("updateSubmissionStatusAction transitionToWon RPC failed:", rpcErr)
+          return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+        }
+        await invalidateSubmissionPath(parsed.submissionId)
+        return { ok: true as const, data: undefined }
       }
-      await invalidateSubmissionPath(parsed.submissionId)
-      return { ok: true as const, data: undefined }
-    }
-    if (isRevenueStatus(parsed.toStatus) && plan.status === "invalid") {
-      return { ok: false as const, error: plan.error }
     }
 
     const supabase = await createClient()
@@ -499,7 +478,7 @@ export async function updateSubmissionStatusAction(
     // "trust the client to archive later". Idempotent when no active plan.
     if (revenueExit.archiveAfterTransition) {
       try {
-        await archiveActivePaymentPlanForSubmission({
+        await archiveAfterRevenueExit({
           submissionId: parsed.submissionId,
           agencyId: revenueExit.archiveAfterTransition.agencyId,
         })
@@ -526,7 +505,6 @@ export async function updateSubmissionStatusAction(
 
     return { ok: true as const, data: undefined }
   })
-  return "ok" in result ? result : { ok: false as const, error: result.error }
 }
 
 export async function bulkUpdateSubmissionStatusAction(
@@ -535,7 +513,7 @@ export async function bulkUpdateSubmissionStatusAction(
   tripId: string,
   metadata: Record<string, unknown> = {}
 ): Promise<ActionResult> {
-  const result = await runAction("bulkUpdateSubmissionStatusAction", async () => {
+  return runActionResult("bulkUpdateSubmissionStatusAction", async () => {
     let parsed
     try {
       parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds, metadata })
@@ -605,7 +583,7 @@ export async function bulkUpdateSubmissionStatusAction(
     // top of RLS) so the leads action only sees a pass/fail signal.
     if (!isRevenueStatus(parsed.toStatus)) {
       try {
-        await assertNoPaymentPlansBlockStatusChange({
+        await assertNoActivePlansForStatusChange({
           submissionIds: parsed.submissionIds,
           agencyId,
         })
@@ -665,7 +643,6 @@ export async function bulkUpdateSubmissionStatusAction(
 
     return { ok: true as const, data: undefined }
   })
-  return "ok" in result ? result : { ok: false as const, error: result.error }
 }
 
 export async function createLeadNoteAction(rawInput: unknown): Promise<ActionResult> {
