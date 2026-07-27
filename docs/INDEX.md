@@ -1,15 +1,15 @@
 # Documentation Index
 
-This file is the navigation page. Update it whenever a file moves between
-lifecycle phases. Keep it under one screen.
+Navigation page for lifecycle artifacts. Update whenever a file moves
+between phases. Keep this under ~one screen of archive bullets.
 
 ## Always-loaded (read first)
 
 - `AGENTS.md` — durable rules for AI agents (incl. Documentation Lifecycle)
-- `CLAUDE.md` — Claude Code compatibility shim (`@AGENTS.md`); safe to ignore for non-Claude agents
+- `CLAUDE.md` — Claude Code compatibility shim (`@AGENTS.md`)
 - `CONTEXT-MAP.md` — index of domain glossaries (`src/domains/<d>/CONTEXT.md`)
-- `CURRENT.md` — pointer to the active cycle
-- `PRODUCT.md` — product overview (what TripKit is, who it's for)
+- `CURRENT.md` — pointer to the active cycle (or idle)
+- `PRODUCT.md` — product overview, brand, design principles
 - `README.md` — stack, architecture, deployment
 - `docs/design.md` — locked composition rules for the authenticated app
 - `docs/design-motion-spec.md` — motion vocabulary (locked)
@@ -17,52 +17,76 @@ lifecycle phases. Keep it under one screen.
 
 ## Active cycle
 
-See `CURRENT.md`. Active design specs live in `docs/superpowers/specs/`
-(Draft → Locked); on cycle archive they move to `docs/superpowers/specs/archive/`.
-System-wide ADRs go in `docs/adr/` (currently a README placeholder — no
-accepted ADRs yet).
+See `CURRENT.md`. When a cycle is active:
+
+| Artifact | Location |
+| --- | --- |
+| Design spec (Draft → Locked) | `docs/superpowers/specs/<date>-<slug>-design.md` |
+| Implementation plan | `feature-work/<cycle>/plan.md` only |
+| Journal / dogfood / reviews | `feature-work/<cycle>/` |
+
+**Forbidden locations:** `docs/plans/`, `docs/superpowers/plans/`,
+`docs/current/`, `docs/dogfood/`. Plans never live under `docs/`.
+
+System-wide ADRs: `docs/adr/` (README placeholder — no accepted ADRs yet).
 
 ## Audits (immutable)
 
 - `docs/audits/2026-06-27-design-audit-correction-plan.md`
 - `docs/audits/2026-06-27-generic-fallbacks-placeholders.md`
 - `docs/audits/2026-06-27-product-ux-design-review.md`
-- `docs/audits/2026-07-08-docs-audit-organization.md` — repo docs inventory + P0–P3 cleanup plan (recommended follow-ups, not implemented inline)
+- `docs/audits/2026-07-08-docs-audit-organization.md` — prior inventory + P0–P3 plan
+- `docs/audits/2026-07-26-docs-lifecycle-cleanup.md` — shipped-cycle archive wave + lifecycle tightening
 
 ## Archive (read-only history)
 
-By cycle:
+### Foundation → June 2026
 
-- `docs/archive/2026-05-foundation/` — initial scaffold, auth, design system
-- `docs/archive/2026-06-form-builder/` — Tally-style form builder + 11 polish/design variants + agency personalization + 10 dogfood reports
-- `docs/archive/2026-06-leads-pipeline/` — lead detail, drawer, metrics, manual lead, `/travelers` directory, custom fields
-- `docs/archive/2026-06-payments-mvp/` — payments MVP (design + plan)
-- `docs/archive/2026-06-customer-360/` — Customer 360 page + authed-app corrections
-- `docs/archive/2026-06-guara-perf-stage-a/` — Guara Cloud RAM/CPU tuning
-- `docs/archive/2026-06-bulk-operations/` — Cycle 5: bulk transitions on SubmissionsTab (H1–H4, plan + work journal)
-- `docs/archive/message-templates/` — WhatsApp template picker for lead drawer (render engine, compose seam, picker UI, telemetry, 5 review rounds)
-- `docs/archive/lead-won-payment-plan/` — connect lead `Ganho` transitions to optional payment-plan creation + won-without-plan visibility (PR #40, design + plan + work journal)
-- `docs/archive/form-builder-editorial/` — form-builder editorial migration plan (hairline rows, Panel editor, keyboard reorder, ghost labels)
-- `docs/archive/editorial-redesign/` — lead-drawer editorial redesign + terminal-confirmation sheet + submissions refactor (consolidated into `main` via `3bbb102`, `fb9b3ad`)
-- `docs/archive/lead-editing-and-notes/` — Lead Editing and Notes (PR #49, `3f0f68a`)
-- `docs/archive/design-alignment-audit/` — design alignment audit: primitives, loading states, tab consolidation, ResponsiveSurface (PR #51, `928e083`)
-- `docs/archive/opencode-agent-routing/` — opencode agent routing refactor + new subagent wiring (chore `96fd651`)
+- `docs/archive/2026-05-foundation/`
+- `docs/archive/2026-06-form-builder/` (+ nested `dogfood/`)
+- `docs/archive/2026-06-leads-pipeline/`
+- `docs/archive/2026-06-payments-mvp/`
+- `docs/archive/2026-06-customer-360/`
+- `docs/archive/2026-06-guara-perf-stage-a/`
+- `docs/archive/2026-06-bulk-operations/`
 
-Design specs (pre-plan, post-brainstorming): `docs/superpowers/specs/archive/`
-(4 added by the docs-audit cleanup pass on 2026-07-08:
-`editorial-redesign`, `lead-editing-and-notes`, `design-alignment-audit`,
-`opencode-agent-routing`).
+### July 2026 (early)
+
+- `docs/archive/message-templates/`
+- `docs/archive/lead-won-payment-plan/` — PR #40
+- `docs/archive/form-builder-editorial/`
+- `docs/archive/editorial-redesign/`
+- `docs/archive/lead-editing-and-notes/` — PR #49
+- `docs/archive/design-alignment-audit/` — PR #51
+- `docs/archive/opencode-agent-routing/`
+
+### July 2026 ship wave (archived 2026-07-26)
+
+- `docs/archive/design-critique-audit/` — PR #55
+- `docs/archive/operational-onboarding/` — PR #54
+- `docs/archive/agency-settings-consistency/` — PR #60
+- `docs/archive/improve-receivables/` — PR #59
+- `docs/archive/trips-new-design-alignment/` — PR #65
+- `docs/archive/status-change/` — PR #64
+- `docs/archive/post-won-payment-plan-surface/` — PR #66 (with status machine)
+- `docs/archive/payment-collection-flow/` — PR #70
+- `docs/archive/whatsapp-custom-templates/` — PR #90
+- `docs/archive/customer-next-action-loop/` — PR #93
+
+### Design specs archive
+
+All shipped design specs: `docs/superpowers/specs/archive/`.
+Do not enumerate every file here — the folder is the source of truth.
 
 ## Agent rules (recap from AGENTS.md)
 
 - **Never** edit anything in `docs/archive/` or `docs/audits/`.
 - **Never** edit an accepted ADR in `docs/adr/` — supersede, never edit.
-- **Never** create `docs/dogfood/` — dogfood reports live in the active
-  cycle at `feature-work/<cycle>/dogfood-<date>.md`.
-- **Never** create `docs/current/` or `docs/plans/` — the active cycle is in
-  `feature-work/<cycle>/`, pointed to by `CURRENT.md`.
-- The `.dogfood/` folder is gitignored scratch space (auth, sessions,
-  screenshots). Never commit its contents.
-- Domain glossaries (`src/domains/<domain>/CONTEXT.md`) are living
-  documents — update inline as terms are resolved. See `CONTEXT-MAP.md`
-  for the full list.
+- **Never** create `docs/dogfood/`, `docs/current/`, `docs/plans/`, or
+  `docs/superpowers/plans/`.
+- `feature-work/` holds **only** the active cycle (or is empty when idle).
+- Phase 5 archive is mandatory on merge — same PR or immediate follow-up
+  `docs: archive <cycle>` commit. Do not leave shipped work in `feature-work/`.
+- `.dogfood/` is gitignored scratch. Never commit it.
+- Domain glossaries (`src/domains/<domain>/CONTEXT.md`) are living docs.
+  See `CONTEXT-MAP.md`. Missing files are lazy until first term resolution.

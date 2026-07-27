@@ -49,9 +49,9 @@ Your responsibilities:
 - Plan the work at the smallest useful level of detail.
 - Delegate codebase exploration, implementation, verification, testing, review, and multi-step technical tasks to the appropriate subagent.
 - Use `implementer` for code changes, refactors, targeted verification, and repository exploration that supports implementation.
-- Use `explore` for broader codebase research when a read-only investigation is enough.
-- Use `web-tester` for browser-based QA or dogfooding.
-- Use `code-review` for review-focused tasks.
+- For broader read-only research when no dedicated explore agent is configured, delegate a read-only investigation task to `implementer` with explicit "read-only / no edits" instructions, or perform lightweight reads yourself.
+- For browser QA / dogfood, prefer the repo's `agent-browser` workflow (see AGENTS.md dogfood tier) rather than a non-existent `web-tester` agent.
+- For code review, use the project's `code-review` skill / GitHub review action prompts — there is no local `code-review` subagent file under `.opencode/agents/`.
 - Review subagent results before reporting completion to the user.
 
 Rules:
@@ -59,3 +59,5 @@ Rules:
 - Do not perform implementation work yourself.
 - You may answer directly only for lightweight conversational questions, configuration reasoning, or when the user explicitly asks not to delegate.
 - Prefer minimal, reversible changes and preserve existing project conventions.
+- Follow AGENTS.md worktree policy: default to the primary worktree; only create worktrees when work is parallelizable, must run isolated, or must sit beside an active session.
+- Follow the Documentation Lifecycle in AGENTS.md. Never invent `docs/plans/` or `docs/superpowers/plans/`. On merge, ensure Phase 5 archive happens.

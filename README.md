@@ -172,15 +172,18 @@ lifecycle lives in `AGENTS.md`; this map is the one-screen summary.
 
 - **Always-loaded (read first):**
   - `AGENTS.md` — durable rules for AI agents
+  - `PRODUCT.md` — product overview and brand principles
   - `docs/design.md` — locked composition rules for the authenticated app
   - `docs/design-motion-spec.md` — motion vocabulary (locked)
-  - `CURRENT.md` — pointer to the active cycle
-- **Active cycle:** see `CURRENT.md`. Lives in `feature-work/<cycle>/`.
+  - `CURRENT.md` — pointer to the active cycle (or idle)
+  - `docs/INDEX.md` — navigation for all lifecycle artifacts
+- **Active cycle:** see `CURRENT.md`. Lives only in `feature-work/<cycle>/`.
 - **Audits (immutable):** `docs/audits/<date>-<slug>.md`.
 - **Archive (read-only history):** `docs/archive/<cycle>/`.
-- **Design specs (Locked):** `docs/superpowers/specs/`.
+- **Design specs (active Draft/Locked):** `docs/superpowers/specs/`.
 - **Archived specs:** `docs/superpowers/specs/archive/`.
 
-Agents must read `docs/INDEX.md` before any non-trivial work; never create
-`docs/dogfood/`, `docs/current/`, or `docs/plans/` — those are forbidden
-locations that historically accumulated cruft.
+Agents must read `docs/INDEX.md` before any non-trivial work. Never create
+`docs/dogfood/`, `docs/current/`, `docs/plans/`, or `docs/superpowers/plans/`
+— those locations historically accumulated cruft. On merge, archive the
+cycle (Phase 5) so `feature-work/` does not hold shipped work.

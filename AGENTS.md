@@ -358,12 +358,28 @@ during development.
 
 ### Phase 3 — Plan (skill: `writing-plans`)
 
-- **Location:** `feature-work/<cycle>/plan.md` — inside the worktree only.
+- **Location:** `feature-work/<cycle>/plan.md` only — never under `docs/`.
 - **Journal:** append execution decisions to `feature-work/<cycle>/work.md`
   as you go (non-obvious choices, dead-ends, scope cuts). Not a changelog.
-- `CURRENT.md` at the repo root has one line pointing non-worktree agents
-  to the active cycle: `cycle: <name> → feature-work/<cycle>/plan.md`.
-  Remove the line when the cycle ships; the next agent adds the next one.
+- **Reviews / critiques** produced during the cycle
+  (`thermonuclear-*.md`, dogfood, handoff) stay co-located in
+  `feature-work/<cycle>/` until archive.
+- `CURRENT.md` at the repo root points non-worktree agents at the active
+  cycle. When idle, it must say so explicitly and must **not** point at
+  shipped work. Format when active:
+
+  ```
+  cycle: <name>
+  branch: <branch>
+  spec: docs/superpowers/specs/<date>-<slug>-design.md
+  plan: feature-work/<cycle>/plan.md
+  work: feature-work/<cycle>/work.md
+  status: <one-line status>
+  ```
+
+- **Single active cycle.** `feature-work/` contains only the cycle named
+  in `CURRENT.md`, or is empty when idle. Do not accumulate parallel
+  shipped-but-unarchived cycle folders.
 
 ### Phase 4 — Execute (skills: `test-driven-development`, `verification-before-completion`)
 
@@ -371,17 +387,30 @@ during development.
   clean lint, clean type-check, and a conventional-prefix commit.
 - One logical change per commit. Never mix refactor + feature + fix.
 
-### Phase 5 — Archive (on PR merge)
+### Phase 5 — Archive (mandatory on PR merge)
 
-When the PR merges, do these moves in one commit titled
-`docs: archive <cycle>`:
+When the PR merges, archive in the **same PR** or an immediate follow-up
+commit titled `docs: archive <cycle>`. Leaving shipped artifacts in
+`feature-work/` or active specs is a documentation bug.
 
 1. `git mv docs/superpowers/specs/<date>-<slug>-design.md docs/superpowers/specs/archive/`
-2. `git mv feature-work/<cycle>/{plan,work,dogfood-*}.md docs/archive/<cycle>/`
-3. Update `CURRENT.md` (remove line, or point to the next cycle).
-4. `git worktree remove .worktrees/<cycle>` and `git worktree prune`.
+2. `git mv feature-work/<cycle>/* docs/archive/<cycle>/` (plan, work,
+   dogfood-*, thermonuclear-*, critiques, handoffs — the whole tree)
+3. Update `CURRENT.md` (idle template, or point to the next cycle).
+4. Add/refresh the archive bullet in `docs/INDEX.md`.
+5. `git worktree remove .worktrees/<cycle>` and `git worktree prune` when
+   a worktree was used.
 
 Archived documents are read-only history. Never edit them.
+
+### Forbidden locations
+
+- `docs/dogfood/`, `docs/current/`, `docs/plans/`, `docs/superpowers/plans/`
+  — never create these. Plans live only at `feature-work/<cycle>/plan.md`.
+  Dogfood reports live only at `feature-work/<cycle>/dogfood-<date>.md`
+  (active) or `docs/archive/<cycle>/` (after merge).
+- Do not mirror plans under `docs/` "for discoverability". `CURRENT.md` +
+  `docs/INDEX.md` are the navigation surface.
 
 ### Dogfood (manual QA) — two-tier
 
@@ -440,7 +469,7 @@ creating one, you are about to accumulate cruft — stop and use Tier 2.
 | Execution journal     | `feature-work/<cycle>/work.md` (worktree)        | `docs/archive/<cycle>/work.md`       |
 | Dogfood report        | `feature-work/<cycle>/dogfood-<date>.md`         | `docs/archive/<cycle>/dogfood-<date>.md` |
 | `.dogfood/` scratch   | local-only, gitignored                           | (deleted with `rm -rf .dogfood`)     |
-| Active cycle pointer  | `CURRENT.md` (root)                              | (line removed)                       |
+| Active cycle pointer  | `CURRENT.md` (root)                              | idle template, or next cycle         |
 | Audit                 | `docs/audits/<date>-<slug>.md`                   | (immutable)                          |
 | Design source-of-truth| `docs/design.md`, `docs/design-motion-spec.md`   | (always canonical)                   |
 | ADR                   | `docs/adr/` or `src/domains/<d>/docs/adr/`       | (immutable; supersede, never edit)   |
