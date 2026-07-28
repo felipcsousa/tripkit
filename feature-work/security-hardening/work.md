@@ -57,3 +57,5 @@
   environment.
 - H8 remains operations-blocked until Cloudflare edge rules and Guara origin
   IP lock are verified; in-process counters are not shared rate limiting.
+
+- Production build: `npm run build` passed on 2026-07-27.
