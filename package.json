@@ -16,6 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "smoke:payments": "node scripts/smoke-test-payments.mjs",
     "smoke:rls": "node scripts/check-rls-policies.mjs",
+    "smoke:security": "node scripts/smoke-security-hardening.mjs",
     "check": "npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {

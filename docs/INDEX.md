@@ -37,6 +37,8 @@ System-wide ADRs: `docs/adr/` (README placeholder — no accepted ADRs yet).
 - `docs/audits/2026-06-27-product-ux-design-review.md`
 - `docs/audits/2026-07-08-docs-audit-organization.md` — prior inventory + P0–P3 plan
 - `docs/audits/2026-07-26-docs-lifecycle-cleanup.md` — shipped-cycle archive wave + lifecycle tightening
+- `docs/audits/2026-07-27-security-audit.md` — multi-tenant isolation, RLS, public RPC, frontend trust (Critical: agency_members self-join, traveler overwrite, payment_plans INSERT)
+- `docs/audits/2026-07-27-security-audit-h2-correction.md` — supersedes H2 only (PG UPDATE USING→WITH CHECK default; not a cross-tenant hole)
 
 ## Archive (read-only history)
 
