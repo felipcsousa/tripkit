@@ -14,6 +14,9 @@ const supabase = {
 vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => Promise.resolve(supabase),
 }))
+vi.mock("@/integrations/supabase/service-role", () => ({
+  createServiceRoleClient: () => supabase,
+}))
 vi.mock("server-only", () => ({}))
 vi.mock("@/domains/_shared/cache-tags", () => ({
   invalidateCustomerAffectedPaths: (...args: unknown[]) =>

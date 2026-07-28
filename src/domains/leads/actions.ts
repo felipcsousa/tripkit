@@ -5,6 +5,8 @@ import { invalidateCustomerAffectedPaths } from "@/domains/_shared/cache-tags"
 import { emitBulkMetric } from "@/domains/leads/metrics"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
+import { createServiceRoleClient } from "@/integrations/supabase/service-role"
+import type { Json } from "@/integrations/supabase/types"
 import {
   requireAgencyContext,
 } from "@/domains/_shared/current-agency"
@@ -186,11 +188,14 @@ export async function submitPublicInterestAction(
       return { error: ERRORS.RATE_LIMITED }
     }
 
-    const supabase = await createClient()
+    // The database RPC is service-role-only. Never grant its anonymous write
+    // surface directly: otherwise callers can bypass this action's validation
+    // and rate-limit boundary via PostgREST.
+    const supabase = createServiceRoleClient()
     const { data: submissionId, error } = await supabase.rpc("submit_public_interest", {
       p_agency_slug: agencySlug,
       p_trip_slug: tripSlug,
-      p_payload: parsed.data,
+      p_payload: parsed.data as Json,
     })
     if (error) {
       console.error("[submitPublicInterestAction] rpc failed", error)

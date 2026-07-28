@@ -59,3 +59,17 @@
   IP lock are verified; in-process counters are not shared rate limiting.
 
 - Production build: `npm run build` passed on 2026-07-27.
+
+## RPC boundary follow-up
+
+- Final independent review identified three PostgREST bypasses: direct anonymous
+  public-submit RPC execution, member-capable payment-plan RLS, and
+  owner/admin checks absent from `SECURITY DEFINER` status/payment paths.
+- Added `20260727130000_harden_rpc_execution_boundaries.sql`: public-submit is
+  now service-role-only; payment-plan policies filter owner/admin; database
+  triggers enforce the same role at status and payment-plan write boundaries.
+- `submitPublicInterestAction` calls the service-role-only RPC through the
+  dedicated lazy `Proxy` singleton in `src/integrations/supabase/service-role.ts`.
+- Full verification after this follow-up: `npm run test` — 300 files / 2679
+  tests green; `npm run typecheck` green; `npm run lint` zero errors (28
+  existing warnings).

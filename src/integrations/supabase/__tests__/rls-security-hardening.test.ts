@@ -18,6 +18,13 @@ const hardeningSql = hardeningMigration
   ? readFileSync(join(migrationsDir, hardeningMigration), "utf8")
   : ""
 
+const rpcBoundaryMigration = migrationFiles.find((f) =>
+  f.includes("harden_rpc_execution_boundaries"),
+)
+const rpcBoundarySql = rpcBoundaryMigration
+  ? readFileSync(join(migrationsDir, rpcBoundaryMigration), "utf8")
+  : ""
+
 /**
  * Net effect helper: a policy is considered dropped if a later migration
  * contains `drop policy if exists "<name>"` (case-insensitive).
@@ -94,5 +101,22 @@ describe("security hardening migration (P0/P1 RLS)", () => {
     expect(hardeningSql).not.toMatch(
       /current_user\s*=\s*session_user/i,
     )
+  })
+
+  it("removes direct anonymous public-submit RPC execution", () => {
+    expect(rpcBoundaryMigration).toBeDefined()
+    expect(rpcBoundarySql).toMatch(
+      /revoke\s+execute\s+on\s+function\s+public\.submit_public_interest[\s\S]*from\s+anon,\s*authenticated/i,
+    )
+    expect(rpcBoundarySql).toMatch(
+      /grant\s+execute\s+on\s+function\s+public\.submit_public_interest[\s\S]*to\s+service_role/i,
+    )
+  })
+
+  it("requires owner/admin in payment RLS and security-definer RPC writes", () => {
+    expect(rpcBoundarySql).toMatch(/get_my_agency_ids\(\)[\s\S]*role\s+in\s*\(\s*'owner'\s*,\s*'admin'\s*\)/i)
+    expect(rpcBoundarySql).toMatch(/create\s+trigger\s+trg_enforce_privileged_submission_status_change/i)
+    expect(rpcBoundarySql).toMatch(/create\s+trigger\s+trg_enforce_privileged_payment_plan_mutation/i)
+    expect(rpcBoundarySql).toMatch(/role\s+in\s*\(\s*'owner'\s*,\s*'admin'\s*\)/i)
   })
 })
