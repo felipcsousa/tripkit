@@ -27,7 +27,7 @@ describe("Button dark variant", () => {
 
 // G1 — Yellow scarcity: the `link` variant is a low-emphasis inline affordance.
 // It must use ink (`text-foreground`), not Passport Yellow, so it doesn't compete
-// with primary CTAs for the user's attention. See docs/design.md "Passport Yellow Rule".
+// with primary CTAs for the user's attention. See design.md "Passport Yellow Rule".
 describe("Button link variant — class contract: yellow scarcity (G1)", () => {
   it("link variant uses text-foreground, NOT text-primary", () => {
     const { getByRole } = render(

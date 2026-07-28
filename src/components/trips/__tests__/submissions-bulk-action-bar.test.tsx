@@ -229,7 +229,7 @@ describe("<SubmissionsBulkActionBar />", () => {
     })
 
     it("Ganho no bulk bar usa dark (react CTA), nunca success", () => {
-      // Success Rule (docs/design.md): green is for async toasts only.
+      // Success Rule (design.md): green is for async toasts only.
       // Marcar como Ganho is a react CTA → variant="dark".
       renderBar({ selectedCount: 3 })
       const btn = screen.getByRole("button", { name: /marcar como ganho/i })

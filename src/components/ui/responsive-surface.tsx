@@ -108,7 +108,7 @@ interface ResponsiveSurfaceSlotProps extends React.ComponentProps<"div"> {
  * Header band with the locked chrome separator. Defaults match
  * `SheetHeader` (padding 1rem, column gap) plus the Panel-header border
  * token (`border-b border-border-subtle`). The sheet header is chrome,
- * not an editorial content section, so it uses `-subtle` — `docs/design.md`
+ * not an editorial content section, so it uses `-subtle` — `design.md`
  * §6 reserves `-hairline` for editorial content sections only.
  *
  * Use this slot directly only when the surface needs a custom header

@@ -14,6 +14,8 @@ export function CustomerDetailSkeleton() {
       >
         <div className="space-y-2">
           <Skeleton className="h-12 w-64 md:h-14" />
+          {/* Soft next-action line (PageHeader description). Collect callouts
+              render full-width below the header; this bar is a cheap stand-in. */}
           <Skeleton className="h-4 w-72" />
         </div>
         <div className="hidden items-center gap-2 md:flex">
@@ -29,19 +31,17 @@ export function CustomerDetailSkeleton() {
             <Skeleton className="h-4 w-32" />
             <div className="mt-4 flex items-center gap-4">
               <Skeleton className="size-12 rounded-xl" />
+              {/* Contact-only: email + phone. PageHeader owns the name. */}
               <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-40" />
                 <Skeleton className="h-3 w-48" />
+                <Skeleton className="h-3 w-32" />
               </div>
             </div>
-            <div className="mt-5 grid grid-cols-1 gap-2 border-t border-border-subtle pt-4 sm:grid-cols-3">
+            {/* Recebido + Ativo only (Inscrições metric removed). */}
+            <div className="mt-5 grid grid-cols-1 gap-2 border-t border-border-subtle pt-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Skeleton className="h-3 w-16" />
                 <Skeleton className="h-4 w-24" />
-              </div>
-              <div className="space-y-1.5">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-4 w-12" />
               </div>
               <div className="space-y-1.5">
                 <Skeleton className="h-3 w-12" />
@@ -51,7 +51,8 @@ export function CustomerDetailSkeleton() {
           </div>
         </div>
         <div className="space-y-6 lg:col-span-3" data-testid="skeleton-panels">
-          {[0, 1, 2].map((i) => (
+          {/* Two panels: Viagens de interesse + Pagamentos. */}
+          {[0, 1].map((i) => (
             <div
               key={i}
               className="border-t border-border-hairline pt-6 md:pt-8"

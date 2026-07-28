@@ -1,6 +1,5 @@
-import { SubmissionListItemSchema, type SubmissionListItem } from "@/domains/leads/schemas/submission"
+import { SubmissionListItemSchema, submissionStatusEnum, type SubmissionListItem } from "@/domains/leads/schemas/submission"
 import { InstallmentListItemSchema, type InstallmentListItem } from "@/domains/payments/schemas/installment"
-import { tripGroupStatusSchema } from "@/domains/trips"
 import type {
   CustomerDetail360,
   CustomerDetail360Stats,
@@ -11,14 +10,27 @@ import {
   type CustomerView,
 } from "@/domains/travelers"
 import type { SubmissionForDetailRow } from "@/domains/leads/repositories/submissions"
+import type { LeadStageKey } from "@/domains/leads"
 import type { ReceivableView } from "@/domains/payments"
 import type { TripSummaryView } from "@/components/trips/trip-summary-adapters"
-import type { TripGroupStatus } from "@/domains/trips"
+import { tripGroupStatusSchema, type TripGroupStatus } from "@/domains/trips"
 
 const TOP_SUBMISSIONS = 5
 const TOP_INSTALLMENTS = 5
 
-export type CustomerDetailTripView = TripSummaryView
+export type CustomerDetailTripView = TripSummaryView & {
+  /**
+   * Latest submission status for THIS trip from THIS customer (newest
+   * by `submitted_at` desc). Drives the customer relationship badge
+   * on the trips panel — distinct from `status` which is the trip
+   * group's own lifecycle (capturing / departed / etc).
+   *
+   * `null` when the customer has no submission for the trip yet, or the
+   * submission's status is unrecognized (defensive — keeps the badge
+   * from rendering a wrong literal).
+   */
+  leadStatus: LeadStageKey | null
+}
 
 export interface CustomerDetail360ViewModel {
   customer: CustomerView
@@ -51,6 +63,15 @@ function parseTripGroupStatus(value: string | null | undefined): TripGroupStatus
   return tripGroupStatusSchema.safeParse(value).data ?? null
 }
 
+/**
+ * Defensive narrow from `string` to `LeadStageKey`. Same posture as
+ * `parseTripGroupStatus`: a status that slips through the type system
+ * (e.g. a future migration) renders as `null` upstream so the badge
+ * shows nothing instead of a wrong literal.
+ */
+function isLeadStageKey(value: string): boolean {
+  return submissionStatusEnum.safeParse(value).success
+}
 function toSubmissionListItem(row: SubmissionForDetailRow): SubmissionListItem | null {
   const tripGroup = row.trip_group
   const result = SubmissionListItemSchema.safeParse({
@@ -99,20 +120,37 @@ export function toCustomerDetailViewModel({
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
     .slice(0, TOP_INSTALLMENTS)
 
-  // Trips panel is derived from the submissions already on `detail`: each
-  // submission carries the joined trip_group columns the repo selected
-  // (name, slug, departure_date, return_date, status, destination,
-  // total_spots, price_per_person_cents). We forward them to TripSummary
-  // instead of inventing hardcoded "draft"/""/0 values. status falls
-  // back to null when missing or unrecognized so the badge renders "—"
-  // rather than a wrong literal; destination / total_spots fall back to
-  // "" / 0 if the joined row is missing them (older schema). price is
-  // only forwarded when the joined row actually projects it.
+  // Two-pass build for `tripsById`:
+  //   1. pick the newest submission per trip_group (highest `submitted_at`)
+  //      so `leadStatus` reflects the operator's *latest* interaction
+  //      with this customer about this trip (used by the trips panel
+  //      relationship badge — distinct from the trip's own `status`).
+  //   2. assemble each trip view from the first available submission
+  //      (joined trip_group columns are identical across submissions of
+  //      the same trip_group). `status` falls back to null when missing
+  //      or unrecognized so the trip badge renders "—" rather than a
+  //      wrong literal; destination / total_spots fall back to "" / 0
+  //      if the joined row is missing them (older schema). price is
+  //      only forwarded when the joined row actually projects it.
+  //      `leadStatus` is the same defensive null when the newest
+  //      submission's status fails the lead-stage enum.
+  const latestSubmissionByTripGroup = new Map<string, SubmissionForDetailRow>()
+  for (const s of detail.submissions) {
+    if (!s.trip_group) continue
+    const current = latestSubmissionByTripGroup.get(s.trip_group.id)
+    if (!current || current.submitted_at < s.submitted_at) {
+      latestSubmissionByTripGroup.set(s.trip_group.id, s)
+    }
+  }
+
   const tripsById = new Map<string, CustomerDetailTripView>()
   for (const s of detail.submissions) {
     const tg = s.trip_group
     if (!tg) continue
     if (tripsById.has(tg.id)) continue
+    const latest = latestSubmissionByTripGroup.get(tg.id)
+    const leadStatus =
+      latest && isLeadStageKey(latest.status) ? latest.status : null
     tripsById.set(tg.id, {
       id: tg.id,
       href: `/trips/${tg.id}`,
@@ -129,6 +167,7 @@ export function toCustomerDetailViewModel({
       interestedCount: null,
       revenueCents: null,
       pricePerPersonCents: tg.price_per_person_cents ?? undefined,
+      leadStatus,
     })
   }
 

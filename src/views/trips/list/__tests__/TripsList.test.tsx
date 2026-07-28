@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Tests for the TripsList shell. Per docs/design.md §1 ("Hairline, not
+// Tests for the TripsList shell. Per design.md §1 ("Hairline, not
 // cardwall"), §6 ("Don't wrap content in cards when a hairline section
 // will do"), and the G4 plan entry — the desktop list shell must be a
 // flat/hairline directory table on the cream body background. The

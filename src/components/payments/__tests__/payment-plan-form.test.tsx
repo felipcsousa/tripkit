@@ -183,7 +183,7 @@ describe("PaymentPlanForm", () => {
   })
 })
 
-describe("PaymentPlanForm — mono rule (docs/design.md §3)", () => {
+describe("PaymentPlanForm — mono rule (design.md §3)", () => {
   it("renders the locked total inside a font-mono tabular-nums element", () => {
     render(
       <PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />,

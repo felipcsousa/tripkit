@@ -44,12 +44,28 @@ vi.mock("@/views/travelers/list/TravelersList", () => ({
 afterEach(() => cleanup())
 
 describe("/travelers page", () => {
-  it("renders PageHeader with title Clientes", async () => {
+  it("renders an editorial Clientes PageHeader when there is an active agency", async () => {
     const jsx = await Page()
     await act(async () => {
       render(jsx as React.ReactElement)
     })
-    expect(screen.getByRole("heading", { name: /Clientes/i })).toBeInTheDocument()
+    const h1 = screen.getByRole("heading", { name: /Clientes/i })
+    expect(h1).toHaveClass("font-display")
+    expect(h1).toHaveClass("text-5xl")
+  })
+
+  it("renders an editorial Clientes PageHeader when there is no active agency", async () => {
+    vi.resetModules()
+    vi.doMock("@/domains/_shared/current-agency", () => ({
+      getCurrentAgencyId: vi.fn(async () => null),
+    }))
+    const { default: NoAgencyPage } = await import("../page")
+    const jsx = await NoAgencyPage()
+    render(jsx as React.ReactElement)
+    const h1 = screen.getByRole("heading", { name: /Clientes/i })
+    expect(h1).toHaveClass("font-display")
+    expect(h1).toHaveClass("text-5xl")
+    vi.doUnmock("@/domains/_shared/current-agency")
   })
 
   it("teaches the three-door map in the PageHeader description when there is at least one customer", async () => {
@@ -57,6 +73,7 @@ describe("/travelers page", () => {
     // plus the route map for the three operational surfaces
     // (Clientes, Recebíveis, Interessados). Singular "1 pessoa".
     const jsx = await Page()
+
     const { container } = await act(async () => render(jsx as React.ReactElement))
     const headerText = (container.textContent ?? "").replace(/\s+/g, " ")
     expect(headerText).toMatch(

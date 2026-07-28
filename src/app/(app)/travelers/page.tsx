@@ -14,6 +14,7 @@ export default async function ClientesPage() {
     return (
       <div className="space-y-6">
         <PageHeader
+          editorial
           title="Clientes"
           description="Nenhuma agência ativa para esta conta."
         />
@@ -26,6 +27,7 @@ export default async function ClientesPage() {
   return (
     <div className="space-y-6 md:space-y-7">
       <PageHeader
+        editorial
         title="Clientes"
         description={
           initialPage.totalCount > 0 ? (

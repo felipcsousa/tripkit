@@ -117,7 +117,7 @@ describe("OverviewTab", () => {
   })
 
   it("MetricTile uses the contained-surface chrome token (border-border-subtle), not the editorial hairline", async () => {
-    // docs/design.md §6 Do's reserves `border-border-hairline` for
+    // design.md §6 Do's reserves `border-border-hairline` for
     // editorial content sections (separators between major sections on
     // a page). The recede-tone metric tile is a contained-surface
     // card, not an editorial divider — it must use the contained-

@@ -7,7 +7,7 @@ import { HeroMetric } from "@/components/ui/hero-metric"
 
 afterEach(cleanup)
 
-describe("HeroMetric — mono rule (docs/design.md §3, §5)", () => {
+describe("HeroMetric — mono rule (design.md §3, §5)", () => {
   it("renders the value inside a span that carries font-mono and tabular-nums", () => {
     const { getByTestId } = render(
       <HeroMetric label="Receita" value="R$ 12.345" valueSuffix=",00" context="Mês atual" />
@@ -33,7 +33,7 @@ describe("HeroMetric — mono rule (docs/design.md §3, §5)", () => {
   })
 })
 
-describe("HeroMetric — locked label class (docs/design.md §3, §5)", () => {
+describe("HeroMetric — locked label class (design.md §3, §5)", () => {
   it("renders the eyebrow with the locked label class (uppercase tracked Manrope semibold)", () => {
     const { getByText } = render(
       <HeroMetric label="Receita" value="R$ 12.345" context="Mês atual" />
@@ -47,7 +47,7 @@ describe("HeroMetric — locked label class (docs/design.md §3, §5)", () => {
   })
 })
 
-describe("HeroMetric — muted state (docs/design.md §5)", () => {
+describe("HeroMetric — muted state (design.md §5)", () => {
   it("applies text-muted-foreground on the value container when muted", () => {
     const { getByTestId } = render(
       <HeroMetric label="Vagas" value="0" context="sem captação" muted />

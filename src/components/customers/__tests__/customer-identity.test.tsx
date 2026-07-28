@@ -33,11 +33,33 @@ const base: CustomerView = {
 }
 
 describe("<CustomerIdentity />", () => {
-  it("renders name, email, and formatted phone", () => {
+  it("does not render fullName as body text (PageHeader H1 owns the name)", () => {
     render(<CustomerIdentity customer={base} />)
-    expect(screen.getByText("Maria Silva")).toBeInTheDocument()
-    expect(screen.getByText("maria@example.com")).toBeInTheDocument()
-    expect(screen.getByText(formatPhone(base.phone))).toBeInTheDocument()
+    expect(screen.queryByText("Maria Silva")).toBeNull()
+  })
+
+  it("renders email and formatted phone as links", () => {
+    render(<CustomerIdentity customer={base} />)
+    const email = screen.getByText("maria@example.com")
+    expect(email).toBeInTheDocument()
+    expect(email.tagName).toBe("A")
+    const phone = screen.getByText(formatPhone(base.phone))
+    expect(phone).toBeInTheDocument()
+    expect(phone.tagName).toBe("A")
+  })
+
+  it("renders the avatar initial from the first name", () => {
+    render(<CustomerIdentity customer={base} />)
+    const avatar = screen.getByText("M")
+    expect(avatar).toBeInTheDocument()
+    expect(avatar.closest("[aria-hidden='true']")).not.toBeNull()
+  })
+
+  it("renders avatar initial from fullName for single-name customers", () => {
+    render(<CustomerIdentity customer={{ ...base, fullName: "Cher", phone: "11" }} />)
+    const avatar = screen.getByText("C")
+    expect(avatar).toBeInTheDocument()
+    expect(avatar.closest("[aria-hidden='true']")).not.toBeNull()
   })
 
   it("hides the phone line when phone is missing", () => {
@@ -51,9 +73,37 @@ describe("<CustomerIdentity />", () => {
     expect(screen.queryByRole("button", { name: /ligar/i })).toBeNull()
   })
 
-  it("falls back to the full name when there is no space separator (single-name customer)", () => {
-    render(<CustomerIdentity customer={{ ...base, fullName: "Cher", phone: "11" }} />)
-    expect(screen.getByText("Cher")).toBeInTheDocument()
+  it("renders the section title 'Dados do cliente'", () => {
+    render(<CustomerIdentity customer={base} />)
+    expect(screen.getByRole("heading", { name: "Dados do cliente" })).toBeInTheDocument()
+  })
+
+  it("shows the Recebido metric only when revenue > 0", () => {
+    const { rerender } = render(<CustomerIdentity customer={base} />)
+    expect(screen.queryByText("Recebido")).toBeNull()
+    rerender(<CustomerIdentity customer={{ ...base, lifetimeRevenueCents: 150_000 }} />)
+    expect(screen.getByText("Recebido")).toBeInTheDocument()
+    expect(screen.getByText("R$ 1.500,00")).toBeInTheDocument()
+  })
+
+  it("shows the Ativo metric only when lastActivityAt is present", () => {
+    const { rerender } = render(<CustomerIdentity customer={base} />)
+    expect(screen.queryByText("Ativo")).toBeNull()
+    rerender(
+      <CustomerIdentity
+        customer={{ ...base, lastActivityAt: "2026-01-01T00:00:00.000Z" }}
+      />,
+    )
+    expect(screen.getByText("Ativo")).toBeInTheDocument()
+  })
+
+  it("does not render an Inscrições metric (panels own that count)", () => {
+    render(
+      <CustomerIdentity
+        customer={{ ...base, submissionsCount: 3, lifetimeRevenueCents: 150_000 }}
+      />,
+    )
+    expect(screen.queryByText(/inscriç/i)).toBeNull()
   })
 
   describe("Mono Rule — numerics use font-mono", () => {
@@ -73,13 +123,6 @@ describe("<CustomerIdentity />", () => {
       const phone = screen.getByText(formatPhone(base.phone))
       expect(phone).toBeInTheDocument()
       expect(phone.className).toContain("font-mono")
-    })
-
-    it("renders the submissions count in font-mono", () => {
-      render(<CustomerIdentity customer={{ ...base, submissionsCount: 3 }} />)
-      const count = screen.getByText("3")
-      expect(count).toBeInTheDocument()
-      expect(count.className).toContain("font-mono")
     })
 
     it("renders the lastActivityAt relative time in font-mono when present", () => {

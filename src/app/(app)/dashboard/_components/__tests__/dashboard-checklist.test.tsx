@@ -36,7 +36,7 @@ describe("DashboardChecklist", () => {
 
 // G1 — Yellow scarcity: the active row's wash must NOT be Passport Yellow
 // (bg-primary/10). Use a warm muted surface instead, so the yellow reads as
-// creation CTAs only. See docs/design.md "Passport Yellow Rule".
+// creation CTAs only. See design.md "Passport Yellow Rule".
 describe("DashboardChecklist — class contract: yellow scarcity (G1)", () => {
   it("active row does NOT use bg-primary/10 wash", () => {
     const { container } = render(

@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { showError } from "@/lib/feedback"
 import type { CustomersPageResult } from "@/domains/travelers"
 
 interface UseTravelersListArgs {
@@ -23,22 +24,40 @@ export function useTravelersList({ initialPage, search, initialSearch = "" }: Us
   const [nextOffset, setNextOffset] = useState<number | null>(initialPage.nextOffset)
   const [isFetchingNextPage, setIsFetchingNextPage] = useState(false)
   const skippedFirstRef = useRef(true)
+  const generationRef = useRef(0)
+  const searchRef = useRef(search)
+  const [loadedSearch, setLoadedSearch] = useState<string | null>(initialSearch)
+  const isCurrentSearchLoaded = loadedSearch === search
+
+  useLayoutEffect(() => {
+    if (searchRef.current === search) return
+    searchRef.current = search
+    generationRef.current += 1
+    setLoadedSearch(null)
+  }, [search])
+
 
   useEffect(() => {
     const isInitialMount = skippedFirstRef.current && search === initialSearch
     skippedFirstRef.current = false
     if (isInitialMount) return
 
+    const generation = generationRef.current
+    setIsFetchingNextPage(false)
+    setNextOffset(null)
     let cancelled = false
     fetchPage(search, 0)
       .then((page) => {
         if (cancelled) return
+        if (generationRef.current !== generation) return
+        setLoadedSearch(search)
         setPages([page])
         setNextOffset(page.nextOffset)
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return
-        console.error("[useTravelersList] fetch failed", err)
+        if (generationRef.current !== generation) return
+        showError("Não foi possível buscar clientes.")
       })
     return () => {
       cancelled = true
@@ -46,21 +65,25 @@ export function useTravelersList({ initialPage, search, initialSearch = "" }: Us
   }, [search, initialSearch])
 
   const fetchNextPage = useCallback(async () => {
-    if (nextOffset === null || isFetchingNextPage) return
+    if (!isCurrentSearchLoaded || nextOffset === null || isFetchingNextPage) return
+    const generation = generationRef.current
     setIsFetchingNextPage(true)
     try {
       const page = await fetchPage(search, nextOffset)
+      if (generationRef.current !== generation) return
       setPages((prev) => [...prev, page])
       setNextOffset(page.nextOffset)
     } finally {
-      setIsFetchingNextPage(false)
+      if (generationRef.current === generation) {
+        setIsFetchingNextPage(false)
+      }
     }
-  }, [search, nextOffset, isFetchingNextPage])
+  }, [search, nextOffset, isFetchingNextPage, isCurrentSearchLoaded])
 
   return {
     pages,
     fetchNextPage,
-    hasNextPage: nextOffset !== null,
+    hasNextPage: isCurrentSearchLoaded && nextOffset !== null,
     isFetchingNextPage,
   }
 }

@@ -33,7 +33,7 @@ export function InsightCallout({
         {headline}
       </div>
       {children !== undefined && (
-        <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        <div className="mt-2 text-sm leading-relaxed text-foreground/80">
           {children}
         </div>
       )}

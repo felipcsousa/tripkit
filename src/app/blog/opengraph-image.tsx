@@ -4,7 +4,7 @@ export const alt = "Blog TripKit"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
-/** Brand tokens from docs/design.md — ImageResponse requires inline hex. */
+/** Brand tokens from design.md — ImageResponse requires inline hex. */
 const CREAM = "#FCFAF4"
 const INK = "#111111"
 const YELLOW = "#FFCC24"

@@ -66,7 +66,7 @@ describe("<CustomerPaymentsPanel />", () => {
     )
   })
 
-  it("shows destructive chip when overdue count > 0", () => {
+  it("shows terracota overdue chip when overdue count > 0", () => {
     render(
       <CustomerPaymentsPanel
         model={{
@@ -89,10 +89,15 @@ describe("<CustomerPaymentsPanel />", () => {
         }}
       />
     )
-    expect(screen.getByLabelText(/parcelas em atraso/i)).toBeInTheDocument()
+    const chip = screen.getByLabelText(/parcelas em atraso/i)
+    expect(chip).toBeInTheDocument()
+    expect(chip.className).toContain("border-accent-terracota-line")
+    expect(chip.className).toContain("bg-accent-terracota-soft")
+    expect(chip.className).toContain("text-accent-terracota")
+    expect(chip.className).not.toMatch(/(?:bg|text)-destructive/)
   })
 
-  it("does NOT show destructive chip when overdue count is 0", () => {
+  it("does NOT show terracota overdue chip when overdue count is 0", () => {
     render(
       <CustomerPaymentsPanel
         model={{
@@ -143,6 +148,7 @@ describe("<CustomerPaymentsPanel />", () => {
       />
     )
     expect(screen.getByText(/próxima parcela/i)).toBeInTheDocument()
+    expect(screen.queryByText(/parcela em atraso/i)).toBeNull()
     expect(screen.getAllByText(/R\$ 500,00/).length).toBeGreaterThanOrEqual(1)
   })
 
@@ -197,6 +203,51 @@ describe("<CustomerPaymentsPanel />", () => {
     expect(screen.getAllByText(/01.*ago/i).length).toBe(1)
   })
 
+  it("renders an overdue row with a terracota Atrasada chip", () => {
+    render(
+      <CustomerPaymentsPanel
+        model={{
+          ...baseView,
+          upcomingInstallments: [
+            {
+              id: "i-pending",
+              tripGroupId: "tg-1",
+              tripName: "Noronha",
+              paymentPlanId: "pp-1",
+              position: 1,
+              dueDate: "2026-07-01",
+              amountCents: 50000,
+              effectiveStatus: "pending",
+              currency: "BRL",
+              paidAmountCents: null,
+              paidAt: null,
+            },
+            {
+              id: "i-overdue",
+              tripGroupId: "tg-1",
+              tripName: "Noronha",
+              paymentPlanId: "pp-1",
+              position: 2,
+              dueDate: "2026-06-01",
+              amountCents: 75000,
+              effectiveStatus: "overdue",
+              currency: "BRL",
+              paidAmountCents: null,
+              paidAt: null,
+            },
+          ],
+        }}
+      />
+    )
+
+    const label = screen.getByText("Atrasada")
+    expect(label).toBeInTheDocument()
+    expect(label.className).toContain("border-accent-terracota-line")
+    expect(label.className).toContain("bg-accent-terracota-soft")
+    expect(label.className).toContain("text-accent-terracota")
+    expect(label.className).not.toMatch(/(?:bg|text)-destructive/)
+  })
+
   it("has no axe violations (empty state)", async () => {
     const { container } = render(<CustomerPaymentsPanel model={baseView} />)
     expect(await axe(container)).toHaveNoViolations()
@@ -249,10 +300,8 @@ describe("<CustomerPaymentsPanel />", () => {
   })
 
   describe("collect next action", () => {
-    // When the 360 header is presenting a terracota collect callout,
-    // the panel distills: the 3 KPI chips + the destructive "N em
-    // atraso" badge are hidden (the callout already owns that signal)
-    // and the next-installment list + receivables link stay visible.
+    // The 3 KPI chips + the terracota "N em atraso" badge are hidden because
+    // the callout already owns that signal; the list and receivables link stay visible.
     const overdueView: CustomerDetail360ViewModel = {
       ...baseView,
       nextAction: {
@@ -312,8 +361,7 @@ describe("<CustomerPaymentsPanel />", () => {
       expect(screen.queryByText("Em atraso")).toBeNull()
       expect(screen.queryByText("Recebido")).toBeNull()
     })
-
-    it("does not render the destructive 'N em atraso' badge", () => {
+    it("does not render the overdue count badge", () => {
       render(<CustomerPaymentsPanel model={overdueView} />)
       expect(screen.queryByLabelText(/parcelas em atraso/i)).toBeNull()
     })
@@ -324,8 +372,9 @@ describe("<CustomerPaymentsPanel />", () => {
       expect(screen.getByText(/2 parcelas/)).toBeInTheDocument()
       // Receivables link stays — it's the deep link from the callout CTA
       expect(screen.getByRole("link", { name: /ver recebíveis/i })).toBeInTheDocument()
-      // Lead card with the overdue installment is still shown
-      expect(screen.getByText(/próxima parcela/i)).toBeInTheDocument()
+      expect(screen.getByText(/parcela em atraso/i)).toBeInTheDocument()
+      expect(screen.queryByText(/próxima parcela/i)).toBeNull()
+      expect(screen.getByText(/venceu em.*01 jun/i)).toBeInTheDocument()
       expect(screen.getAllByText(/R\$ 750,00/).length).toBeGreaterThanOrEqual(1)
     })
 

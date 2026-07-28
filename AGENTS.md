@@ -179,7 +179,7 @@ This is the locked Tally-style IA. Do not regress to the Sheet-based add pattern
 
 The authenticated app (`/dashboard`, `/trips`, and the rest of the
 authenticated surface area) must follow the composition rules in
-`docs/design.md`. The primitives and rules below are the source of truth
+`design.md`. The primitives and rules below are the source of truth
 when adding or refactoring authenticated screens.
 
 - Authenticated pages must use `PageHeader` for the title, description, and
@@ -471,7 +471,7 @@ creating one, you are about to accumulate cruft — stop and use Tier 2.
 | `.dogfood/` scratch   | local-only, gitignored                           | (deleted with `rm -rf .dogfood`)     |
 | Active cycle pointer  | `CURRENT.md` (root)                              | idle template, or next cycle         |
 | Audit                 | `docs/audits/<date>-<slug>.md`                   | (immutable)                          |
-| Design source-of-truth| `docs/design.md`, `docs/design-motion-spec.md`   | (always canonical)                   |
+| Design source-of-truth| `design.md`, `docs/design-motion-spec.md`   | (always canonical)                   |
 | ADR                   | `docs/adr/` or `src/domains/<d>/docs/adr/`       | (immutable; supersede, never edit)   |
 | Domain glossary       | `src/domains/<domain>/CONTEXT.md`                | (living; always canonical)           |
 | Context map           | `CONTEXT-MAP.md` (root)                          | (living; always canonical)           |

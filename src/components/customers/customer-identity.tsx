@@ -16,7 +16,6 @@ export function CustomerIdentity({ customer }: CustomerIdentityProps) {
   const mailHref = buildMailHref(customer)
   const telHref = buildTelHref(customer)
   const hasRevenue = customer.lifetimeRevenueCents > 0
-  const hasCount = customer.submissionsCount > 0
   const hasActivity = Boolean(customer.lastActivityAt)
 
   return (
@@ -35,12 +34,9 @@ export function CustomerIdentity({ customer }: CustomerIdentityProps) {
           {avatarInitial}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold text-foreground">
-            {customer.fullName}
-          </p>
           <a
             href={mailHref}
-            className="mt-0.5 block truncate rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block truncate rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {customer.email}
           </a>
@@ -54,9 +50,8 @@ export function CustomerIdentity({ customer }: CustomerIdentityProps) {
           )}
         </div>
       </div>
-
-      {(hasRevenue || hasCount || hasActivity) && (
-        <dl className="mt-5 grid grid-cols-1 gap-2 border-t border-border-subtle pt-4 text-xs text-muted-foreground sm:grid-cols-3">
+      {(hasRevenue || hasActivity) && (
+        <dl className="mt-5 grid grid-cols-1 gap-2 border-t border-border-subtle pt-4 text-xs text-muted-foreground sm:grid-cols-2">
           {hasRevenue && (
             <div className="flex flex-col">
               <dt className={metricLabelClass}>Recebido</dt>
@@ -65,20 +60,6 @@ export function CustomerIdentity({ customer }: CustomerIdentityProps) {
                 className="mt-0.5 text-sm font-semibold text-foreground"
               >
                 {formatBRLFromCents(customer.lifetimeRevenueCents)}
-              </MonoText>
-            </div>
-          )}
-          {hasCount && (
-            <div className="flex flex-col">
-              <dt className={metricLabelClass}>Inscrições</dt>
-              <MonoText
-                as="dd"
-                className="mt-0.5 text-sm font-semibold text-foreground"
-              >
-                {customer.submissionsCount}{" "}
-                <span className="font-sans text-xs font-normal text-muted-foreground">
-                  {customer.submissionsCount === 1 ? "inscrição" : "inscrições"}
-                </span>
               </MonoText>
             </div>
           )}

@@ -73,7 +73,7 @@ describe("<WhatsAppButton />", () => {
   // G1 — Yellow scarcity: WhatsAppButton is a reactive contact action, not
   // a primary creation CTA. It must NOT use the default yellow variant. The
   // contact action should use `variant="dark"` or `outline`.
-  // See docs/design.md "Passport Yellow Rule".
+  // See design.md "Passport Yellow Rule".
   describe("class contract: yellow scarcity (G1)", () => {
     it("default variant is NOT the yellow primary (bg-primary)", () => {
       render(<WhatsAppButton customer={baseCustomer} />)

@@ -73,7 +73,83 @@ describe("toCustomerDetailViewModel", () => {
     expect(noronha.name).toBe("Noronha")
     expect(noronha.href).toBe("/trips/00000000-0000-4000-8000-000000000aaa")
   })
+  it("sets model.trips[*].leadStatus to the newest submission's status per trip_group (lead-status provenance)", () => {
+    // Spec: the trips panel surfaces the customer's relationship
+    // (latest submission's status) per trip. The adapter must walk
+    // the full submissions list — NOT just the trimmed `recentSubmissions`
+    // top 5 — and pick the highest `submitted_at` per tripGroupId, so
+    // trips whose newest submission is older than the cutoff still get
+    // a correct badge.
+    const submissions = [
+      makeSubmission({
+        id: "00000000-0000-4000-8000-000000000001",
+        tripGroupId: "00000000-0000-4000-8000-000000000aaa",
+        tripName: "Noronha",
+        submittedAt: "2026-06-01T00:00:00.000Z",
+        status: "new",
+      }),
+      makeSubmission({
+        id: "00000000-0000-4000-8000-000000000002",
+        tripGroupId: "00000000-0000-4000-8000-000000000aaa",
+        tripName: "Noronha",
+        // Newest for Noronha — must drive the badge.
+        submittedAt: "2026-07-15T00:00:00.000Z",
+        status: "negotiating",
+      }),
+      makeSubmission({
+        id: "00000000-0000-4000-8000-000000000003",
+        tripGroupId: "00000000-0000-4000-8000-000000000bbb",
+        tripName: "Gramado",
+        submittedAt: "2026-06-03T00:00:00.000Z",
+        status: "won",
+      }),
+    ]
+    const vm = toCustomerDetailViewModel({
+      detail: { ...baseDetail, submissions },
+    })
+    const noronha = vm.trips.find((t) => t.id === "00000000-0000-4000-8000-000000000aaa")!
+    const gramado = vm.trips.find((t) => t.id === "00000000-0000-4000-8000-000000000bbb")!
+    expect(noronha.leadStatus).toBe("negotiating")
+    expect(gramado.leadStatus).toBe("won")
+  })
 
+  it("sets leadStatus from the sole submission when a trip has exactly one", () => {
+    // Trips are derived from submissions, so a trip with zero matching
+    // submissions cannot appear in `vm.trips`. The null leadStatus path is
+    // covered by the unrecognized-status parse test below.
+    const submissions = [
+      makeSubmission({
+        id: "00000000-0000-4000-8000-000000000001",
+        tripGroupId: "00000000-0000-4000-8000-000000000aaa",
+        submittedAt: "2026-06-01T00:00:00.000Z",
+      }),
+    ]
+    const vm = toCustomerDetailViewModel({
+      detail: { ...baseDetail, submissions },
+    })
+    expect(vm.trips).toHaveLength(1)
+    expect(vm.trips[0]!.leadStatus).toBe("new")
+  })
+
+  it("normalizes an unrecognized status on the newest submission to leadStatus=null (defensive parse)", () => {
+    // A future migration that adds a stage outside the locked 5-key
+    // enum must NOT leak into the badge. Same posture as `status`.
+    const submissions = [
+      makeSubmission({
+        id: "00000000-0000-4000-8000-000000000001",
+        tripGroupId: "00000000-0000-4000-8000-000000000aaa",
+        submittedAt: "2026-06-01T00:00:00.000Z",
+        // Force an out-of-enum value through the repository type via
+        // a cast — the adapter must defensively reject it.
+        status: "future_state_not_in_enum" as unknown as "new",
+      }),
+    ]
+    const vm = toCustomerDetailViewModel({
+      detail: { ...baseDetail, submissions },
+    })
+    expect(vm.trips).toHaveLength(1)
+    expect(vm.trips[0]!.leadStatus).toBeNull()
+  })
   it("reads departureDate/returnDate from submission.trip_group, not hardcoded empty strings", () => {
     // Regression for B2: the adapter used to hardcode `departureDate: ""`,
     // `returnDate: ""`, which made `TripSummary → formatDateRange("","")`

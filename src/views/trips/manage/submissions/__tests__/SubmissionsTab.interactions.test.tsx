@@ -626,7 +626,7 @@ describe("<SubmissionsTab />", () => {
     expect(screen.queryByText(/selecionado/i)).not.toBeInTheDocument()
   })
 
-  describe("bulk action bar z-index (docs/design.md + AGENTS.md mobile UX scale)", () => {
+  describe("bulk action bar z-index (design.md + AGENTS.md mobile UX scale)", () => {
     // The sticky wrapper around the bulk action bar sits in
     // SubmissionsTab (not in the inner SubmissionsBulkActionBar). The
     // documented z-index scale in AGENTS.md "Mobile UX" → "Z-index

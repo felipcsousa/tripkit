@@ -5,7 +5,7 @@ import { cleanup, render } from "@testing-library/react"
 
 import { Panel } from "@/components/ui/panel"
 
-describe("Panel — Flat-By-Default rule (docs/design.md §4)", () => {
+describe("Panel — Flat-By-Default rule (design.md §4)", () => {
   afterEach(cleanup)
 
   it("does not render any shadow-* utility on the outer section", () => {

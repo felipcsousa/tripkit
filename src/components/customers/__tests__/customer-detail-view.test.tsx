@@ -68,18 +68,22 @@ describe("<CustomerDetailView />", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Maria Silva/i })).toBeInTheDocument()
   })
 
-  it("renders the three panels (Viagens de interesse, Inscrições, Pagamentos)", () => {
+  it("renders the two panels (Viagens de interesse, Pagamentos) and never a separate Inscrições panel", () => {
     // Truth-in-labeling: the trips panel is interest-derived from
     // demonstrated submissions, not confirmed travel. It counts UNIQUE
     // trip groups, so its heading is "Viagens de interesse" — distinct
-    // from "Inscrições", which counts the submission records themselves
-    // (and from bare "Viagens", which would imply confirmed travel).
+    // from "Inscrições", which counted submission records on a separate
+    // panel. P1 critique: collapse the duplicate panel into the trips
+    // surface (submission rows nest under their trip inside
+    // `CustomerTripsPanel`), so the 360 has one participation surface.
     render(<CustomerDetailView model={baseView} />)
     expect(
       screen.getByRole("heading", { level: 2, name: /^Viagens de interesse$/ }),
     ).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 2, name: /^Inscrições$/ })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 2, name: /Pagamentos/ })).toBeInTheDocument()
+    // The duplicate Inscrições h2 must be GONE — the trips panel owns
+    // submission history now.
+    expect(screen.queryByRole("heading", { level: 2, name: /^Inscrições$/ })).not.toBeInTheDocument()
     expect(
       screen.queryByRole("heading", { level: 2, name: /^Viagens$/ }),
     ).not.toBeInTheDocument()
@@ -121,7 +125,7 @@ describe("<CustomerDetailView />", () => {
   })
 
   it("renders one visible WhatsApp per breakpoint: PageHeader primary (desktop) + sticky-mobile (mobile)", () => {
-    // docs/design.md: "Never render two yellow primary actions in the
+    // design.md: "Never render two yellow primary actions in the
     // same context." Exactly two WhatsApp buttons live in the document —
     // the PageHeader primary (desktop-only via `hidden md:inline-flex`)
     // and the sticky-mobile bar (mobile-only via `md:hidden`). The
@@ -176,6 +180,64 @@ describe("<CustomerDetailView />", () => {
       const aside = container.querySelector("aside")
       expect(aside).not.toBeNull()
       expect(aside!.className).toContain("bg-accent-terracota-soft")
+    })
+
+    it("does NOT render the muted description wrapper when the callout is required", () => {
+      // Spec: `InsightCallout` must NOT sit inside `PageHeader
+      // description` — that wrapper is `text-sm text-muted-foreground
+      // max-w-2xl` and would dim the terracota warning. The collect
+      // action owns a full-width section BELOW the header instead. We
+      // assert this by checking that the muted description wrapper is
+      // ABSENT (description={undefined}) AND the callout sits inside
+      // its dedicated full-width section.
+      const { container } = render(
+        <CustomerDetailView model={{ ...baseView, nextAction: collectAction }} />,
+      )
+      // No muted description wrapper — `description` was set to undefined.
+      expect(
+        container.querySelector("header > div > div.text-muted-foreground"),
+      ).toBeNull()
+      // The full-width callout section is rendered and owns the aside.
+      const section = container.querySelector(
+        '[data-testid="customer-next-action-callout-section"]',
+      )
+      expect(section).not.toBeNull()
+      const aside = container.querySelector("aside")
+      expect(aside).not.toBeNull()
+      expect(section!.contains(aside!)).toBe(true)
+      // Pinned visual treatment: terracota wash, not muted foreground.
+      expect(aside!.className).toContain("bg-accent-terracota-soft")
+      expect(aside!.className).not.toMatch(/\btext-muted-foreground\b/)
+    })
+
+    it("keeps the soft next-action inside the muted PageHeader description wrapper", () => {
+      // Symmetric regression: when callout is NOT required (soft
+      // create_plan / follow_up), the inline next-action block stays
+      // inside the header description. The full-width section below
+      // the header must NOT render.
+      const softAction: CustomerNextAction = {
+        kind: "create_plan",
+        label: "Criar plano de pagamento",
+        href: "/trips/abc/submissions?submission=xyz",
+        headline: "Plano pendente",
+        body: "Crie o plano para essa venda ganha.",
+        callout: false,
+      }
+      const { container } = render(
+        <CustomerDetailView model={{ ...baseView, nextAction: softAction }} />,
+      )
+      // Soft actions don't render an InsightCallout <aside>.
+      expect(container.querySelector("aside")).toBeNull()
+      // No full-width callout section.
+      expect(
+        container.querySelector('[data-testid="customer-next-action-callout-section"]'),
+      ).toBeNull()
+      // The description wrapper is present and contains the soft block.
+      const mutedWrapper = container.querySelector(
+        "header > div > div.text-muted-foreground",
+      )
+      expect(mutedWrapper).not.toBeNull()
+      expect(mutedWrapper!.textContent).toMatch(/Plano pendente/)
     })
 
     it("demotes WhatsApp in the PageHeader when nextAction.kind === 'collect' (no competing primary)", () => {

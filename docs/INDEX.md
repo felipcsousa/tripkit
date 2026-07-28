@@ -11,7 +11,7 @@ between phases. Keep this under ~one screen of archive bullets.
 - `CURRENT.md` — pointer to the active cycle (or idle)
 - `PRODUCT.md` — product overview, brand, design principles
 - `README.md` — stack, architecture, deployment
-- `docs/design.md` — locked composition rules for the authenticated app
+- `design.md` — locked composition rules for the authenticated app
 - `docs/design-motion-spec.md` — motion vocabulary (locked)
 - `docs/tripkit-architecture.html` — system architecture diagram
 

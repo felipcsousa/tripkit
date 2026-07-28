@@ -33,7 +33,7 @@ describe("<Progress /> primitives", () => {
 // ink/foreground or muted token, never Passport Yellow. The component is
 // consumed wherever progress is shown (settings pipeline, drawings, etc.)
 // and yellow here would dilute primary CTAs.
-// See docs/design.md "Passport Yellow Rule".
+// See design.md "Passport Yellow Rule".
 describe("Progress — class contract: yellow scarcity (G1)", () => {
   it("composed Progress root's indicator does NOT use bg-primary", () => {
     const { container } = render(<Progress value={30} />)

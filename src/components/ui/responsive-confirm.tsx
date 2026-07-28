@@ -25,7 +25,7 @@ interface ResponsiveConfirmProps {
   /**
    * Apply the destructive border (`border border-destructive/30`) to the
    * confirm surface. Reserving red borders for delete-class actions is
-   * part of the One Voice Rule (`docs/design.md` §2): a reversible
+   * part of the One Voice Rule (`design.md` §2): a reversible
    * action must not carry destructive chrome even when the surface
    * itself uses a confirm motif.
    */
@@ -202,7 +202,7 @@ export function ResponsiveConfirmBody({
  * surface (`mt-auto`) and adds safe-area bottom inset so the CTA
  * never sits underneath the iOS home indicator.
  *
- * Intentionally has NO `border-t` — `docs/design.md` §6 reserves
+ * Intentionally has NO `border-t` — `design.md` §6 reserves
  * hairlines for editorial content sections only. Action footers
  * must use margin-based separation (`gap-2`) so destructive zones
  * and save bars don't flatten into the same visual language as

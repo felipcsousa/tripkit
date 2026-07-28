@@ -6,7 +6,7 @@ type BadgeVariant = "default" | "secondary" | "outline" | "destructive" | "succe
 const VARIANT: Record<LeadStageKey, BadgeVariant> = {
   new: "secondary",
   contacted: "outline",
-  // docs/design.md Passport Yellow Rule: Passport Yellow (the `default`
+  // design.md Passport Yellow Rule: Passport Yellow (the `default`
   // variant, bg-primary) is reserved for the single primary CTA on a
   // screen. `won` is a terminal success state, not a creation action, so
   // it uses the green `success` variant — keeping yellow scarce. The Badge

@@ -47,7 +47,7 @@ describe("ReceivablesPeriodSelector", () => {
 // G1 — Yellow scarcity: the active chip must NOT be Passport Yellow. The
 // selector is a navigational filter, not a creation CTA, so it should use
 // ink active styling (e.g. bg-foreground text-background per the FilterPill
-// pattern). See docs/design.md "Passport Yellow Rule".
+// pattern). See design.md "Passport Yellow Rule".
 describe("ReceivablesPeriodSelector — class contract: yellow scarcity (G1)", () => {
   it("active chip does NOT use bg-primary (Passport Yellow)", () => {
     render(<ReceivablesPeriodSelector active="next30" />)

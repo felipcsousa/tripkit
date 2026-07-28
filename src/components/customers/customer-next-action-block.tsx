@@ -14,7 +14,7 @@ interface CustomerNextActionBlockProps {
  * Presentational only: reads `model.nextAction` (resolved upstream by
  * `deriveCustomerNextAction`) and renders the matching surface — a
  * terracota `InsightCallout` for `collect`, an understated inline line
- * for `create_plan` / `follow_up`, or nothing for `null`.
+ * for `create_plan` / `follow_up`, or a passive reassurance line for `null`.
  *
  * Owns no data fetching and no mutations. The single CTA in every
  * non-null state deep-links into the work surface that owns the action
@@ -22,7 +22,9 @@ interface CustomerNextActionBlockProps {
  */
 export function CustomerNextActionBlock({ model }: CustomerNextActionBlockProps) {
   const action = model.nextAction
-  if (!action) return null
+  if (!action) {
+    return <span className="text-xs text-muted-foreground">Tudo em dia por aqui.</span>
+  }
 
   if (action.callout) {
     return (

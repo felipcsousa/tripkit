@@ -277,11 +277,11 @@ describe("<CustomerNextActionBlock /> — follow_up", () => {
 })
 
 describe("<CustomerNextActionBlock /> — null nextAction", () => {
-  it("renders nothing when nextAction is null", () => {
-    const { container } = render(
+  it("reassures when no next action is required", () => {
+    render(
       <CustomerNextActionBlock model={{ ...baseView, nextAction: null }} />,
     )
-    expect(container.firstChild).toBeNull()
+    expect(screen.getByText("Tudo em dia por aqui.", { exact: true })).toBeInTheDocument()
   })
 
   it("renders no operational CTA when nextAction is null", () => {

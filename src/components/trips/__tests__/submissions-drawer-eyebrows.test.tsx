@@ -37,7 +37,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("SubmissionsDrawer — eyebrow dedupe (docs/design.md §6 Don't)", () => {
+describe("SubmissionsDrawer — eyebrow dedupe (design.md §6 Don't)", () => {
   // The locked eyebrow class (Manrope 600 / 11px / 0.2em tracking /
   // uppercase / muted foreground). design.md §6 enforces "at most one
   // tracked eyebrow per logical section" — extra section headings use
@@ -151,7 +151,7 @@ describe("SubmissionsDrawer — eyebrow dedupe (docs/design.md §6 Don't)", () =
     // "Outras viagens" is a Manrope group label, not a tracked eyebrow
     // and not a Fraunces Headline role. The Fraunces Headline role is
     // reserved for editorial section H2, hero-metric context lines, and
-    // InsightCallout headlines (docs/design.md §3). The drawer h3 is
+    // InsightCallout headlines (design.md §3). The drawer h3 is
     // grouped form/section chrome, not an editorial title — the
     // Manrope group label is the correct fit (matches the Lost branch
     // label in the dropdown tests).

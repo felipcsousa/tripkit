@@ -27,7 +27,7 @@ describe("<OccupancyBar />", () => {
   })
 
   // G1 — Yellow scarcity: occupancy fill must not be Passport Yellow.
-  // See docs/design.md "Passport Yellow Rule" (yellow = single primary CTA only).
+  // See design.md "Passport Yellow Rule" (yellow = single primary CTA only).
   describe("class contract: yellow scarcity (G1)", () => {
     it("occupancy fill is NOT bg-primary (Passport Yellow)", () => {
       const { container } = render(<OccupancyBar filled={8} total={20} />)
@@ -50,7 +50,7 @@ describe("<OccupancyBar />", () => {
   })
 
   // G1 — Mono rule: filled/total and percent labels are mono so columns of
-  // numbers do not jitter. See docs/design.md "Mono Font".
+  // numbers do not jitter. See design.md "Mono Font".
   describe("class contract: mono on labels (G1)", () => {
     it("filled count renders with font-mono", () => {
       render(<OccupancyBar filled={8} total={20} />)

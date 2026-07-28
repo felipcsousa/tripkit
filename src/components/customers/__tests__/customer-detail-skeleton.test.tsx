@@ -12,10 +12,10 @@ describe("<CustomerDetailSkeleton />", () => {
     expect(screen.getByTestId("skeleton-header")).toBeInTheDocument()
   })
 
-  it("renders a 5-column grid shell with identity + 3 panel skeletons", () => {
+  it("renders a 5-column grid shell with identity + 2 panel skeletons", () => {
     render(<CustomerDetailSkeleton />)
     const panels = screen.getAllByTestId("skeleton-panel")
-    expect(panels.length).toBe(3)
+    expect(panels.length).toBe(2)
   })
 
   it("renders mobile sticky CTA bar skeleton (md:hidden)", () => {

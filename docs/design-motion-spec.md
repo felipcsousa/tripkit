@@ -2,7 +2,7 @@
 
 > Date: 2026-06-26  
 > Context: B2B SaaS for Brazilian travel agents  
-> Source material: `docs/design.md`, `docs/design-audit-correction-plan.md`, current UI primitives, dashboard, trip detail layout, overview, form builder, settings, and submissions screens.
+> Source material: `design.md`, `docs/design-audit-correction-plan.md`, current UI primitives, dashboard, trip detail layout, overview, form builder, settings, and submissions screens.
 
 ## 1. Motion Strategy
 
@@ -52,7 +52,7 @@ The target feeling is **warm-minimal, confident, and quietly polished**. Think L
 | Do not animate layout properties like `height`, `width`, `top`, `left` where transforms can do the job | Layout animation risks jank on dense screens. |
 | Do not add long page transitions between dashboard/trip routes | Navigation must feel instant. Use content reveal, not route theater. |
 | Do not use parallax, floating illustrations, or ambient loops in authenticated UI | They distract from operational work. |
-| Do not use decorative shadows as motion depth | `docs/design.md` reserves shadows for overlays and active/dragging affordances. |
+| Do not use decorative shadows as motion depth | `design.md` reserves shadows for overlays and active/dragging affordances. |
 | Do not make yellow pulse repeatedly | Yellow is TripKit's decision color. Repeated pulses create alarm fatigue. |
 | Do not animate table row reflows with large movement | CRM/list work needs positional stability. |
 | Do not hide content behind delayed choreography | The content must be readable immediately; reveal should be subtle. |
@@ -198,7 +198,7 @@ Motion should be used to explain status changes: publishing a draft briefly puls
 | Next steps | `rounded-xl border border-border bg-card p-5`; optional left accent `border-l-4 border-l-primary`. |
 | Metrics | `grid grid-cols-2 gap-4 sm:grid-cols-4`; values `text-2xl font-semibold tabular-nums`. |
 | Status rail | `rounded-2xl bg-card p-5 sticky top-20` on desktop only if it does not conflict with sticky header. |
-| Tabs | Active item `text-foreground`; inactive `text-muted-foreground hover:text-foreground`; active underline `bg-foreground` (matches `docs/design.md` §5 Navigation > Tabs — yellow is reserved for the single primary CTA). |
+| Tabs | Active item `text-foreground`; inactive `text-muted-foreground hover:text-foreground`; active underline `bg-foreground` (matches `design.md` §5 Navigation > Tabs — yellow is reserved for the single primary CTA). |
 | Motion | Tab content `opacity 0 -> 1`, `y 8 -> 0`, 220ms; badge pulse scale `1 -> 1.08 -> 1`, 280ms once. |
 
 ### Form Builder

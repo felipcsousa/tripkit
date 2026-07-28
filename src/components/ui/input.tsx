@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
  * (`--ring`). `aria-invalid` swaps the border/ring to destructive.
  *
  * Replaces ~10 hand-rolled input class strings that used the forbidden
- * `rounded-md`. See docs/design.md → "Shape Scale".
+ * `rounded-md`. See design.md → "Shape Scale".
  */
 const controlBase = cn(
   "w-full rounded-lg border border-input bg-card text-sm text-foreground",

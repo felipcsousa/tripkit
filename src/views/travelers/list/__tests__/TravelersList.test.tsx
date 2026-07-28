@@ -14,7 +14,14 @@ vi.mock("next/link", () => ({
   ),
 }))
 
+const useIsMobileMock = vi.fn<() => boolean | undefined>(() => undefined)
+vi.mock("@/hooks/use-is-mobile", () => ({
+  useIsMobile: () => useIsMobileMock(),
+}))
+
 beforeEach(() => {
+  useIsMobileMock.mockReset()
+  useIsMobileMock.mockReturnValue(undefined)
   vi.stubGlobal(
     "fetch",
     makeFetchMock((search) => {
@@ -37,9 +44,10 @@ describe("<TravelersList />", () => {
   })
 
   it("renders a customer row when totalCount > 0", async () => {
+    useIsMobileMock.mockReturnValue(false)
     render(<TravelersList initialPage={basePage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
-    expect(screen.getByLabelText("Maria Silva")).toBeInTheDocument()
+    expect(screen.getByText("Maria Silva")).toBeInTheDocument()
     expect(screen.getByRole("searchbox", { name: /Buscar clientes/i })).toBeInTheDocument()
   })
 
@@ -67,31 +75,46 @@ describe("<TravelersList />", () => {
     expect(screen.queryByRole("button", { name: /Carregar mais/i })).toBeNull()
   })
 
-  it("does not wrap the desktop directory table in a rounded-lg border bg-card card shell (G4 hairline-not-cardwall)", async () => {
-    // Per docs/design.md §1 ("Hairline, not cardwall") the directory list
-    // lives on cream — no bg-card decorative wrapper. The role=table itself
-    // is the desktop surface (hidden md:block), not a nested card shell.
+  it("renders a neutral directory placeholder while useIsMobile is undefined (SSR)", async () => {
+    // AGENTS.md Mobile UX: nullable hook returns undefined during SSR to
+    // avoid dual hidden DOM. Next prerenders Client Components to HTML, so
+    // painting mobile cards (or a desktop table) before matchMedia resolves
+    // would flash the wrong surface. Unresolved = neutral placeholder only.
+    useIsMobileMock.mockReturnValue(undefined)
     const { container } = render(<TravelersList initialPage={basePage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
-    const table = container.querySelector('[role="table"]')
-    expect(table).not.toBeNull()
-    expect(table!.className).not.toMatch(/\bbg-card\b/)
-    expect(table!.className).not.toMatch(/\brounded-lg\b/)
-    const cardyChild = Array.from(table!.children).find((el) => {
-      if (!(el instanceof HTMLElement)) return false
-      return el.className.includes("bg-card") || el.className.includes("rounded-lg")
-    })
-    expect(cardyChild).toBeUndefined()
+
+    expect(
+      screen.getByTestId("travelers-directory-pending"),
+    ).toBeInTheDocument()
+    expect(container.querySelector('a[aria-label="Maria Silva"]')).toBeNull()
+    expect(container.querySelector('[role="table"]')).toBeNull()
+    expect(screen.queryByRole("table")).toBeNull()
   })
 
-  it("keeps the desktop directory shell responsive (hidden md:block) so mobile stack still owns the mobile surface", async () => {
+  it("renders only the mobile customer link and no directory table when useIsMobile returns true", async () => {
+    useIsMobileMock.mockReturnValue(true)
     const { container } = render(<TravelersList initialPage={basePage} />)
     await act(() => new Promise((r) => setTimeout(r, 0)))
+
+    const link = container.querySelector('a[aria-label="Maria Silva"]')
+    expect(link).not.toBeNull()
+    expect(link?.parentElement?.className ?? "").toMatch(/\bmd:hidden\b/)
+
+    expect(container.querySelector('[role="table"]')).toBeNull()
+    expect(screen.queryByRole("table")).toBeNull()
+    expect(screen.queryByTestId("travelers-directory-pending")).toBeNull()
+  })
+
+  it("renders only the directory table and no mobile customer link when useIsMobile returns false", async () => {
+    useIsMobileMock.mockReturnValue(false)
+    const { container } = render(<TravelersList initialPage={basePage} />)
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+
     const table = container.querySelector('[role="table"]')
     expect(table).not.toBeNull()
-    const shell = table!.parentElement
-    expect(shell).not.toBeNull()
-    expect(shell!.className).toMatch(/\bhidden\b/)
-    expect(shell!.className).toMatch(/\bmd:block\b/)
+
+    expect(container.querySelector('a[aria-label="Maria Silva"]')).toBeNull()
+    expect(screen.queryByTestId("travelers-directory-pending")).toBeNull()
   })
 })

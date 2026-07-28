@@ -18,7 +18,7 @@ interface Props {
  * that already has responses. Renders through `ResponsiveConfirm`
  * (without `destructive` — the copy says "Você pode restaurar a
  * qualquer momento", so the action is reversible) and uses the dark
- * button variant on the Arquivar CTA per `docs/design.md` §2 One
+ * button variant on the Arquivar CTA per `design.md` §2 One
  * Voice Rule (destructive red is reserved for delete-class actions).
  * The count is rendered in `font-mono` per DESIGN.md §3 ("if it's a
  * number, it's mono"). Fields with `responseCount === 0` archive

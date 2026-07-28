@@ -33,7 +33,7 @@ describe("<SubmissionStatusBadge />", () => {
   })
 
   it("renders won and negotiating with distinct variants (single primary highlight)", () => {
-    // docs/design.md single-primary rule: only one lead stage may carry
+    // design.md single-primary rule: only one lead stage may carry
     // the highlighted/primary treatment at a time. `won` is the terminal
     // success state and renders green (success), not yellow (primary);
     // `negotiating` is an intermediate state and must render with a

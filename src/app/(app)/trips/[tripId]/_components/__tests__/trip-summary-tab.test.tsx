@@ -95,7 +95,7 @@ describe("TripSummaryTab", () => {
   })
 })
 
-describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)", () => {
+describe("TripSummaryTab — eyebrow dedupe (design.md §6 Don't, slice 5)", () => {
   // Locked tracked-eyebrow class = text-[10px] hero tier.
   const trackedEyebrowTokens = [
     "text-[10px]",
@@ -169,7 +169,7 @@ describe("TripSummaryTab — eyebrow dedupe (docs/design.md §6 Don't, slice 5)"
 })
 
 describe("TripSummaryTab — yellow scarcity / single Publish CTA (R2)", () => {
-  // Passport Yellow Rule (docs/design.md): exactly ONE yellow Publish
+  // Passport Yellow Rule (design.md): exactly ONE yellow Publish
   // CTA across header/body. The header already owns it; body duplicate
   // and reactive "Compartilhar link público" must be outline/dark.
   const yellowToken = /\bbg-primary\b/

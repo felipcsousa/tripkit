@@ -122,9 +122,29 @@ describe("TripSummary — variant=mobile-card", () => {
     expect(screen.getByText("Captando")).toBeInTheDocument()
     expect(screen.getByText("Alagoas")).toBeInTheDocument()
   })
+
+  it("uses href override and statusSlot when provided (Customer 360 composition)", () => {
+    render(
+      <TripSummary
+        trip={baseView}
+        variant="mobile-card"
+        href="/trips/trip-uuid-1/submissions?submission=sub-1"
+        statusSlot={<span data-testid="custom-status">Ganho</span>}
+        data-testid="customer-trip-row"
+      />,
+    )
+    const row = screen.getByTestId("customer-trip-row")
+    expect(row).toHaveAttribute(
+      "href",
+      "/trips/trip-uuid-1/submissions?submission=sub-1",
+    )
+    expect(screen.getByTestId("custom-status")).toHaveTextContent("Ganho")
+    // Default trip-group status is replaced, not doubled.
+    expect(screen.queryByText("Captando")).not.toBeInTheDocument()
+  })
 })
 
-describe("TripSummary — mono rule (docs/design.md §3)", () => {
+describe("TripSummary — mono rule (design.md §3)", () => {
   it("wraps dashboard-row value spans in a font-mono tabular-nums element", () => {
     render(<TripSummary trip={baseView} variant="dashboard-row" />)
     const values = screen.getAllByTestId("trip-summary-value")

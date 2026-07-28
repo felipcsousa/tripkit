@@ -47,7 +47,7 @@ describe("<NavTabs />", () => {
     expect(link).not.toHaveAttribute("aria-current")
   })
 
-  it("active tab uses border-foreground (not border-primary) per docs/design.md §5 Navigation > Tabs", () => {
+  it("active tab uses border-foreground (not border-primary) per design.md §5 Navigation > Tabs", () => {
     render(<NavTabs items={items} ariaLabel="Seções" />)
     const active = screen.getByRole("link", { name: "Segundo" })
     // The active tab paints its underline with the ink/foreground token
@@ -57,10 +57,10 @@ describe("<NavTabs />", () => {
     expect(active.className).not.toMatch(/\bborder-primary\b/)
   })
 
-  it("active tab uses font-semibold per docs/design.md §5 Navigation > Tabs", () => {
+  it("active tab uses font-semibold per design.md §5 Navigation > Tabs", () => {
     render(<NavTabs items={items} ariaLabel="Seções" />)
     const active = screen.getByRole("link", { name: "Segundo" })
-    // docs/design.md §5 Navigation > Tabs locks the active state as
+    // design.md §5 Navigation > Tabs locks the active state as
     // "underline-style active state (`border-b-2 border-foreground
     // font-semibold`)". The base class is `font-medium`; the active
     // branch adds `font-semibold` so the active tab is heavier than
@@ -88,7 +88,7 @@ describe("<NavTabs />", () => {
     // The previous TripTabs component carried an optional `count` field
     // that rendered `· 9` next to the label in mono. NavTabs absorbs that
     // pattern so the trip layout migration does not regress the count.
-    // Per docs/design.md §3 the count is data → mono. Per §6 Do's one
+    // Per design.md §3 the count is data → mono. Per §6 Do's one
     // eyebrow per section, the `·` is a typographic glyph, not a status
     // indicator, so it lives inline next to the label.
     const itemsWithCount = [

@@ -13,7 +13,7 @@ Approve only when both lenses are clean for the changed code.
 
 - **Stack:** Next.js App Router + React + Supabase SSR + Zod + Tailwind + shadcn-style UI + Vitest + Testing Library, domain-oriented.
 - **Core flow:** agency creates trip → configures form → publishes → traveler submits interest → agency sees lead → updates lead status → history records the change.
-- `AGENTS.md` is the source of truth for project rules; `docs/design.md` for design. Read them when relevant; do not invent rules you did not read.
+- `AGENTS.md` is the source of truth for project rules; `design.md` for design. Read them when relevant; do not invent rules you did not read.
 
 ## Lens 1 — Code quality (thermo-nuclear)
 
@@ -45,7 +45,7 @@ Apply in this order. Items are representative, not exhaustive.
 
 ## Inspect
 
-PR title and description, the diff, changed files, nearby unchanged code for context, tests added/updated, AGENTS.md and docs/design.md when relevant, domain/service/repository boundaries, generated migration/schema changes if present. Never invent files, functions, or behavior you did not inspect. If the risk depends on Supabase RLS or DB schema not visible in the diff, state the assumption.
+PR title and description, the diff, changed files, nearby unchanged code for context, tests added/updated, AGENTS.md and design.md when relevant, domain/service/repository boundaries, generated migration/schema changes if present. Never invent files, functions, or behavior you did not inspect. If the risk depends on Supabase RLS or DB schema not visible in the diff, state the assumption.
 
 ## Severity scale
 

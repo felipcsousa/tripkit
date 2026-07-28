@@ -1,3 +1,4 @@
+import * as React from "react"
 import Link from "next/link"
 import { ChevronRight, MapPin } from "lucide-react"
 import { formatBRLFromCents, formatDate, formatDateRange } from "@/lib/format"
@@ -13,6 +14,15 @@ import type { TripSummaryView } from "./trip-summary-adapters"
 type TripSummaryProps = {
   trip: TripSummaryView
   variant: "dashboard-row" | "list-row" | "mobile-card"
+  /** Override the primary link target (defaults to `trip.href`). Mobile-card only. */
+  href?: string
+  /**
+   * Replace the default trip-group status badge. Customer 360 uses this to
+   * surface lead/submission status on the shared trip entity without forking
+   * a parallel trip-summary component.
+   */
+  statusSlot?: React.ReactNode
+  "data-testid"?: string
 }
 
 function Avatar({ name }: { name: string }) {
@@ -146,14 +156,28 @@ function ListRow({ trip }: { trip: TripSummaryView }) {
   )
 }
 
-function MobileCard({ trip }: { trip: TripSummaryView }) {
+function MobileCard({
+  trip,
+  href,
+  statusSlot,
+  "data-testid": dataTestId,
+}: {
+  trip: TripSummaryView
+  href?: string
+  statusSlot?: React.ReactNode
+  "data-testid"?: string
+}) {
   return (
-    <Link href={trip.href} className={directoryMobileItemClassName}>
+    <Link
+      href={href ?? trip.href}
+      className={directoryMobileItemClassName}
+      data-testid={dataTestId}
+    >
       <Avatar name={trip.name} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-sm font-semibold text-foreground">{trip.name}</span>
-          <TripStatusBadge status={trip.status} />
+          {statusSlot !== undefined ? statusSlot : <TripStatusBadge status={trip.status} />}
         </div>
         <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
@@ -176,8 +200,21 @@ function MobileCard({ trip }: { trip: TripSummaryView }) {
   )
 }
 
-export function TripSummary({ trip, variant }: TripSummaryProps) {
+export function TripSummary({
+  trip,
+  variant,
+  href,
+  statusSlot,
+  "data-testid": dataTestId,
+}: TripSummaryProps) {
   if (variant === "dashboard-row") return <DashboardRow trip={trip} />
   if (variant === "list-row") return <ListRow trip={trip} />
-  return <MobileCard trip={trip} />
+  return (
+    <MobileCard
+      trip={trip}
+      href={href}
+      statusSlot={statusSlot}
+      data-testid={dataTestId}
+    />
+  )
 }

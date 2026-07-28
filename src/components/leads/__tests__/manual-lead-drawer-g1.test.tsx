@@ -21,7 +21,7 @@ afterEach(() => {
 // G1 — Yellow scarcity: the header icon circle in the manual lead drawer is
 // purely a decorative affordance, not a primary CTA. It must NOT use
 // `bg-primary/10 text-primary`. Use warm muted + foreground instead.
-// See docs/design.md "Passport Yellow Rule".
+// See design.md "Passport Yellow Rule".
 describe("ManualLeadDrawer — class contract: yellow scarcity (G1)", () => {
   it("header icon circle does NOT use bg-primary/10 text-primary", () => {
     render(

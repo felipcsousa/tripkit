@@ -67,7 +67,11 @@ export function CustomerPaymentsPanel({ model }: CustomerPaymentsPanelProps) {
           <KpiChip label="Recebido" cents={model.stats.lifetimeRevenueCents} />
           {overdueCount > 0 && (
             <div className="ml-auto self-center">
-              <Badge variant="destructive" aria-label={`${overdueCount} parcelas em atraso`}>
+              <Badge
+                variant="outline"
+                aria-label={`${overdueCount} parcelas em atraso`}
+                className="border-accent-terracota-line bg-accent-terracota-soft text-accent-terracota"
+              >
                 <span className="font-mono">{overdueCount}</span> em atraso
               </Badge>
             </div>
@@ -98,20 +102,29 @@ export function CustomerPaymentsPanel({ model }: CustomerPaymentsPanelProps) {
 }
 
 function NextInstallmentCard({ installment }: { installment: InstallmentListItem }) {
+  const isOverdue = installment.effectiveStatus === "overdue"
+
   return (
     <section
       aria-labelledby="next-installment-title"
       className="rounded-lg bg-warm-muted p-4"
     >
-      <p id="next-installment-title" className="text-sm font-medium text-muted-foreground">
-        Próxima parcela
+      <p
+        id="next-installment-title"
+        className={
+          isOverdue
+            ? "text-sm font-medium text-accent-terracota"
+            : "text-sm font-medium text-muted-foreground"
+        }
+      >
+        {isOverdue ? "Parcela em atraso" : "Próxima parcela"}
       </p>
       <div className="mt-1 flex items-center justify-between gap-3">
         <span className="font-mono text-base font-semibold text-foreground">
           {formatBRLFromCents(installment.amountCents)}
         </span>
         <span className="font-mono text-sm text-muted-foreground">
-          vence em {formatDate(installment.dueDate)}
+          {isOverdue ? "venceu em" : "vence em"} {formatDate(installment.dueDate)}
         </span>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{installment.tripName}</p>
@@ -132,7 +145,18 @@ function InstallmentsList({ installments }: { installments: InstallmentListItem[
             key={i.id}
             className="flex min-h-11 items-center justify-between gap-2 border-b border-border-subtle px-1 py-2 text-sm md:min-h-0"
           >
-            <span className="truncate">{i.tripName}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{i.tripName}</span>
+              {i.effectiveStatus === "overdue" && (
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  className="border-accent-terracota-line bg-accent-terracota-soft text-accent-terracota"
+                >
+                  Atrasada
+                </Badge>
+              )}
+            </span>
             <span className="font-mono text-xs text-muted-foreground">
               {formatDate(i.dueDate)}
             </span>

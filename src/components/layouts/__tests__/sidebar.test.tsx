@@ -2,7 +2,7 @@
 //
 // Tests for the sidebar chrome. The sidebar is the authenticated-app
 // navigation rail and lives outside any list/page context, so the rules
-// that bind it come from `docs/design.md` §5 Navigation > Sidebar:
+// that bind it come from `design.md` §5 Navigation > Sidebar:
 //
 //   "Sidebar: cream surface (same as body), yellow active indicator
 //    (4px left bar), no card border."

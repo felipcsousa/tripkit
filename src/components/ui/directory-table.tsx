@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * Canonical directory-table chrome (docs/design.md + /trips list-row).
+ * Canonical directory-table chrome (design.md + /trips list-row).
  * Hairline / flat on cream — never a card shell.
  */
 

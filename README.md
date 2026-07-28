@@ -173,7 +173,7 @@ lifecycle lives in `AGENTS.md`; this map is the one-screen summary.
 - **Always-loaded (read first):**
   - `AGENTS.md` — durable rules for AI agents
   - `PRODUCT.md` — product overview and brand principles
-  - `docs/design.md` — locked composition rules for the authenticated app
+  - `design.md` — locked composition rules for the authenticated app
   - `docs/design-motion-spec.md` — motion vocabulary (locked)
   - `CURRENT.md` — pointer to the active cycle (or idle)
   - `docs/INDEX.md` — navigation for all lifecycle artifacts

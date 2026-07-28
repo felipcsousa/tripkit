@@ -35,7 +35,7 @@ describe("FunnelChart", () => {
   })
 
   // G1 — Yellow scarcity: bar fill must be structural ink/foreground or muted,
-  // never Passport Yellow. See docs/design.md "Passport Yellow Rule".
+  // never Passport Yellow. See design.md "Passport Yellow Rule".
   describe("class contract: yellow scarcity (G1)", () => {
     it("bar fills do NOT use bg-primary (Passport Yellow)", () => {
       const { container } = render(
@@ -52,7 +52,7 @@ describe("FunnelChart", () => {
   })
 
   // G1 — Mono rule: counts render with font-mono so numeric columns are
-  // trust signals, not ambiguous line widths. See docs/design.md "Mono Font".
+  // trust signals, not ambiguous line widths. See design.md "Mono Font".
   describe("class contract: mono on counts (G1)", () => {
     it("per-stage counts render with font-mono", () => {
       render(

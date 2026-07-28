@@ -298,7 +298,7 @@ describe("ContactSection", () => {
   })
 
   // G3: section heading is a Manrope group label, not a tracked uppercase
-  // eyebrow (docs/design.md §6 Don't: "at most one tracked eyebrow per
+  // eyebrow (design.md §6 Don't: "at most one tracked eyebrow per
   // logical section" / drawer section chrome uses group-label style).
   it("renders the 'Contato' heading as a Manrope group label (no tracked uppercase eyebrow)", () => {
     renderSection()

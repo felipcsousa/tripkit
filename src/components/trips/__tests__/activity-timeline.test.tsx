@@ -307,7 +307,7 @@ describe("ActivityTimeline", () => {
   })
 
   // G3: section heading is a Manrope group label, not a tracked uppercase
-  // eyebrow (docs/design.md §6 Don't).
+  // eyebrow (design.md §6 Don't).
   it("renders the 'Atividade' heading as a Manrope group label (no tracked uppercase eyebrow)", () => {
     render(
       <ActivityTimeline

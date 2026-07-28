@@ -154,7 +154,7 @@ describe("TerminalTransitionConfirm", () => {
   })
 })
 
-describe("TerminalTransitionConfirm — eyebrow dedupe (docs/design.md §6 Don't)", () => {
+describe("TerminalTransitionConfirm — eyebrow dedupe (design.md §6 Don't)", () => {
   it("renders the Won branch label (Valor fechado) as a Manrope group label", () => {
     render(
       <TerminalTransitionConfirm

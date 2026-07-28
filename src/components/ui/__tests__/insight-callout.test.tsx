@@ -44,6 +44,17 @@ describe("InsightCallout", () => {
     )
     expect(getByText("headline text").className).toContain("font-display")
   })
+  it("body wrapper stays readable on terracota-soft (NOT muted-foreground)", () => {
+    const { container } = render(
+      <InsightCallout label="x" headline="y">body copy</InsightCallout>
+    )
+    const body = Array.from(container.querySelectorAll("div")).find(
+      (el) => (el.textContent ?? "").trim() === "body copy",
+    )
+    expect(body).toBeDefined()
+    expect(body!.className).not.toMatch(/\btext-muted-foreground\b/)
+    expect(body!.className).toMatch(/text-foreground\/80/)
+  })
 
   it("label text conveys meaning (not color-only signal)", () => {
     const { getByText } = render(

@@ -16,14 +16,14 @@ interface MetricTileProps {
 }
 
 /**
- * Recede-tone metric tile (per `docs/design.md` §2 Warm Muted +
+ * Recede-tone metric tile (per `design.md` §2 Warm Muted +
  * §4 Tonal layering). Used by all five metric occurrences on the
  * Overview tab: Ocupação, Receita, Pipeline orçado, Canal top,
  * Perda nº 1. The tile never paints with yellow (`bg-primary` is
  * reserved for the single primary CTA on a screen) and never wraps
  * in a `bg-card` Panel (Panel is reserved for genuinely contained
  * units). The value carries the locked mono+tabular-nums pair
- * (mono rule per `docs/design.md` §3).
+ * (mono rule per `design.md` §3).
  */
 function MetricTile({ label, value, helper }: MetricTileProps) {
   return (
