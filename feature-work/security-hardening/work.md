@@ -37,3 +37,23 @@
   2. Lock Guara origin to Cloudflare IP ranges (else CF headers are forgeable).
 - Until (1)+(2) are verified on the real deploy, treat H8 as open/ops-blocked.
 - Do not claim shared rate limiting solely from the in-app memory path.
+
+## Form-field authorization correction
+
+- Advisory caught that caller-supplied `tripId` alone did not bind a field-ID
+  mutation to that trip. `edit`, `archive`, and `reinstate` now resolve
+  `fieldId -> trip_group_id -> agency_id` and require an exact trip match.
+- Repository writes also constrain `id` **and** `trip_group_id`; this prevents
+  a service-level caller from applying an unscoped field-ID write.
+- Verification: 29 targeted files, 370 tests green; `npm run typecheck` and
+  `npm run lint` pass (lint has 28 pre-existing warnings, zero errors).
+
+## Deployment verification blocked
+
+- `SMOKE_ENV=local npm run smoke:security` correctly refused: this worktree
+  has no Supabase URL, publishable/anon key, or service-role key.
+- No database migration was applied. Run the committed migration and
+  `SMOKE_ENV=staging npm run smoke:security` from an authorized deployment
+  environment.
+- H8 remains operations-blocked until Cloudflare edge rules and Guara origin
+  IP lock are verified; in-process counters are not shared rate limiting.

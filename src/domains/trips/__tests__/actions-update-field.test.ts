@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import type * as CurrentAgency from "@/domains/_shared/current-agency"
 
 const repoUpdateFormField = vi.fn()
+const selectFormFieldOwnershipMock = vi.fn()
 const requireAgencyContextMock = vi.fn()
+const getTripGroupMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/domains/_shared/current-agency", async () => {
@@ -15,7 +17,17 @@ vi.mock("@/domains/_shared/current-agency", async () => {
 })
 vi.mock("@/domains/trips/repositories/form-fields", () => ({
   updateFormField: (...args: unknown[]) => repoUpdateFormField(...args),
+  selectFormFieldOwnership: (...args: unknown[]) => selectFormFieldOwnershipMock(...args),
 }))
+vi.mock("@/domains/trips/services/trip-groups", async () => {
+  const actual = await vi.importActual<typeof import("@/domains/trips/services/trip-groups")>(
+    "@/domains/trips/services/trip-groups",
+  )
+  return {
+    ...actual,
+    getTripGroup: (...args: unknown[]) => getTripGroupMock(...args),
+  }
+})
 
 import { updateFormFieldAction } from "@/domains/trips/actions"
 import {
@@ -31,6 +43,12 @@ describe("updateFormFieldAction", () => {
       agencyId: "ag-1",
       role: "owner",
     })
+    selectFormFieldOwnershipMock.mockResolvedValue({
+      id: "f-1",
+      tripGroupId: "trip-1",
+      agencyId: "ag-1",
+    })
+    getTripGroupMock.mockResolvedValue({ id: "trip-1", agency_id: "ag-1" })
   })
 
   it("patches only provided fields", async () => {
@@ -40,7 +58,7 @@ describe("updateFormFieldAction", () => {
       is_required: true,
     })
     expect(result.ok).toBe(true)
-    expect(repoUpdateFormField).toHaveBeenCalledWith("f-1", {
+    expect(repoUpdateFormField).toHaveBeenCalledWith("f-1", "trip-1", {
       label: "Email profissional",
       is_required: true,
     })
@@ -115,7 +133,22 @@ describe("updateFormFieldAction", () => {
     const result = await updateFormFieldAction("f-1", { label: "x" })
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error).toBe("Não foi possível salvar o campo.")
+      expect(result.error).toBe("Sem permissão para esta ação.")
+    }
+    expect(repoUpdateFormField).not.toHaveBeenCalled()
+  })
+
+  it("rejects when the field belongs to another agency (H5/H6 ownership)", async () => {
+    selectFormFieldOwnershipMock.mockResolvedValueOnce({
+      id: "f-1",
+      tripGroupId: "trip-other",
+      agencyId: "ag-other",
+    })
+    getTripGroupMock.mockResolvedValueOnce({ id: "trip-other", agency_id: "ag-other" })
+    const result = await updateFormFieldAction("f-1", { label: "x" })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe("Sem permissão para esta ação.")
     }
     expect(repoUpdateFormField).not.toHaveBeenCalled()
   })

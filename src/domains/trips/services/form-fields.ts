@@ -68,18 +68,18 @@ export async function editFormField(
   if (rest.isRequired !== undefined) patch.is_required = rest.isRequired
   if (rest.sortOrder !== undefined) patch.sort_order = rest.sortOrder
   if (rest.options !== undefined) patch.options = rest.options
-  const result = await updateFormField(id, patch)
+  const result = await updateFormField(id, tripGroupId, patch)
   revalidatePath(`/trips/${tripGroupId}`, "layout")
   return result
 }
 
 export async function archiveFormField(id: string, tripGroupId: string): Promise<void> {
-  await softDeleteFormField(id)
+  await softDeleteFormField(id, tripGroupId)
   revalidatePath(`/trips/${tripGroupId}`, "layout")
 }
 
 export async function reinstateFormField(id: string, tripGroupId: string): Promise<void> {
-  await restoreFormField(id)
+  await restoreFormField(id, tripGroupId)
   revalidatePath(`/trips/${tripGroupId}`, "layout")
 }
 

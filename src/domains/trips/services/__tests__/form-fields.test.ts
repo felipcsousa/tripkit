@@ -95,6 +95,7 @@ describe("form-fields service", () => {
 
       expect(updateFormFieldMock).toHaveBeenCalledWith(
         FIELD_ID,
+        TRIP_GROUP_ID,
         expect.objectContaining({ label: "New label" })
       )
       expect(result.label).toBe("New label")
@@ -116,7 +117,7 @@ describe("form-fields service", () => {
         options: [{ value: "v1", label: "V1" }],
       })
 
-      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, {
+      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, TRIP_GROUP_ID, {
         type: "long_text",
         label: "Updated",
         placeholder: "hint",
@@ -141,7 +142,7 @@ describe("form-fields service", () => {
       // overwrite the existing column on a partial edit. The previous
       // behavior shipped `is_required: false` on every label-only
       // update, which silently flipped required fields to optional.
-      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, {
+      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, TRIP_GROUP_ID, {
         label: "Only label",
       })
     })
@@ -156,7 +157,7 @@ describe("form-fields service", () => {
         isRequired: false,
       })
 
-      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, {
+      expect(updateFormFieldMock).toHaveBeenCalledWith(FIELD_ID, TRIP_GROUP_ID, {
         label: "New label",
         is_required: false,
       })
@@ -179,7 +180,7 @@ describe("form-fields service", () => {
 
       await archiveFormField(FIELD_ID, TRIP_GROUP_ID)
 
-      expect(softDeleteFormFieldMock).toHaveBeenCalledWith(FIELD_ID)
+      expect(softDeleteFormFieldMock).toHaveBeenCalledWith(FIELD_ID, TRIP_GROUP_ID)
       expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${TRIP_GROUP_ID}`, "layout")
     })
   })
@@ -190,7 +191,7 @@ describe("form-fields service", () => {
 
       await reinstateFormField(FIELD_ID, TRIP_GROUP_ID)
 
-      expect(restoreFormFieldMock).toHaveBeenCalledWith(FIELD_ID)
+      expect(restoreFormFieldMock).toHaveBeenCalledWith(FIELD_ID, TRIP_GROUP_ID)
       expect(revalidatePathMock).toHaveBeenCalledWith(`/trips/${TRIP_GROUP_ID}`, "layout")
     })
   })

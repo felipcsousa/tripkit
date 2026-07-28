@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   requireAgencyContext: vi.fn(),
   getTripGroup: vi.fn(),
+  selectFormFieldOwnership: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
@@ -34,6 +35,8 @@ vi.mock("@/domains/trips/services/form-fields", () => ({
 }))
 
 vi.mock("@/domains/trips/repositories/form-fields", () => ({
+  selectFormFieldOwnership: (...args: unknown[]) =>
+    mocks.selectFormFieldOwnership(...args),
   updateFormField: vi.fn(),
 }))
 
@@ -188,7 +191,20 @@ describe("updateTripGroupAction", () => {
 })
 
 describe("editFormFieldAction", () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.requireAgencyContext.mockResolvedValue({
+      agencyId: "agency-1",
+      userId: "u1",
+      role: "owner",
+    })
+    mocks.getTripGroup.mockResolvedValue({ id: TRIP_ID, agency_id: "agency-1" })
+    mocks.selectFormFieldOwnership.mockResolvedValue({
+      id: "f-1",
+      tripGroupId: TRIP_ID,
+      agencyId: "agency-1",
+    })
+  })
 
   it("returns null on success and forwards the patch", async () => {
     mocks.parseFormFieldOptions.mockReturnValueOnce({ ok: true, value: [{ value: "a", label: "A" }] })

@@ -220,9 +220,10 @@ describe("updateFormField", () => {
       terminator: "single",
       data: updated,
     })
-    const result = await updateFormField("f-1", { label: "Nome atualizado" })
+    const result = await updateFormField("f-1", "trip-1", { label: "Nome atualizado" })
     expect(calls.some((c) => c.method === "update")).toBe(true)
     expect(calls.some((c) => c.method === "eq" && c.args[0] === "id" && c.args[1] === "f-1")).toBe(true)
+    expect(calls.some((c) => c.method === "eq" && c.args[0] === "trip_group_id" && c.args[1] === "trip-1")).toBe(true)
     expect(calls.some((c) => c.method === "single")).toBe(true)
     expect(result.label).toBe("Nome atualizado")
   })
@@ -232,7 +233,7 @@ describe("updateFormField", () => {
       terminator: "single",
       error: { message: "not found" },
     })
-    await expect(updateFormField("f-x", { label: "X" })).rejects.toEqual({ message: "not found" })
+    await expect(updateFormField("f-x", "trip-1", { label: "X" })).rejects.toEqual({ message: "not found" })
   })
 })
 
@@ -242,10 +243,11 @@ describe("softDeleteFormField", () => {
       terminator: "eq",
       data: null,
     })
-    await softDeleteFormField("f-1")
+    await softDeleteFormField("f-1", "trip-1")
     const updateCall = calls.find((c) => c.method === "update")
     expect(updateCall?.args[0]).toEqual({ deleted_at: expect.any(String) })
     expect(calls.some((c) => c.method === "eq" && c.args[0] === "id" && c.args[1] === "f-1")).toBe(true)
+    expect(calls.some((c) => c.method === "eq" && c.args[0] === "trip_group_id" && c.args[1] === "trip-1")).toBe(true)
   })
 
   it("throws when the update fails", async () => {
@@ -253,7 +255,7 @@ describe("softDeleteFormField", () => {
       terminator: "eq",
       error: { message: "db down" },
     })
-    await expect(softDeleteFormField("f-1")).rejects.toEqual({ message: "db down" })
+    await expect(softDeleteFormField("f-1", "trip-1")).rejects.toEqual({ message: "db down" })
   })
 })
 
@@ -263,10 +265,11 @@ describe("restoreFormField", () => {
       terminator: "eq",
       data: null,
     })
-    await restoreFormField("f-1")
+    await restoreFormField("f-1", "trip-1")
     const updateCall = calls.find((c) => c.method === "update")
     expect(updateCall?.args[0]).toEqual({ deleted_at: null })
     expect(calls.some((c) => c.method === "eq" && c.args[0] === "id" && c.args[1] === "f-1")).toBe(true)
+    expect(calls.some((c) => c.method === "eq" && c.args[0] === "trip_group_id" && c.args[1] === "trip-1")).toBe(true)
   })
 
   it("throws when the update fails", async () => {
@@ -274,7 +277,7 @@ describe("restoreFormField", () => {
       terminator: "eq",
       error: { message: "db down" },
     })
-    await expect(restoreFormField("f-1")).rejects.toEqual({ message: "db down" })
+    await expect(restoreFormField("f-1", "trip-1")).rejects.toEqual({ message: "db down" })
   })
 })
 

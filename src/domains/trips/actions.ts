@@ -18,7 +18,10 @@ import {
   reopenTripGroup, softDeleteTrip, unpublishTripGroup,
   updateTripGroupSettings,
 } from "./services/trip-groups"
-import { updateFormField as repoUpdateFormField } from "./repositories/form-fields"
+import {
+  selectFormFieldOwnership,
+  updateFormField as repoUpdateFormField,
+} from "./repositories/form-fields"
 import {
   parseFormFieldOptions,
   updateFormFieldPatchSchema,
@@ -94,6 +97,30 @@ async function requireTripMutationAccess(
   if (!trip) return { ok: false, error: TRIP_NOT_FOUND }
   if (trip.agency_id !== agencyId) return { ok: false, error: TRIP_FORBIDDEN }
   return { ok: true, agencyId }
+}
+
+async function requireFormFieldMutationAccess(
+  tripId: string,
+  fieldId: string,
+): Promise<{ ok: true; agencyId: string } | { ok: false; error: string }> {
+  const tripAccess = await requireTripMutationAccess(tripId)
+  if (!tripAccess.ok) return tripAccess
+
+  try {
+    const ownership = await selectFormFieldOwnership(fieldId)
+    if (
+      !ownership ||
+      ownership.tripGroupId !== tripId ||
+      ownership.agencyId !== tripAccess.agencyId
+    ) {
+      return { ok: false, error: TRIP_FORBIDDEN }
+    }
+  } catch (err) {
+    console.error("form field ownership lookup failed:", err)
+    return { ok: false, error: TRIP_FORBIDDEN }
+  }
+
+  return tripAccess
 }
 
 export async function createTripGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -236,6 +263,8 @@ export type AddFormFieldResult =
   | { ok: false; error: string }
 
 export async function addFormFieldAction(input: AddFormFieldInput): Promise<AddFormFieldResult> {
+  const access = await requireTripMutationAccess(input.tripId)
+  if (!access.ok) return { ok: false, error: access.error }
   try {
     const field = await addFormField({
       tripGroupId: input.tripId,
@@ -254,20 +283,35 @@ export async function addFormFieldAction(input: AddFormFieldInput): Promise<AddF
     return { ok: false, error: "Não foi possível adicionar o campo." }
   }
 }
-
-export async function editFormFieldAction(tripId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function editFormFieldAction(
+  tripId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const fieldId = String(formData.get("id") ?? "")
+  const access = await requireFormFieldMutationAccess(tripId, fieldId)
+  if (!access.ok) return { error: access.error }
   try {
     const parsedOptions = parseFormFieldOptions(formData.get("options"))
     if (!parsedOptions.ok) {
       return { error: "Opcoes invalidas. Verifique a lista e tente novamente." }
     }
     await editFormField({
-      id: String(formData.get("id") ?? ""),
+      id: fieldId,
       tripGroupId: tripId,
       label: formData.get("label") ? String(formData.get("label")) : undefined,
-      placeholder: formData.get("placeholder") !== null ? (formData.get("placeholder") as string) : undefined,
-      helpText: formData.get("helpText") !== null ? (formData.get("helpText") as string) : undefined,
-      isRequired: formData.get("isRequired") !== null ? formData.get("isRequired") === "on" : undefined,
+      placeholder:
+        formData.get("placeholder") !== null
+          ? (formData.get("placeholder") as string)
+          : undefined,
+      helpText:
+        formData.get("helpText") !== null
+          ? (formData.get("helpText") as string)
+          : undefined,
+      isRequired:
+        formData.get("isRequired") !== null
+          ? formData.get("isRequired") === "on"
+          : undefined,
       options: parsedOptions.value,
     })
     return null
@@ -277,15 +321,30 @@ export async function editFormFieldAction(tripId: string, _prev: ActionState, fo
   }
 }
 
-export async function archiveFormFieldAction(tripId: string, fieldId: string): Promise<void> {
+export async function archiveFormFieldAction(
+  tripId: string,
+  fieldId: string,
+): Promise<void> {
+  const access = await requireFormFieldMutationAccess(tripId, fieldId)
+  if (!access.ok) throw new Error(access.error)
   await archiveFormField(fieldId, tripId)
 }
 
-export async function reinstateFormFieldAction(tripId: string, fieldId: string): Promise<void> {
+export async function reinstateFormFieldAction(
+  tripId: string,
+  fieldId: string,
+): Promise<void> {
+  const access = await requireFormFieldMutationAccess(tripId, fieldId)
+  if (!access.ok) throw new Error(access.error)
   await reinstateFormField(fieldId, tripId)
 }
 
-export async function reorderFormFieldsAction(tripId: string, orderedIds: string[]): Promise<void> {
+export async function reorderFormFieldsAction(
+  tripId: string,
+  orderedIds: string[],
+): Promise<void> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) throw new Error(access.error)
   await reorderFormFields(tripId, orderedIds)
 }
 
@@ -319,16 +378,26 @@ export async function updateFormFieldAction(
   if (!parsedPatch.success) {
     return { ok: false, error: "Não foi possível salvar o campo." }
   }
+  // Resolve field → trip → agency server-side (do not trust client tripId).
+  let ownership: Awaited<ReturnType<typeof selectFormFieldOwnership>>
   try {
-    await requireAgencyContext("Sem permissão para esta ação.")
+    ownership = await selectFormFieldOwnership(fieldId)
   } catch (err) {
-    if (err instanceof AgencyRoleError) {
-      return { ok: false, error: err.message }
-    }
+    console.error("updateFormFieldAction ownership lookup failed:", err)
     return { ok: false, error: "Não foi possível salvar o campo." }
   }
+  if (!ownership) {
+    return { ok: false, error: "Não foi possível salvar o campo." }
+  }
+  const access = await requireTripMutationAccess(ownership.tripGroupId)
+  if (!access.ok) {
+    return { ok: false, error: access.error }
+  }
+  if (ownership.agencyId !== access.agencyId) {
+    return { ok: false, error: TRIP_FORBIDDEN }
+  }
   try {
-    await repoUpdateFormField(fieldId, parsedPatch.data)
+    await repoUpdateFormField(fieldId, ownership.tripGroupId, parsedPatch.data)
     return { ok: true }
   } catch (err) {
     console.error("updateFormFieldAction failed:", err)

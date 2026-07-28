@@ -356,7 +356,7 @@ describe("createTemplateAction", () => {
       error:
         "Não foi possível salvar o template. Tente novamente em alguns instantes.",
     })
-    expect(res.error).not.toMatch(/connection|terminated/i)
+    if (!res.ok) expect(res.error).not.toMatch(/connection|terminated/i)
   })
 
   it("retorna erro sanitizado quando o banco falha", async () => {
