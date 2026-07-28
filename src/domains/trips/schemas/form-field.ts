@@ -55,6 +55,35 @@ export const updateFormFieldSchema = formFieldBaseSchema.partial().extend({
   id: z.string().max(36).uuid(),
 })
 
+/**
+ * Strict patch schema for the `updateFormFieldAction` boundary (H9).
+ *
+ * This schema is the ONLY thing between the action and the `form_fields`
+ * UPDATE. Unlike `updateFormFieldSchema` (which still carries the
+ * service-layer's `tripGroupId` so the service can revalidate the right
+ * path), this schema has no `tripGroupId`, no `id`, and no client-claimed
+ * identity columns. It is `.strict()` so any key not on the allowlist —
+ * in particular `trip_group_id` and `deleted_at`, which a hostile caller
+ * could send to hijack a field into another trip or un-delete a removed
+ * one — is rejected up-front instead of being silently dropped or, worse,
+ * forwarded to the repo and persisted.
+ *
+ * All keys here are the snake_case patch keys the repository accepts.
+ * The action translates any client-shaped camelCase input through this
+ * schema BEFORE reaching the repo.
+ */
+export const updateFormFieldPatchSchema = z
+  .object({
+    label: z.string().min(1).max(200).optional(),
+    placeholder: z.string().max(200).nullable().optional(),
+    help_text: z.string().max(500).nullable().optional(),
+    is_required: z.boolean().optional(),
+    type: formFieldTypeSchema.optional(),
+    options: z.array(formFieldOptionSchema).max(50).nullable().optional(),
+    sort_order: z.number().int().min(0).optional(),
+  })
+  .strict()
+
 export const reorderFormFieldsSchema = z.object({
   tripGroupId: z.string().max(36).uuid(),
   orderedIds: z.array(z.string().max(36).uuid()).min(1).max(50),

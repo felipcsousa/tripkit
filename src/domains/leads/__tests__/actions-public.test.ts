@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { _resetRateLimitStateForTests } from "@/domains/_shared/rate-limit"
 
 const invalidateCustomerAffectedPathsMock = vi.fn()
 const mockRpc = vi.fn()
@@ -33,6 +34,7 @@ const VALID_PAYLOAD = {
 describe("submitPublicInterestAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    _resetRateLimitStateForTests()
     mockRpc.mockResolvedValue({ data: "submission-uuid", error: null })
     mockFrom.mockImplementation((table: string) => {
       if (table === "trip_submissions") {
@@ -146,5 +148,30 @@ describe("submitPublicInterestAction", () => {
 
     expect(result).toBeUndefined()
     expect(invalidateCustomerAffectedPathsMock).not.toHaveBeenCalled()
+  })
+
+  it("returns the rate-limited error and never calls the RPC when the bucket is exhausted", async () => {
+    // The preset cap is 5/window. Burn it then verify the 6th
+    // attempt is denied with the localized message and never reaches
+    // the database — the rate-limit gate sits before the RPC.
+    for (let i = 0; i < 5; i++) {
+      const ok = await submitPublicInterestAction(
+        "agency-slug",
+        "trip-slug",
+        VALID_PAYLOAD
+      )
+      expect(ok).toBeUndefined()
+    }
+    mockRpc.mockClear()
+
+    const blocked = await submitPublicInterestAction(
+      "agency-slug",
+      "trip-slug",
+      VALID_PAYLOAD
+    )
+    expect(blocked).toEqual({
+      error: "Muitas tentativas. Tente novamente em alguns instantes.",
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,7 @@
 import { PublicFormHeader } from "@/components/trips/public-form-header"
 import { resolveMessage, type PublicBranding } from "@/domains/agencies"
 import type { PreviewMode } from "@/components/settings/preview-mode"
+import { isSafeImageUrl } from "@/lib/safe-image-url"
 
 type MockPublicFormProps = {
   agencyName: string
@@ -10,20 +11,6 @@ type MockPublicFormProps = {
   tripDate: string
   coverImageUrl?: string | null
   previewMode?: PreviewMode
-}
-
-/**
- * Allowlist for URLs that may be used as CSS background-image. Rejects
- * `javascript:`, `data:`, and other unsafe protocols even if the schema
- * upstream already filters them — defense-in-depth for the render layer.
- */
-function isSafeImageUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-  } catch {
-    return false
-  }
 }
 
 /**

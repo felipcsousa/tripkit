@@ -25,3 +25,15 @@
 - No Docker here; migrations go to prod after **git commit** then remote apply.
   Executable proof: `npm run smoke:security` with `SMOKE_ENV=staging` after deploy.
 - SQL unit guardrails: `src/integrations/supabase/__tests__/rls-security-hardening.test.ts` (7 green).
+
+## H8 rate limit — Cloudflare free, not Redis
+
+- User choice: no Redis/Upstash; prefer free Cloudflare.
+- Production fail-closed gate in app: deny when request lacks `CF-Ray`
+  (treat as origin bypass). Second line: in-process counters + public_form
+  IP bucket from `CF-Connecting-IP` only when `CF-Ray` present.
+- **H8 is NOT fully closed in code alone.** Ops must still:
+  1. Orange-cloud DNS + WAF/Rate limiting rules on `/login*`, `/f/*`, POSTs.
+  2. Lock Guara origin to Cloudflare IP ranges (else CF headers are forgeable).
+- Until (1)+(2) are verified on the real deploy, treat H8 as open/ops-blocked.
+- Do not claim shared rate limiting solely from the in-app memory path.

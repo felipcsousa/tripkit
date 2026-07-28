@@ -7,6 +7,7 @@ import { z } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import { getAuthErrorMessage } from "@/lib/auth-errors"
 import { generateSlug } from "@/lib/slug"
+import { checkRateLimit } from "@/domains/_shared/rate-limit"
 
 type AuthValues = { email?: string; fullName?: string; agencyName?: string }
 type ActionState = { error?: string; values?: AuthValues } | null
@@ -49,6 +50,20 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
     return { error: "Email ou senha inválidos.", values }
   }
 
+  // H8 fail-closed rate limit. Buckets by lowercased email so a
+  // credential-stuffing burst against one account gets cut off
+  // without affecting other tenants.
+  const loginRl = await checkRateLimit({
+    preset: "auth_login",
+    key: parsed.data.email.toLowerCase(),
+  })
+  if (!loginRl.allowed) {
+    return {
+      error: getAuthErrorMessage({ code: "over_request_rate_limit" }),
+      values,
+    }
+  }
+
   const supabase = await createClient()
 
   const { error } = await supabase.auth.signInWithPassword({
@@ -79,6 +94,21 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
 
   if (!parsed.success) {
     return { error: "Dados inválidos. Verifique os campos e tente novamente.", values }
+  }
+
+  // H8 fail-closed rate limit. Buckets by lowercased email so an
+  // attacker cannot mass-create accounts from one source. Distinct
+  // preset from login so a stolen-credential attempt and a fresh
+  // signup flood do not share a counter.
+  const signupRl = await checkRateLimit({
+    preset: "auth_signup",
+    key: parsed.data.email.toLowerCase(),
+  })
+  if (!signupRl.allowed) {
+    return {
+      error: getAuthErrorMessage({ code: "over_request_rate_limit" }),
+      values,
+    }
   }
 
   const supabase = await createClient()

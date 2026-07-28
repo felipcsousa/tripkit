@@ -6,12 +6,27 @@ const mocks = vi.hoisted(() => ({
   editFormField: vi.fn(),
   parseFormFieldOptions: vi.fn(),
   revalidatePath: vi.fn(),
+  requireAgencyContext: vi.fn(),
+  getTripGroup: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
 
+vi.mock("@/domains/_shared/current-agency", () => ({
+  requireAgencyContext: (msg?: string) => mocks.requireAgencyContext(msg),
+}))
+vi.mock("@/domains/_shared/errors", () => ({
+  AgencyRoleError: class AgencyRoleError extends Error {
+    constructor(message?: string) {
+      super(message ?? "forbidden")
+      this.name = "AgencyRoleError"
+    }
+  },
+}))
+
 vi.mock("@/domains/trips/services/trip-groups", () => ({
   updateTripGroupSettings: (...args: unknown[]) => mocks.updateTripGroupSettings(...args),
+  getTripGroup: (...args: unknown[]) => mocks.getTripGroup(...args),
 }))
 
 vi.mock("@/domains/trips/services/form-fields", () => ({
@@ -43,6 +58,8 @@ function makeFormData(entries: Record<string, string>): FormData {
 describe("updateTripGroupAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
+    mocks.getTripGroup.mockResolvedValue({ id: TRIP_ID, agency_id: "agency-1" })
   })
 
   it("returns null on success and forwards the patch to the service", async () => {

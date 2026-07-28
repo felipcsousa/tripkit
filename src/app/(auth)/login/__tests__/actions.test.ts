@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { _resetRateLimitStateForTests } from "@/domains/_shared/rate-limit"
 
 const signInWithPasswordMock = vi.fn()
 const signUpMock = vi.fn()
@@ -38,6 +39,7 @@ function makeFormData(entries: Record<string, string>): FormData {
 describe("login (server action)", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    _resetRateLimitStateForTests()
   })
 
   it("returns a localized error when the email is not a valid email", async () => {
@@ -73,11 +75,32 @@ describe("login (server action)", () => {
     expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout")
     expect(redirectMock).toHaveBeenCalledWith("/dashboard")
   })
+
+
+  it("returns the rate-limited error after the login bucket is exhausted and never calls signInWithPassword", async () => {
+    // auth_login preset: 10/window. Exhaust, then the next attempt is denied.
+    const fd = makeFormData({ email: "user@example.com", password: "rightpass" })
+    for (let i = 0; i < 10; i++) {
+      signInWithPasswordMock.mockResolvedValueOnce({ error: null })
+      await expect(login(null, fd)).rejects.toThrow("NEXT_REDIRECT")
+    }
+    signInWithPasswordMock.mockClear()
+    redirectMock.mockClear()
+
+    const blocked = await login(null, fd)
+    expect(blocked).toEqual({
+      error: "Muitas tentativas. Tente novamente em alguns instantes.",
+      values: { email: "user@example.com" },
+    })
+    expect(signInWithPasswordMock).not.toHaveBeenCalled()
+    expect(redirectMock).not.toHaveBeenCalled()
+  })
 })
 
 describe("signup (server action)", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    _resetRateLimitStateForTests()
   })
 
   it("returns a validation error when the password is too short", async () => {
@@ -171,5 +194,36 @@ describe("signup (server action)", () => {
     )
     expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout")
     expect(redirectMock).toHaveBeenCalledWith("/dashboard")
+  })
+
+  it("returns the rate-limited error after the signup bucket is exhausted and never calls signUp", async () => {
+    // auth_signup preset: 5 / 10min.
+    signUpMock.mockResolvedValue({
+      data: { user: { id: "u-1" } },
+      error: null,
+    })
+    rpcMock.mockResolvedValue({ error: null })
+
+    const fd = makeFormData({
+      email: "user@example.com",
+      password: "password123",
+      fullName: "User",
+      agencyName: "Agency",
+    })
+    for (let i = 0; i < 5; i++) {
+      await expect(signup(null, fd)).rejects.toThrow("NEXT_REDIRECT")
+    }
+    signUpMock.mockClear()
+    rpcMock.mockClear()
+    redirectMock.mockClear()
+
+    const blocked = await signup(null, fd)
+    expect(blocked).toEqual({
+      error: "Muitas tentativas. Tente novamente em alguns instantes.",
+      values: { email: "user@example.com", fullName: "User", agencyName: "Agency" },
+    })
+    expect(signUpMock).not.toHaveBeenCalled()
+    expect(rpcMock).not.toHaveBeenCalled()
+    expect(redirectMock).not.toHaveBeenCalled()
   })
 })

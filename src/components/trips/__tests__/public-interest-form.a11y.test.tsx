@@ -14,13 +14,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 afterEach(cleanup)
 
 const baseTrip: PublicTripGroup = {
-  id: "t-1", agency_id: "a-1", slug: "r4-form-builder-dogfood-2rmb",
+  id: "t-1", slug: "r4-form-builder-dogfood-2rmb",
   name: "R4 Form Builder Dogfood", destination: "Maragogi, AL",
   departure_date: "2026-08-20", return_date: "2026-08-25",
-  total_spots: 12, price_per_person_cents: 350000, currency: "BRL",
   status: "capturing", cover_image_url: null, public_description: null,
-  interest_deadline: null, deleted_at: null,
-  created_at: "", updated_at: "",
+  interest_deadline: null,
   agencies: { slug: "form-builder-r4-dogfood-vjyp", name: "R4 Agency", public_branding: null },
 }
 

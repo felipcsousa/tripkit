@@ -3,7 +3,10 @@
 import { ZodError } from "zod"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
+import {
+  requireAgencyContext,
+} from "@/domains/_shared/current-agency"
+import { AgencyRoleError } from "@/domains/_shared/errors"
 import { logoutWithReason } from "@/domains/_shared/actions"
 import { brlToCents } from "@/lib/brl"
 import {
@@ -11,12 +14,15 @@ import {
   reinstateFormField, reorderFormFields,
 } from "./services/form-fields"
 import {
-  closeTripGroup, createTripGroupDraft, publishTripGroup,
+  closeTripGroup, createTripGroupDraft, getTripGroup, publishTripGroup,
   reopenTripGroup, softDeleteTrip, unpublishTripGroup,
   updateTripGroupSettings,
 } from "./services/trip-groups"
 import { updateFormField as repoUpdateFormField } from "./repositories/form-fields"
-import { parseFormFieldOptions } from "./schemas/form-field"
+import {
+  parseFormFieldOptions,
+  updateFormFieldPatchSchema,
+} from "./schemas/form-field"
 
 type ActionState = {
   error?: string
@@ -69,9 +75,36 @@ function zodIssuesToFieldErrors(err: ZodError): Record<string, string> {
   return fieldErrors
 }
 
+
+const TRIP_FORBIDDEN = "Sem permissão para esta ação."
+const TRIP_NOT_FOUND = "Viagem não encontrada."
+
+async function requireTripMutationAccess(
+  tripId: string,
+): Promise<{ ok: true; agencyId: string } | { ok: false; error: string }> {
+  let agencyId: string
+  try {
+    const ctx = await requireAgencyContext(TRIP_FORBIDDEN)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) return { ok: false, error: err.message }
+    return { ok: false, error: TRIP_FORBIDDEN }
+  }
+  const trip = await getTripGroup(tripId)
+  if (!trip) return { ok: false, error: TRIP_NOT_FOUND }
+  if (trip.agency_id !== agencyId) return { ok: false, error: TRIP_FORBIDDEN }
+  return { ok: true, agencyId }
+}
+
 export async function createTripGroupAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const agencyId = await getCurrentAgencyId()
-  if (!agencyId) {
+  let agencyId: string
+  try {
+    const ctx = await requireAgencyContext(TRIP_FORBIDDEN)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { error: err.message }
+    }
     await logoutWithReason("no_agency")
     return null
   }
@@ -109,6 +142,8 @@ export async function updateTripGroupAction(tripId: string, _prev: ActionState, 
     "publicDescription",
     "interestDeadline",
   ])
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) return { error: access.error, values }
   const rawPrice = formData.get("pricePerPerson")
   const priceCents = typeof rawPrice === "string" && rawPrice.trim() !== ""
     ? brlToCents(rawPrice)
@@ -138,6 +173,8 @@ export async function updateTripGroupAction(tripId: string, _prev: ActionState, 
 }
 
 export async function publishTripGroupAction(tripId: string): Promise<void> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) throw new Error(access.error)
   try {
     await publishTripGroup(tripId)
   } catch {
@@ -146,6 +183,8 @@ export async function publishTripGroupAction(tripId: string): Promise<void> {
 }
 
 export async function closeTripGroupAction(tripId: string): Promise<void> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) throw new Error(access.error)
   try {
     await closeTripGroup(tripId)
   } catch {
@@ -154,6 +193,8 @@ export async function closeTripGroupAction(tripId: string): Promise<void> {
 }
 
 export async function reopenTripGroupAction(tripId: string): Promise<void> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) throw new Error(access.error)
   try {
     await reopenTripGroup(tripId)
   } catch {
@@ -162,6 +203,8 @@ export async function reopenTripGroupAction(tripId: string): Promise<void> {
 }
 
 export async function unpublishTripGroupAction(tripId: string): Promise<void> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) throw new Error(access.error)
   try {
     await unpublishTripGroup(tripId)
   } catch {
@@ -172,6 +215,8 @@ export async function unpublishTripGroupAction(tripId: string): Promise<void> {
 export type SoftDeleteResult = { ok: true } | { ok: false; error: string }
 
 export async function softDeleteTripGroupAction(tripId: string): Promise<SoftDeleteResult> {
+  const access = await requireTripMutationAccess(tripId)
+  if (!access.ok) return { ok: false, error: access.error }
   try {
     await softDeleteTrip(tripId)
   } catch (err) {
@@ -261,8 +306,29 @@ export async function updateFormFieldAction(
   fieldId: string,
   patch: UpdateFormFieldPatch
 ): Promise<UpdateFormFieldResult> {
+  // H9 + H5/H6:
+  // 1. Parse through the strict Zod patch allowlist so the action never
+  //    forwards `trip_group_id`, `deleted_at`, or any other non-allowlisted
+  //    column to the repository. A `.strict()` schema rejects unknown
+  //    keys up-front; this is the only thing standing between a hostile
+  //    caller and the `form_fields` UPDATE.
+  // 2. Require owner/admin via `requireAgencyContext`. RLS is the backstop,
+  //    but the JS check gives us a clean localized "Sem permissão"
+  //    error before the repo roundtrip.
+  const parsedPatch = updateFormFieldPatchSchema.safeParse(patch)
+  if (!parsedPatch.success) {
+    return { ok: false, error: "Não foi possível salvar o campo." }
+  }
   try {
-    await repoUpdateFormField(fieldId, patch)
+    await requireAgencyContext("Sem permissão para esta ação.")
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: err.message }
+    }
+    return { ok: false, error: "Não foi possível salvar o campo." }
+  }
+  try {
+    await repoUpdateFormField(fieldId, parsedPatch.data)
     return { ok: true }
   } catch (err) {
     console.error("updateFormFieldAction failed:", err)

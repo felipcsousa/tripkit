@@ -1,4 +1,6 @@
 import { describe, it, expect, expectTypeOf } from "vitest"
+import { publicSubmissionPayloadSchema } from "../submission"
+
 import {
   SubmissionListItemSchema,
   validateStatusMetadata,
@@ -179,5 +181,49 @@ describe("terminal transition metadata contract", () => {
     expectTypeOf<TerminalTransitionMetadata>().toEqualTypeOf<
       WonTransitionMetadata | LostTransitionMetadata
     >()
+  })
+})
+
+describe("publicSubmissionPayloadSchema — customFieldLimits (H7)", () => {
+  const fixed = {
+    full_name: "Maria Silva",
+    email: "maria@example.com",
+    phone: "11999998888",
+  }
+
+  it("accepts a small custom object within the key and size budget", () => {
+    const result = publicSubmissionPayloadSchema.safeParse({
+      fixed,
+      custom: { favorite_destination: "Maragogi", party_size: 2 },
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("rejects more than 50 custom keys (H7 DoS bound)", () => {
+    const custom: Record<string, string> = {}
+    for (let i = 0; i < 51; i++) custom[`key_${i}`] = "v"
+    const result = publicSubmissionPayloadSchema.safeParse({ fixed, custom })
+    expect(result.success).toBe(false)
+    if (result.success) return
+    // Failure mentions the localized cap. Avoid exact copy to keep
+    // translation churn non-breaking.
+    expect(JSON.stringify(result.error.issues)).toMatch(/50/)
+  })
+
+  it("rejects an oversized serialized custom payload (H7 DoS bound)", () => {
+    // 50 entries with 2500-char values => ~125k chars serialized,
+    // above the 102_400 cap enforced by `customFieldLimits`.
+    const custom: Record<string, string> = {}
+    for (let i = 0; i < 50; i++) custom[`key_${i}`] = "x".repeat(2500)
+    const result = publicSubmissionPayloadSchema.safeParse({ fixed, custom })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects custom keys with illegal characters", () => {
+    const result = publicSubmissionPayloadSchema.safeParse({
+      fixed,
+      custom: { "bad key with spaces": "v" },
+    })
+    expect(result.success).toBe(false)
   })
 })

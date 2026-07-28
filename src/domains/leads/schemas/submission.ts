@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { customFieldLimits } from "./custom-field-limits"
 import { STATUS_EXTRAS, type LossReason, type StatusExtrasKey } from "./status-extras"
 
 export const submissionStatusEnum = z.enum(["new", "contacted", "negotiating", "won", "lost"])
@@ -24,7 +25,13 @@ const publicSubmissionSchema = z.object({
 
 export const publicSubmissionPayloadSchema = z.object({
   fixed: publicSubmissionSchema,
-  custom: z.record(z.string(), z.unknown()).default({}),
+  // H7: bound the anonymous public payload — same DoS guard the
+  // authenticated form field patch schema uses, so a hostile submitter
+  // can't craft a 100k+ char JSON blob or 1000+ keys that hits the RPC.
+  custom: z
+    .record(z.string(), z.unknown())
+    .default({})
+    .superRefine(customFieldLimits),
 })
 
 export const updateSubmissionStatusSchema = z.object({

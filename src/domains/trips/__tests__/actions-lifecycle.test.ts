@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   reopenTripGroup: vi.fn(),
   unpublishTripGroup: vi.fn(),
   softDeleteTrip: vi.fn(),
+  getTripGroup: vi.fn(),
+  requireAgencyContext: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn((_url: string) => {
     throw new Error("NEXT_REDIRECT")
@@ -14,12 +16,25 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}))
 
+vi.mock("@/domains/_shared/current-agency", () => ({
+  requireAgencyContext: (msg?: string) => mocks.requireAgencyContext(msg),
+}))
+vi.mock("@/domains/_shared/errors", () => ({
+  AgencyRoleError: class AgencyRoleError extends Error {
+    constructor(message?: string) {
+      super(message ?? "forbidden")
+      this.name = "AgencyRoleError"
+    }
+  },
+}))
+
 vi.mock("@/domains/trips/services/trip-groups", () => ({
   publishTripGroup: (...args: unknown[]) => mocks.publishTripGroup(...args),
   closeTripGroup: (...args: unknown[]) => mocks.closeTripGroup(...args),
   reopenTripGroup: (...args: unknown[]) => mocks.reopenTripGroup(...args),
   unpublishTripGroup: (...args: unknown[]) => mocks.unpublishTripGroup(...args),
   softDeleteTrip: (...args: unknown[]) => mocks.softDeleteTrip(...args),
+  getTripGroup: (...args: unknown[]) => mocks.getTripGroup(...args),
 }))
 
 vi.mock("next/cache", () => ({
@@ -39,6 +54,11 @@ import {
 } from "../actions"
 
 const TRIP_ID = "00000000-0000-4000-8000-000000000001"
+
+beforeEach(() => {
+  mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
+  mocks.getTripGroup.mockResolvedValue({ id: TRIP_ID, agency_id: "agency-1" })
+})
 
 // publish / close / reopen / unpublish share an identical contract:
 // delegate the id to the service, and re-throw a localized message when

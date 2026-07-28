@@ -155,6 +155,54 @@ describe("selectTripGroupById", () => {
 })
 
 describe("selectTripGroupPublic", () => {
+
+  it("selects only the public allowlist of columns (H1, no agency_id/price/total_spots/currency/timestamps)", async () => {
+    const row = {
+      id: TRIP_ID,
+      slug: "trip-slug",
+      agencies: { slug: "agency-slug", name: "Agency", public_branding: null },
+    }
+    const { builder, calls } = setupChainMock({
+      terminatorResult: { data: row, error: null },
+      terminatorMethod: "maybeSingle",
+    })
+    createClientMock.mockResolvedValue({ from: vi.fn(() => builder) })
+
+    await selectTripGroupPublic("agency-slug", "trip-slug")
+
+    const selectCall = calls.find((c) => c.method === "select")
+    expect(selectCall).toBeDefined()
+    const projection = selectCall!.args[0] as string
+    // H1: never `*` on the public surface — the anon trip page must not
+    // be able to enumerate internal columns even if the row happens to
+    // be cached or echoed by a different RPC.
+    expect(projection).not.toMatch(/^\*$|,\s*\*\s*,?|\*\s*,/)
+    // H1: explicitly forbid the columns that would leak tenant PnL or
+    // internal row metadata.
+    for (const forbidden of [
+      "agency_id",
+      "price_per_person_cents",
+      "total_spots",
+      "currency",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+    ]) {
+      expect(projection).not.toContain(forbidden)
+    }
+    // H1: the required public fields + agencies join must remain.
+    expect(projection).toContain("id")
+    expect(projection).toContain("name")
+    expect(projection).toContain("slug")
+    expect(projection).toContain("destination")
+    expect(projection).toContain("departure_date")
+    expect(projection).toContain("return_date")
+    expect(projection).toContain("status")
+    expect(projection).toContain("cover_image_url")
+    expect(projection).toContain("public_description")
+    expect(projection).toContain("interest_deadline")
+    expect(projection).toMatch(/agencies!inner\([\w,\s]*slug[\w,\s]*name[\w,\s]*public_branding[\w,\s]*\)/)
+  })
   it("returns null when no row matches (PGRST116)", async () => {
     const { builder } = setupChainMock({
       terminatorResult: { data: null, error: { code: "PGRST116", message: "no rows" } },

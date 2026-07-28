@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import {
   getCurrentAgencyId,
+  requireAgencyContext,
   UnauthenticatedError,
 } from "@/domains/_shared/current-agency"
+import { AgencyRoleError } from "@/domains/_shared/errors"
 import type { ActionResult } from "@/domains/_shared/action-result"
 import { runAction } from "@/domains/_shared/run-action"
 import { trackEvent } from "@/lib/telemetry"
@@ -34,6 +36,11 @@ const STATIC_ERRORS = {
   deleteFailed:
     "Não foi possível excluir o template. Tente novamente em alguns instantes.",
   invalidInput: "Dados inválidos. Verifique os campos e tente novamente.",
+  // H5: messaging writes (create/update/duplicate/activate/delete)
+  // require owner/admin. Members MUST see a clean "no permission"
+  // message instead of the generic save/delete fallback, so the UI
+  // can render an explanatory toast instead of a misleading retry.
+  forbidden: "Sem permissão para gerenciar templates.",
 } as const
 
 const logInputSchema = z.object({
@@ -151,13 +158,19 @@ export async function createTemplateAction(
   const parsed = messageTemplateInputSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
 
-  let agencyId: string | null
+  // H5: messaging writes require owner/admin. RLS is the backstop;
+  // the JS check returns a clean localized "no permission" error
+  // before the repo roundtrip.
+  let agencyId: string
   try {
-    agencyId = await currentAgencyIdOrNull()
-  } catch {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
     return { ok: false, error: STATIC_ERRORS.saveFailed }
   }
-  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
 
   return runAction(
     "createTemplateAction",
@@ -181,13 +194,17 @@ export async function updateTemplateAction(
   const parsed = updateInputSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
 
-  let agencyId: string | null
+  // H5: messaging writes require owner/admin.
+  let agencyId: string
   try {
-    agencyId = await currentAgencyIdOrNull()
-  } catch {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
     return { ok: false, error: STATIC_ERRORS.saveFailed }
   }
-  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
 
   return runAction(
     "updateTemplateAction",
@@ -208,13 +225,17 @@ export async function duplicateTemplateAction(
   const parsed = templateIdSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
 
-  let agencyId: string | null
+  // H5: messaging writes require owner/admin.
+  let agencyId: string
   try {
-    agencyId = await currentAgencyIdOrNull()
-  } catch {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
     return { ok: false, error: STATIC_ERRORS.saveFailed }
   }
-  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
 
   return runAction(
     "duplicateTemplateAction",
@@ -233,13 +254,17 @@ export async function setTemplateActiveAction(
   const parsed = toggleSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
 
-  let agencyId: string | null
+  // H5: messaging writes require owner/admin.
+  let agencyId: string
   try {
-    agencyId = await currentAgencyIdOrNull()
-  } catch {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
     return { ok: false, error: STATIC_ERRORS.saveFailed }
   }
-  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
 
   return runAction(
     "setTemplateActiveAction",
@@ -258,13 +283,17 @@ export async function deleteTemplateAction(
   const parsed = templateIdSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: STATIC_ERRORS.invalidInput }
 
-  let agencyId: string | null
+  // H5: messaging writes require owner/admin.
+  let agencyId: string
   try {
-    agencyId = await currentAgencyIdOrNull()
-  } catch {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
     return { ok: false, error: STATIC_ERRORS.deleteFailed }
   }
-  if (!agencyId) return { ok: false, error: STATIC_ERRORS.unauthenticated }
 
   return runAction(
     "deleteTemplateAction",

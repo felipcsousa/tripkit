@@ -3,7 +3,7 @@ import type * as PaymentsServer from "@/domains/payments/server"
 
 const {
   createClientMock,
-  getCurrentUserIdMock,
+  requireAgencyContextMock,
   invalidateCustomerAffectedPathsMock,
   AgencyRoleErrorMock,
   emitBulkMetricMock,
@@ -17,7 +17,7 @@ const {
   }
   return {
     createClientMock: vi.fn(),
-    getCurrentUserIdMock: vi.fn(),
+    requireAgencyContextMock: vi.fn(),
     invalidateCustomerAffectedPathsMock: vi.fn(),
     AgencyRoleErrorMock: AgencyRoleErrorMockLocal,
     emitBulkMetricMock: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/server", () => ({
 }))
 
 vi.mock("@/domains/_shared/current-agency", () => ({
-  getCurrentUserId: () => getCurrentUserIdMock(),
+  requireAgencyContext: () => requireAgencyContextMock(),
   AgencyRoleError: AgencyRoleErrorMock,
 }))
 
@@ -78,13 +78,17 @@ function setupSupabaseMock() {
 describe("bulkUpdateSubmissionStatusAction (regression: validate inputs, no raw throws)", () => {
   beforeEach(() => {
     createClientMock.mockReset()
-    getCurrentUserIdMock.mockReset()
+    requireAgencyContextMock.mockReset()
     invalidateCustomerAffectedPathsMock.mockReset()
     emitBulkMetricMock.mockReset()
     assertNoActivePlansMock.mockReset()
     // Default: no selected submission has an active plan (no-op guard).
     assertNoActivePlansMock.mockResolvedValue(undefined)
-    getCurrentUserIdMock.mockResolvedValue("user-1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "user-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    })
   })
 
   it("rejects an empty submissionIds array with a localized error (and never touches the DB)", async () => {

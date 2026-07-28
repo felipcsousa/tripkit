@@ -1,16 +1,15 @@
 import "server-only"
 import { cache } from "react"
-import type { PublicBranding } from "@/domains/agencies"
 import { selectFormFieldsByTrip, type FormFieldRow } from "../repositories/form-fields"
-import { selectTripGroupPublic, type TripGroupRow } from "../repositories/trip-groups"
+import { selectTripGroupPublic } from "../repositories/trip-groups"
+import type { PublicTripGroupRow } from "../types"
 
-export type PublicTripGroup = TripGroupRow & {
-  agencies: {
-    slug: string
-    name: string
-    public_branding: PublicBranding | Record<string, never> | null
-  }
-}
+/**
+ * H1: the public trip row the anonymous form route is allowed to see.
+ * Source of truth is `PublicTripGroupRow` in `../types`; this alias
+ * exists so client components only need to import from one place.
+ */
+export type PublicTripGroup = PublicTripGroupRow
 
 /**
  * Wrapped in `react.cache()` so layout + page on the same request share

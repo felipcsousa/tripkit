@@ -10,8 +10,9 @@ import {
 } from "@/domains/_shared/action-result"
 import { runAction } from "@/domains/_shared/run-action"
 import {
-  getCurrentAgencyId,
+  requireAgencyContext,
 } from "@/domains/_shared/current-agency"
+import { AgencyRoleError } from "@/domains/_shared/errors"
 import { markInstallmentPaidSchema, type MarkInstallmentPaidInput } from "@/domains/payments/schemas/installment"
 import {
   archivePlanInputSchema,
@@ -73,9 +74,17 @@ export async function payInstallment(
     return { ok: false, error: STATIC_ERRORS.invalid_input }
   }
 
-  const agencyId = await getCurrentAgencyId()
-  if (!agencyId) {
-    return { ok: false, error: STATIC_ERRORS.unauthenticated }
+  // H5: payments mutations require owner/admin. RLS is the backstop;
+  // the JS check returns a clean localized error before the repo.
+  let agencyId: string
+  try {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
+    return { ok: false, error: STATIC_ERRORS.generic }
   }
 
   return runAction(
@@ -105,9 +114,17 @@ export async function archiveActivePaymentPlanForSubmissionAction(input: {
     return { ok: false, error: STATIC_ERRORS.invalid_input }
   }
 
-  const agencyId = await getCurrentAgencyId()
-  if (!agencyId) {
-    return { ok: false, error: STATIC_ERRORS.unauthenticated }
+  // H5: payments mutations require owner/admin. RLS is the backstop;
+  // the JS check returns a clean localized error before the repo.
+  let agencyId: string
+  try {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
+    return { ok: false, error: STATIC_ERRORS.generic }
   }
 
   return runAction(
@@ -166,9 +183,17 @@ export async function createPaymentPlanForSubmissionAction(
     return { ok: false, error: STATIC_ERRORS.invalid_input }
   }
 
-  const agencyId = await getCurrentAgencyId()
-  if (!agencyId) {
-    return { ok: false, error: STATIC_ERRORS.unauthenticated }
+  // H5: payments mutations require owner/admin. RLS is the backstop;
+  // the JS check returns a clean localized error before the repo.
+  let agencyId: string
+  try {
+    const ctx = await requireAgencyContext(STATIC_ERRORS.forbidden)
+    agencyId = ctx.agencyId
+  } catch (err) {
+    if (err instanceof AgencyRoleError) {
+      return { ok: false, error: STATIC_ERRORS.forbidden }
+    }
+    return { ok: false, error: STATIC_ERRORS.generic }
   }
 
   return runAction(

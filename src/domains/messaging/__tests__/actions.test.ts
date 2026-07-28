@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/telemetry", () => ({ trackEvent: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+const requireAgencyContextMock = vi.fn()
 vi.mock("@/domains/_shared/current-agency", async () => {
   const actual = await vi.importActual<typeof import("@/domains/_shared/current-agency")>(
     "@/domains/_shared/current-agency"
@@ -10,6 +11,7 @@ vi.mock("@/domains/_shared/current-agency", async () => {
   return {
     ...actual,
     getCurrentAgencyId: vi.fn(),
+    requireAgencyContext: (...args: unknown[]) => requireAgencyContextMock(...args),
   }
 })
 vi.mock("@/domains/messaging/repositories/message-templates", () => ({
@@ -302,6 +304,11 @@ describe("createTemplateAction", () => {
 
   it("cria template quando input é válido", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(insertTemplate).mockResolvedValue(templateFixture)
 
     const res = await createTemplateAction(validInput)
@@ -315,6 +322,11 @@ describe("createTemplateAction", () => {
 
   it("rejeita input inválido (body com variável desconhecida)", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
 
     const res = await createTemplateAction({
       ...validInput,
@@ -329,16 +341,31 @@ describe("createTemplateAction", () => {
     expect(insertTemplate).not.toHaveBeenCalled()
   })
 
-  it("retorna erro de autenticação quando não há agência", async () => {
+  it("retorna erro sanitizado quando a chamada de autenticação falha (H5)", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue(null)
+    requireAgencyContextMock.mockRejectedValueOnce(
+      new Error("connection terminated"),
+    )
 
     const res = await createTemplateAction(validInput)
 
-    expect(res).toEqual({ ok: false, error: "Você precisa estar logado." })
+    // Unauthenticated/lookup failures fall through to the static
+    // action-localized error. The raw error MUST NOT leak to the client.
+    expect(res).toEqual({
+      ok: false,
+      error:
+        "Não foi possível salvar o template. Tente novamente em alguns instantes.",
+    })
+    expect(res.error).not.toMatch(/connection|terminated/i)
   })
 
   it("retorna erro sanitizado quando o banco falha", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(insertTemplate).mockRejectedValue(new Error("constraint"))
 
     const res = await createTemplateAction(validInput)
@@ -358,6 +385,11 @@ describe("updateTemplateAction", () => {
 
   it("atualiza template quando input é válido", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(updateTemplate).mockResolvedValue(templateFixture)
 
     const res = await updateTemplateAction({ ...validInput, id: "t1" })
@@ -372,6 +404,11 @@ describe("updateTemplateAction", () => {
 
   it("rejeita input sem id", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
 
     const res = await updateTemplateAction(validInput as never)
 
@@ -381,6 +418,11 @@ describe("updateTemplateAction", () => {
 
   it("retorna erro sanitizado quando o banco falha", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(updateTemplate).mockRejectedValue(new Error("RLS denied"))
 
     const res = await updateTemplateAction({ ...validInput, id: "t1" })
@@ -400,6 +442,11 @@ describe("duplicateTemplateAction", () => {
 
   it("duplica template quando templateId é válido", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(duplicateTemplate).mockResolvedValue(templateFixture)
 
     const res = await duplicateTemplateAction({ templateId: "t1" })
@@ -410,6 +457,11 @@ describe("duplicateTemplateAction", () => {
 
   it("retorna erro sanitizado quando o banco falha", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(duplicateTemplate).mockRejectedValue(new Error("not found"))
 
     const res = await duplicateTemplateAction({ templateId: "t1" })
@@ -429,6 +481,11 @@ describe("setTemplateActiveAction", () => {
 
   it("ativa template (active=true)", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(setTemplateStatus).mockResolvedValue(templateFixture)
 
     const res = await setTemplateActiveAction({ templateId: "t1", active: true })
@@ -439,6 +496,11 @@ describe("setTemplateActiveAction", () => {
 
   it("desativa template (active=false)", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(setTemplateStatus).mockResolvedValue(templateFixture)
 
     await setTemplateActiveAction({ templateId: "t1", active: false })
@@ -448,6 +510,11 @@ describe("setTemplateActiveAction", () => {
 
   it("retorna erro sanitizado quando o banco falha", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(setTemplateStatus).mockRejectedValue(new Error("RLS"))
 
     const res = await setTemplateActiveAction({ templateId: "t1", active: true })
@@ -467,6 +534,11 @@ describe("deleteTemplateAction", () => {
 
   it("exclui template quando templateId é válido", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(deleteTemplate).mockResolvedValue(undefined)
 
     const res = await deleteTemplateAction({ templateId: "t1" })
@@ -477,6 +549,11 @@ describe("deleteTemplateAction", () => {
 
   it("retorna erro sanitizado quando o banco falha", async () => {
     vi.mocked(getCurrentAgencyId).mockResolvedValue("a1")
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: "a1",
+      role: "owner",
+    })
     vi.mocked(deleteTemplate).mockRejectedValue(new Error("permission denied"))
 
     const res = await deleteTemplateAction({ templateId: "t1" })

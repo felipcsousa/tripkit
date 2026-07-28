@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { ZodError } from "zod"
 
 const mocks = vi.hoisted(() => ({
-  getCurrentAgencyId: vi.fn(),
+  requireAgencyContext: vi.fn(),
   createTripGroupDraft: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn((_url: string) => {
@@ -16,7 +16,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}))
 
 vi.mock("@/domains/_shared/current-agency", () => ({
-  getCurrentAgencyId: () => mocks.getCurrentAgencyId(),
+  requireAgencyContext: (msg?: string) => mocks.requireAgencyContext(msg),
+}))
+vi.mock("@/domains/_shared/errors", () => ({
+  AgencyRoleError: class AgencyRoleError extends Error {
+    constructor(message?: string) {
+      super(message ?? "forbidden")
+      this.name = "AgencyRoleError"
+    }
+  },
 }))
 
 vi.mock("@/domains/_shared/actions", () => ({
@@ -46,14 +54,14 @@ function makeFormData(entries: Record<string, string>): FormData {
 
 describe("createTripGroupAction", () => {
   beforeEach(() => {
-    mocks.getCurrentAgencyId.mockReset()
+    mocks.requireAgencyContext.mockReset()
     mocks.createTripGroupDraft.mockReset()
     mocks.revalidatePath.mockReset()
     mocks.redirect.mockReset()
   })
 
   it("calls logoutWithReason and throws redirect when the user has no agency", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue(null)
+    mocks.requireAgencyContext.mockRejectedValue(new Error("unauthenticated"))
 
     const fd = makeFormData({
       name: "Europa 2026",
@@ -73,7 +81,7 @@ describe("createTripGroupAction", () => {
   })
 
   it("creates the trip and redirects when the user has an agency", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockResolvedValue({ id: "trip-1" })
 
     const fd = makeFormData({
@@ -96,7 +104,7 @@ describe("createTripGroupAction", () => {
   })
 
   it("parses BRL-formatted price from a single text input (no hidden input needed)", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockResolvedValue({ id: "trip-2" })
 
     const fd = makeFormData({
@@ -115,7 +123,7 @@ describe("createTripGroupAction", () => {
   })
 
   it("returns error when price is empty or zero (preserves user-typed values)", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockRejectedValue(
       new ZodError([{ path: ["pricePerPersonCents"], message: "Informe um valor por pessoa maior que zero.", code: "too_small", origin: "number", minimum: 1, inclusive: true } as never])
     )
@@ -141,7 +149,7 @@ describe("createTripGroupAction", () => {
   })
 
   it("preserves form values and returns validation error when schema fails", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockRejectedValue(
       new ZodError([{ path: ["name"], message: "Informe um nome com pelo menos 2 caracteres.", code: "too_small", origin: "string", minimum: 2, inclusive: true } as never])
     )
@@ -174,7 +182,7 @@ describe("createTripGroupAction", () => {
   })
 
   it("returns slug_collision error without values when name collides repeatedly", async () => {
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockRejectedValue(new Error("slug_collision"))
 
     const fd = makeFormData({
@@ -196,7 +204,7 @@ describe("createTripGroupAction", () => {
 
   it("returns generic error with values and logs server-side for unexpected errors", async () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
+    mocks.requireAgencyContext.mockResolvedValue({ agencyId: "agency-1", userId: "u1", role: "owner" })
     mocks.createTripGroupDraft.mockRejectedValue(new Error("connection timeout"))
 
     const fd = makeFormData({

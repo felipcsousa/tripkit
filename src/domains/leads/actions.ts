@@ -6,9 +6,9 @@ import { emitBulkMetric } from "@/domains/leads/metrics"
 import { ZodError } from "zod"
 import { createClient } from "@/integrations/supabase/server"
 import {
-  getCurrentUserId,
   requireAgencyContext,
 } from "@/domains/_shared/current-agency"
+import { checkRateLimit } from "@/domains/_shared/rate-limit"
 import { AgencyRoleError } from "@/domains/_shared/errors"
 import {
   GENERIC_ACTION_ERROR,
@@ -77,6 +77,7 @@ const ERRORS = {
   TRAVELER_MISMATCH: "Traveler não encontrado ou não pertence à sua agência.",
   INVALID_PAYLOAD: "Verifique os campos e tente novamente.",
   SUBMIT_FAILED: "Não foi possível enviar. Tente novamente em instantes.",
+  RATE_LIMITED: "Muitas tentativas. Tente novamente em alguns instantes.",
   INVALID_TRANSITION: "Dados inválidos para a transição.",
   INVALID_PAYMENT_PLAN: "Revise os dados do plano e tente novamente.",
   UPDATE_STATUS_FAILED: "Não foi possível atualizar o status.",
@@ -172,6 +173,17 @@ export async function submitPublicInterestAction(
     const parsed = publicSubmissionPayloadSchema.safeParse(payload)
     if (!parsed.success) {
       return { error: ERRORS.INVALID_PAYLOAD }
+    }
+
+    // H8 fail-closed rate limit. Keyed on the submitter's email +
+    // agency slug so a flood against one form does not bleed into
+    // another form on the same install.
+    const rl = await checkRateLimit({
+      preset: "public_form",
+      key: `${agencySlug}:${parsed.data.fixed.email.toLowerCase()}`,
+    })
+    if (!rl.allowed) {
+      return { error: ERRORS.RATE_LIMITED }
     }
 
     const supabase = await createClient()
@@ -420,7 +432,40 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: ERRORS.INVALID_TRANSITION }
     }
 
-    const userId = await getCurrentUserId()
+    // H5/H6: status transitions are owner/admin only AND must match the
+    // submission's trip_group agency. The membership check is enforced
+    // by requireAgencyContext; the cross-agency check below uses
+    // selectSubmissionContext to compare trip_groups.agency_id with
+    // ctx.agencyId BEFORE the RPC and BEFORE any revenue-exit prep
+    // (which would otherwise leak plan-level info on a foreign
+    // submission).
+    let userId: string
+    let agencyId: string
+    try {
+      const ctx = await requireAgencyContext(ERRORS.FORBIDDEN)
+      userId = ctx.userId
+      agencyId = ctx.agencyId
+    } catch (err) {
+      if (err instanceof AgencyRoleError) {
+        return { ok: false as const, error: err.message }
+      }
+      console.error(
+        "updateSubmissionStatusAction",
+        err instanceof Error ? err.message : String(err),
+      )
+      return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+    }
+
+    // H6: cross-agency submission guard. Runs before the revenue-exit
+    // policy so the existence of an active plan on a foreign
+    // submission cannot be probed by an unauthorized caller.
+    const own = await selectSubmissionOwnership(parsed.submissionId, agencyId)
+    if (own.kind !== "ok") {
+      return {
+        ok: false as const,
+        error: mapOwnershipError(own.kind),
+      }
+    }
 
     const revenueExit = await enforceRevenueExitPolicy({
       submissionId: parsed.submissionId,
@@ -506,7 +551,6 @@ export async function updateSubmissionStatusAction(
     return { ok: true as const, data: undefined }
   })
 }
-
 export async function bulkUpdateSubmissionStatusAction(
   submissionIds: string[],
   toStatus: string,
@@ -514,6 +558,25 @@ export async function bulkUpdateSubmissionStatusAction(
   metadata: Record<string, unknown> = {}
 ): Promise<ActionResult> {
   return runActionResult("bulkUpdateSubmissionStatusAction", async () => {
+    // H5/H6: bulk status transitions are owner/admin only. The
+    // single-agency invariant is already enforced below (mixed-agency
+    // selection returns INVALID_BULK_SELECTION), but the membership
+    // check has to land first — without it, a member could probe the
+    // shape of the dataset (count of rows per agency) before the
+    // membership rejection fires.
+    try {
+      await requireAgencyContext(ERRORS.FORBIDDEN)
+    } catch (err) {
+      if (err instanceof AgencyRoleError) {
+        return { ok: false as const, error: err.message }
+      }
+      console.error(
+        "bulkUpdateSubmissionStatusAction",
+        err instanceof Error ? err.message : String(err),
+      )
+      return { ok: false as const, error: ERRORS.BULK_UPDATE_FAILED }
+    }
+
     let parsed
     try {
       parsed = bulkUpdateSubmissionStatusSchema.parse({ tripId, toStatus, submissionIds, metadata })

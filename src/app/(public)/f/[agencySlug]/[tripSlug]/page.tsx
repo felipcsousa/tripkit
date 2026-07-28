@@ -8,6 +8,7 @@ import {
 } from "@/domains/agencies"
 import { PublicInterestForm } from "@/components/trips/public-interest-form"
 import { formatDate } from "@/lib/format"
+import { isSafeImageUrl } from "@/lib/safe-image-url"
 
 export default async function PublicFormPage({ params }: {
   params: Promise<{ agencySlug: string; tripSlug: string }>
@@ -56,7 +57,13 @@ export default async function PublicFormPage({ params }: {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      {trip.cover_image_url ? (
+      {/* Defense in depth: even though the trip-groups schema constrains
+          `cover_image_url` to a URL string, an authenticated tenant
+          operator (or compromise) could still set `javascript:…` or
+          `data:…` and have the public page echo it into a CSS
+          `background-image`. Gate the URL through `isSafeImageUrl` so
+          unsafe protocols render the placeholder instead. */}
+      {trip.cover_image_url && isSafeImageUrl(trip.cover_image_url) ? (
         <div
           className="mb-6 aspect-[2/1] w-full rounded-lg border border-border/50 bg-cover bg-center bg-muted"
           style={{ backgroundImage: `url(${trip.cover_image_url})` }}

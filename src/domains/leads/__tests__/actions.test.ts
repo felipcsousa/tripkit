@@ -39,7 +39,12 @@ vi.mock("@/integrations/supabase/server", () => ({
   createClient: () => Promise.resolve(supabase),
 }))
 vi.mock("@/domains/_shared/current-agency", () => ({
-  getCurrentUserId: () => Promise.resolve("u-1"),
+  requireAgencyContext: () =>
+    Promise.resolve({
+      userId: "u-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    }),
   AgencyRoleError: AgencyRoleErrorMock,
 }))
 vi.mock("server-only", () => ({}))

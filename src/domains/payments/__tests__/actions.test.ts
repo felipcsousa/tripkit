@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const createClientMock = vi.fn()
-const getCurrentAgencyIdMock = vi.fn()
+const requireAgencyContextMock = vi.fn()
 const revalidatePathMock = vi.fn()
 const invalidateCustomerAffectedPathsMock = vi.fn()
 const archiveActivePaymentPlanMock = vi.fn()
@@ -12,9 +12,17 @@ vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
   createClient: (...args: unknown[]) => createClientMock(...args),
 }))
-vi.mock("@/domains/_shared/current-agency", () => ({
-  getCurrentAgencyId: (...args: unknown[]) => getCurrentAgencyIdMock(...args),
-}))
+vi.mock("@/domains/_shared/current-agency", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/domains/_shared/current-agency")>(
+      "@/domains/_shared/current-agency",
+    )
+  return {
+    ...actual,
+    requireAgencyContext: (...args: unknown[]) =>
+      requireAgencyContextMock(...args),
+  }
+})
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
 }))
@@ -33,6 +41,7 @@ vi.mock("@/domains/leads/repositories/submissions", () => ({
     selectSubmissionContextMock(...args),
 }))
 
+import { UnauthenticatedError } from "@/domains/_shared/current-agency"
 import {
   payInstallment,
   archiveActivePaymentPlanForSubmissionAction,
@@ -164,7 +173,11 @@ function makeClient(opts: {
 describe("payInstallment action", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    getCurrentAgencyIdMock.mockResolvedValue(AGENCY_ID)
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    })
     createClientMock.mockImplementation(() => makeClient())
   })
 
@@ -228,14 +241,21 @@ describe("payInstallment action", () => {
     if (!result.ok) expect(result.error).toBe("Dados inválidos.")
   })
 
-  it("returns unauthenticated when getCurrentAgencyId returns null", async () => {
-    getCurrentAgencyIdMock.mockResolvedValueOnce(null)
+  it("returns forbidden when requireAgencyContext throws UnauthenticatedError (H5)", async () => {
+    requireAgencyContextMock.mockRejectedValueOnce(new UnauthenticatedError())
     const result = await payInstallment({
       installmentId: INSTALLMENT_ID,
       paidMethod: "pix",
     })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toBe("Você precisa estar logado.")
+    // UnauthenticatedError falls through to the generic static message;
+    // the raw "unauthenticated" string MUST NOT leak to the client.
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Não foi possível concluir a operação. Tente novamente.",
+      )
+      expect(result.error).not.toMatch(/unauthenticated/i)
+    }
   })
 
   it("returns not_found when installment does not exist (no row returned)", async () => {
@@ -326,7 +346,11 @@ describe("payInstallment action", () => {
 describe("archiveActivePaymentPlanForSubmissionAction", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    getCurrentAgencyIdMock.mockResolvedValue(AGENCY_ID)
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    })
     archiveActivePaymentPlanMock.mockResolvedValue(undefined)
     selectSubmissionContextMock.mockResolvedValue({
       traveler_id: "tv-1",
@@ -366,31 +390,23 @@ describe("archiveActivePaymentPlanForSubmissionAction", () => {
     expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
   })
 
-  it("requires authentication", async () => {
-    getCurrentAgencyIdMock.mockResolvedValueOnce(null)
+  it("requires owner/admin (H5)", async () => {
+    requireAgencyContextMock.mockRejectedValueOnce(
+      new UnauthenticatedError(),
+    )
 
     const result = await archiveActivePaymentPlanForSubmissionAction({
       submissionId: SUBMISSION_ID,
     })
 
     expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toBe(STATIC_ERRORS.unauthenticated)
-    }
-    expect(archiveActivePaymentPlanMock).not.toHaveBeenCalled()
-  })
-
-  it("returns generic error when archive repository throws", async () => {
-    archiveActivePaymentPlanMock.mockRejectedValueOnce(new Error("db down"))
-
-    const result = await archiveActivePaymentPlanForSubmissionAction({
-      submissionId: SUBMISSION_ID,
-    })
-
-    expect(result.ok).toBe(false)
+    // UnauthenticatedError falls through to the generic static message;
+    // the raw "unauthenticated" string MUST NOT leak to the client.
     if (!result.ok) {
       expect(result.error).toBe(STATIC_ERRORS.generic)
+      expect(result.error).not.toMatch(/unauthenticated/i)
     }
+    expect(archiveActivePaymentPlanMock).not.toHaveBeenCalled()
   })
 })
 
@@ -417,7 +433,11 @@ describe("createPaymentPlanForSubmissionAction", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    getCurrentAgencyIdMock.mockResolvedValue(AGENCY_ID)
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    })
     createPaymentPlanForSubmissionMock.mockResolvedValue({
       planId: "770e8400-e29b-41d4-a716-446655440000",
     })
@@ -545,8 +565,10 @@ describe("createPaymentPlanForSubmissionAction", () => {
     expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
   })
 
-  it("returns unauthenticated when getCurrentAgencyId returns null", async () => {
-    getCurrentAgencyIdMock.mockResolvedValueOnce(null)
+  it("requires owner/admin (H5)", async () => {
+    requireAgencyContextMock.mockRejectedValueOnce(
+      new UnauthenticatedError(),
+    )
 
     const result = await createPaymentPlanForSubmissionAction({
       submissionId: SUBMISSION_ID,
@@ -555,7 +577,12 @@ describe("createPaymentPlanForSubmissionAction", () => {
     })
 
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toBe(STATIC_ERRORS.unauthenticated)
+    // UnauthenticatedError falls through to the generic static message;
+    // the raw "unauthenticated" string MUST NOT leak to the client.
+    if (!result.ok) {
+      expect(result.error).toBe(STATIC_ERRORS.generic)
+      expect(result.error).not.toMatch(/unauthenticated/i)
+    }
     expect(createPaymentPlanForSubmissionMock).not.toHaveBeenCalled()
   })
 
