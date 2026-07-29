@@ -3,10 +3,16 @@ import { NextResponse } from "next/server"
 
 const rejectUntrustedOriginMock = vi.fn()
 const updateSessionMock = vi.fn()
+const withSecurityHeadersMock = vi.fn((response: NextResponse) => {
+  response.headers.set("Content-Security-Policy", "default-src 'self'")
+  return response
+})
+
 
 vi.mock("@/integrations/supabase/middleware", () => ({
   rejectUntrustedOrigin: (...args: unknown[]) => rejectUntrustedOriginMock(...args),
   updateSession: (...args: unknown[]) => updateSessionMock(...args),
+  withSecurityHeaders: (...args: [NextResponse]) => withSecurityHeadersMock(...args),
 }))
 
 import { config, proxy } from "../proxy"
@@ -15,6 +21,7 @@ describe("proxy origin authentication", () => {
   beforeEach(() => {
     rejectUntrustedOriginMock.mockReset()
     updateSessionMock.mockReset()
+    withSecurityHeadersMock.mockClear()
   })
 
   it("runs the origin gate for static-origin paths before routing", async () => {
@@ -35,6 +42,8 @@ describe("proxy origin authentication", () => {
     } as never)
 
     expect(response.status).toBe(200)
+    expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'self'")
+    expect(withSecurityHeadersMock).toHaveBeenCalledOnce()
     expect(updateSessionMock).not.toHaveBeenCalled()
   })
 

@@ -1,5 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { rejectUntrustedOrigin, updateSession } from "@/integrations/supabase/middleware"
+import {
+  rejectUntrustedOrigin,
+  updateSession,
+  withSecurityHeaders,
+} from "@/integrations/supabase/middleware"
 
 function isStaticPath(pathname: string): boolean {
   return (
@@ -14,7 +18,9 @@ export async function proxy(request: NextRequest) {
   const originRejection = rejectUntrustedOrigin(request)
   if (originRejection) return originRejection
 
-  if (isStaticPath(request.nextUrl.pathname)) return NextResponse.next()
+  if (isStaticPath(request.nextUrl.pathname)) {
+    return withSecurityHeaders(NextResponse.next())
+  }
 
   return await updateSession(request)
 }

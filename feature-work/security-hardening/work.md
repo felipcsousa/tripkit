@@ -103,3 +103,11 @@
   trigger Supabase session refresh or login redirects.
 - Verification: targeted proxy/origin/middleware suite (18 tests) and
   typecheck green.
+
+## Static response headers
+
+- Accepted static-origin responses now receive the same security headers as
+  dynamic middleware responses.
+- Verification after the final proxy change: lint has 0 errors and 28
+  pre-existing warnings; 302 test files / 2685 tests and production build
+  green.
