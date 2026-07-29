@@ -73,3 +73,12 @@
 - Full verification after this follow-up: `npm run test` — 300 files / 2679
   tests green; `npm run typecheck` green; `npm run lint` zero errors (28
   existing warnings).
+
+## Supabase API-key migration
+
+- Replaced active `SUPABASE_SERVICE_ROLE_KEY` references with
+  `SUPABASE_SECRET_KEY`; Guara must receive a new `sb_secret_...` key.
+- Publishable browser configuration remains
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`.
+- Verification: `npm run test` (300 files / 2679 tests), typecheck, and
+  production build passed after the rename.

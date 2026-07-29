@@ -14,11 +14,11 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 // Require the service role explicitly. Falling back to the publishable key
 // would silently turn this script into a RLS-only check, which is not its
 // purpose.
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+const supabaseKey = process.env.SUPABASE_SECRET_KEY
 
 if (!supabaseUrl || !supabaseKey) {
   console.error(
-    "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Set both in env."
+    "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY. Set both in env."
   )
   process.exit(1)
 }

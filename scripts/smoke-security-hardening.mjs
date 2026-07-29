@@ -17,7 +17,7 @@
  *   SMOKE_ENV=staging \
  *   NEXT_PUBLIC_SUPABASE_URL=... \
  *   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... \
- *   SUPABASE_SERVICE_ROLE_KEY=... \
+ *   SUPABASE_SECRET_KEY=... \
  *   node scripts/smoke-security-hardening.mjs
  */
 
@@ -37,11 +37,11 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const publishable =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+const serviceKey = process.env.SUPABASE_SECRET_KEY
 
 if (!url || !publishable || !serviceKey) {
   console.error(
-    "Missing NEXT_PUBLIC_SUPABASE_URL, publishable/anon key, or SUPABASE_SERVICE_ROLE_KEY.",
+    "Missing NEXT_PUBLIC_SUPABASE_URL, publishable/anon key, or SUPABASE_SECRET_KEY.",
   )
   process.exit(1)
 }
