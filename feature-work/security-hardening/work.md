@@ -111,3 +111,10 @@
 - Verification after the final proxy change: lint has 0 errors and 28
   pre-existing warnings; 302 test files / 2685 tests and production build
   green.
+
+## Public metadata coverage
+
+- Kept the origin gate on every request while exempting all `/_next/` paths,
+  public asset extensions, and Next metadata routes from session refresh.
+- Verification: lint has 0 errors and 28 pre-existing warnings; 302 test files
+  / 2690 tests and production build green.

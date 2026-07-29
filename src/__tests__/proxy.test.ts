@@ -47,6 +47,20 @@ describe("proxy origin authentication", () => {
     expect(updateSessionMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    "/_next/flight-data",
+    "/fonts/manrope.woff2",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/manifest.webmanifest",
+  ])("does not send accepted %s through session refresh", async (pathname) => {
+    rejectUntrustedOriginMock.mockReturnValue(null)
+
+    await proxy({ nextUrl: new URL(`https://www.sherdb.com${pathname}`) } as never)
+
+    expect(updateSessionMock).not.toHaveBeenCalled()
+  })
+
   it("applies the proxy to every path so static assets cannot bypass the gate", () => {
     expect(config.matcher).toEqual(["/:path*"])
   })

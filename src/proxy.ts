@@ -5,12 +5,18 @@ import {
   withSecurityHeaders,
 } from "@/integrations/supabase/middleware"
 
+const STATIC_METADATA_PATHS = new Set([
+  "/favicon.ico",
+  "/manifest.webmanifest",
+  "/robots.txt",
+  "/sitemap.xml",
+])
+
 function isStaticPath(pathname: string): boolean {
   return (
-    pathname.startsWith("/_next/static") ||
-    pathname.startsWith("/_next/image") ||
-    pathname === "/favicon.ico" ||
-    /\.(?:svg|png|jpg|jpeg|gif|webp)$/.test(pathname)
+    pathname.startsWith("/_next/") ||
+    STATIC_METADATA_PATHS.has(pathname) ||
+    /\.(?:avif|css|eot|gif|ico|jpe?g|map|mjs|otf|png|svg|ttf|webp|woff2?)$/.test(pathname)
   )
 }
 
