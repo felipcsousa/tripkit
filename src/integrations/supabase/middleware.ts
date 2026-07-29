@@ -2,6 +2,31 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { env } from "@/lib/env"
 
+const CF_ORIGIN_SECRET = process.env.CF_ORIGIN_SECRET
+const IS_PRODUCTION = process.env.NODE_ENV === "production"
+const CF_ORIGIN_SECRET_HEADER = "x-origin-verify"
+
+function constantTimeEqual(actual: string, expected: string): boolean {
+  const maxLength = Math.max(actual.length, expected.length)
+  let difference = actual.length ^ expected.length
+
+  for (let index = 0; index < maxLength; index += 1) {
+    const actualCode = index < actual.length ? actual.charCodeAt(index) : 0
+    const expectedCode = index < expected.length ? expected.charCodeAt(index) : 0
+    difference |= actualCode ^ expectedCode
+  }
+
+  return difference === 0
+}
+
+function hasTrustedOrigin(request: NextRequest): boolean {
+  if (!IS_PRODUCTION) return true
+  if (!CF_ORIGIN_SECRET) return false
+
+  const providedSecret = request.headers.get(CF_ORIGIN_SECRET_HEADER)
+  return providedSecret !== null && constantTimeEqual(providedSecret, CF_ORIGIN_SECRET)
+}
+
 /**
  * Centralized security headers. Ordered, documented, and resolved at
  * request time so per-request env (e.g. CSP_EXTRA_ORIGINS) works without
@@ -157,6 +182,10 @@ function redirectPreservingCookies(
  * intentionally thin so each concern can be unit-tested in isolation.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  if (!hasTrustedOrigin(request)) {
+    return withSecurityHeaders(new NextResponse(null, { status: 403 }))
+  }
+
   const { pathname } = request.nextUrl
 
   if (isPublicPath(pathname)) {

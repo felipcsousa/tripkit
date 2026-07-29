@@ -82,3 +82,15 @@
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`.
 - Verification: `npm run test` (300 files / 2679 tests), typecheck, and
   production build passed after the rename.
+
+## Cloudflare origin authentication
+
+- Guara Shield is observability-only; current public docs expose no ingress
+  firewall, source-IP allowlist, or request-time WAF configuration.
+- Guara supports CNAME subdomains only. Production is `www.sherdb.com`;
+  Cloudflare redirects `sherdb.com` to that canonical host.
+- Added a production-only `CF_ORIGIN_SECRET` gate. Cloudflare must **set**
+  (overwrite, never add) `X-Origin-Verify` on every request. Missing or
+  non-matching values receive `403` before auth or route handling.
+- Verification: 301 test files / 2682 tests, typecheck, and production build
+  green.
