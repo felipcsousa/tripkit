@@ -49,7 +49,7 @@ describe("proxy origin authentication", () => {
 
   it.each([
     "/_next/flight-data",
-    "/fonts/manrope.woff2",
+    "/file.svg",
     "/robots.txt",
     "/sitemap.xml",
     "/manifest.webmanifest",
@@ -59,6 +59,15 @@ describe("proxy origin authentication", () => {
     await proxy({ nextUrl: new URL(`https://www.sherdb.com${pathname}`) } as never)
 
     expect(updateSessionMock).not.toHaveBeenCalled()
+  })
+
+  it("does not treat an application route as static based on its suffix", async () => {
+    rejectUntrustedOriginMock.mockReturnValue(null)
+    updateSessionMock.mockResolvedValue(new NextResponse(null, { status: 200 }))
+
+    await proxy({ nextUrl: new URL("https://www.sherdb.com/trips/report.svg") } as never)
+
+    expect(updateSessionMock).toHaveBeenCalledOnce()
   })
 
   it("applies the proxy to every path so static assets cannot bypass the gate", () => {

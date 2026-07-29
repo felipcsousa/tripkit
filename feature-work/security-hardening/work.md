@@ -118,3 +118,12 @@
   public asset extensions, and Next metadata routes from session refresh.
 - Verification: lint has 0 errors and 28 pre-existing warnings; 302 test files
   / 2690 tests and production build green.
+
+## Static-path authorization boundary
+
+- Replaced extension-based bypassing with an explicit allowlist of existing
+  public files, Next metadata endpoints, and the `/_next/` namespace.
+- A route merely ending in an asset-like extension remains behind the session
+  guard.
+- Verification: lint has 0 errors and 28 pre-existing warnings; 302 test files
+  / 2691 tests and production build green.

@@ -5,19 +5,20 @@ import {
   withSecurityHeaders,
 } from "@/integrations/supabase/middleware"
 
-const STATIC_METADATA_PATHS = new Set([
+const STATIC_PATHS = new Set([
   "/favicon.ico",
+  "/file.svg",
+  "/globe.svg",
   "/manifest.webmanifest",
+  "/next.svg",
   "/robots.txt",
   "/sitemap.xml",
+  "/vercel.svg",
+  "/window.svg",
 ])
 
 function isStaticPath(pathname: string): boolean {
-  return (
-    pathname.startsWith("/_next/") ||
-    STATIC_METADATA_PATHS.has(pathname) ||
-    /\.(?:avif|css|eot|gif|ico|jpe?g|map|mjs|otf|png|svg|ttf|webp|woff2?)$/.test(pathname)
-  )
+  return pathname.startsWith("/_next/") || STATIC_PATHS.has(pathname)
 }
 
 export async function proxy(request: NextRequest) {
