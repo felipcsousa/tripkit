@@ -27,6 +27,11 @@ function hasTrustedOrigin(request: NextRequest): boolean {
   return providedSecret !== null && constantTimeEqual(providedSecret, CF_ORIGIN_SECRET)
 }
 
+export function rejectUntrustedOrigin(request: NextRequest): NextResponse | null {
+  if (hasTrustedOrigin(request)) return null
+  return withSecurityHeaders(new NextResponse(null, { status: 403 }))
+}
+
 /**
  * Centralized security headers. Ordered, documented, and resolved at
  * request time so per-request env (e.g. CSP_EXTRA_ORIGINS) works without
@@ -182,9 +187,8 @@ function redirectPreservingCookies(
  * intentionally thin so each concern can be unit-tested in isolation.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
-  if (!hasTrustedOrigin(request)) {
-    return withSecurityHeaders(new NextResponse(null, { status: 403 }))
-  }
+  const originRejection = rejectUntrustedOrigin(request)
+  if (originRejection) return originRejection
 
   const { pathname } = request.nextUrl
 

@@ -9,14 +9,13 @@ import { headers } from "next/headers"
  * No Redis/Upstash.
  *
  * App contract (AGENTS.md fail-closed):
- * - Production requests WITHOUT proof they came through Cloudflare
- *   (`CF-Ray` header) are DENIED. That means direct origin access
- *   (bypassing CF) cannot hit login/signup/public submit.
- * - Production requests WITH `CF-Ray` get a second in-process limit
- *   (per instance). Edge rules are still the primary shared control;
- *   ops MUST lock the Guara origin to Cloudflare IP ranges so
- *   `CF-Ray` / `CF-Connecting-IP` cannot be spoofed.
- * - Development/test: in-memory only (no CF required).
+ * - The global proxy gate authenticates production traffic from Cloudflare
+ *   with `X-Origin-Verify` before this module runs.
+ * - Accepted production requests without `CF-Ray` are still DENIED here:
+ *   the shared Cloudflare rate-limit control was bypassed or is misconfigured.
+ * - `CF-Ray` / `CF-Connecting-IP` are trusted only after the origin gate,
+ *   and receive a second in-process limit (per instance).
+ * - Development/test: in-memory only (no Cloudflare required).
  *
  * public_form also buckets by CF-Connecting-IP when CF-Ray is present
  * (bots rotating emails). Never trust raw X-Forwarded-For alone.
@@ -150,10 +149,9 @@ export async function checkRateLimit(
   const now = (options.now ?? Date.now)()
   const cf = await readCfHeaders(options)
 
-  // Production: refuse traffic that did not arrive via Cloudflare.
-  // This is the fail-closed gate when the shared edge service is bypassed
-  // (direct origin hit). Ops must lock origin to CF IP ranges so CF-Ray
-  // cannot be forged by the public internet.
+  // The proxy has already authenticated production traffic from Cloudflare.
+  // Refuse a request that lacks CF-Ray anyway: it did not traverse the
+  // Cloudflare rate-limit control or that control is misconfigured.
   if (isProduction(options) && !options.backend && !cf.cfRay) {
     return { allowed: false, retryAfterMs: preset.windowMs }
   }

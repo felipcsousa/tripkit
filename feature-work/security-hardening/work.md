@@ -94,3 +94,12 @@
   non-matching values receive `403` before auth or route handling.
 - Verification: 301 test files / 2682 tests, typecheck, and production build
   green.
+
+## Static-origin coverage
+
+- Moved origin authentication to the top-level Next proxy and expanded its
+  matcher to every path, preventing direct static-origin bandwidth bypass.
+- After authentication, the former static paths return immediately and do not
+  trigger Supabase session refresh or login redirects.
+- Verification: targeted proxy/origin/middleware suite (18 tests) and
+  typecheck green.
