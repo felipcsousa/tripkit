@@ -7,11 +7,11 @@
 -- C2  submit_public_interest: never overwrite traveler name/phone on conflict
 -- H7  Bounds on notes/custom inside the public RPC; force party_size = 1
 -- C3  payment_plans INSERT/UPDATE require owned submission_id
-- H3  Block direct trip_submissions.status UPDATE via column privileges:
--     REVOKE UPDATE on the table from authenticated/anon, then GRANT UPDATE
--     only on non-status columns the app legitimately patches. SECURITY DEFINER
--     RPCs run as owner and keep full rights to set status. No session_user
--     trigger (broken under PostgREST authenticator → SET ROLE authenticated).
+-- H3  Block direct trip_submissions.status UPDATE via column privileges:
+--     REVOKE UPDATE on the table from authenticated/anon, then GRANT UPDATE
+--     only on non-status columns the app legitimately patches. SECURITY DEFINER
+--     RPCs run as owner and keep full rights to set status. No session_user
+--     trigger (broken under PostgREST authenticator → SET ROLE authenticated).
 --
 -- H2 is intentionally NOT addressed
 --   (see docs/audits/2026-07-27-security-audit-h2-correction.md).
