@@ -74,6 +74,7 @@ System-wide ADRs: `docs/adr/` (README placeholder — no accepted ADRs yet).
 - `docs/archive/payment-collection-flow/` — PR #70
 - `docs/archive/whatsapp-custom-templates/` — PR #90
 - `docs/archive/customer-next-action-loop/` — PR #93
+- `docs/archive/security-hardening/` — security hardening release (2026-07-30)
 
 ### Design specs archive
 
