@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getAllBlogPosts } from "@/domains/blog";
 
-const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://tripkit.com.br";
+const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://sherdb.com.br";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllBlogPosts();

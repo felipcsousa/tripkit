@@ -29,7 +29,7 @@ describe("Toaster design-token wiring", () => {
     expect(sonnerMock.Toaster).toHaveBeenCalledTimes(1)
   })
 
-  it("does NOT pass richColors (we map colors to TripKit tokens ourselves)", () => {
+  it("does NOT pass richColors (we map colors to Sherdb tokens ourselves)", () => {
     render(<Toaster />)
     const props = calls()
     expect(props.richColors).toBeFalsy()
@@ -50,7 +50,7 @@ describe("Toaster design-token wiring", () => {
     expect(calls().position).toBe("top-right")
   })
 
-  it("maps success, error, warning, and info classNames to TripKit tokens", () => {
+  it("maps success, error, warning, and info classNames to Sherdb tokens", () => {
     render(<Toaster />)
     const props = calls() as {
       toastOptions?: {

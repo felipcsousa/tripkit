@@ -39,7 +39,7 @@ export function MarketingFooter({
               Entrar
             </Link>
           </nav>
-          <p className="text-xs">© {year} TripKit</p>
+          <p className="text-xs">© {year} Sherdb</p>
         </div>
       </div>
     </footer>

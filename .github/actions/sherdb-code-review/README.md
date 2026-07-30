@@ -1,10 +1,10 @@
-# TripKit Code Review
+# Sherdb Code Review
 
-In-house fork of [`tarmojussila/minimax-code-review`](https://github.com/tarmojussila/minimax-code-review) `@v0.4.0`, vendored as a composite GitHub Action under `.github/actions/tripkit-code-review/`.
+In-house fork of [`tarmojussila/minimax-code-review`](https://github.com/tarmojussila/minimax-code-review) `@v0.4.0`, vendored as a composite GitHub Action under `.github/actions/sherdb-code-review/`.
 
 ## Why this fork exists
 
-The upstream action hardcodes a 5-minute HTTP timeout (`REQUEST_TIMEOUT_MS = 300_000`) that cannot be configured via inputs. PRs with large diffs (e.g. ~50K input characters with the TripKit system prompt) timed out on the MiniMax M3 model.
+The upstream action hardcodes a 5-minute HTTP timeout (`REQUEST_TIMEOUT_MS = 300_000`) that cannot be configured via inputs. PRs with large diffs (e.g. ~50K input characters with the Sherdb system prompt) timed out on the MiniMax M3 model.
 
 The fork makes that timeout configurable via the `REQUEST_TIMEOUT_MS` input, defaulting to **900000 ms (15 min)** — 3× the upstream default. It also adds retry-with-backoff, an external system-prompt file, configurable chunk + META prompt templates, input validation, and a test suite.
 
@@ -12,7 +12,7 @@ The fork makes that timeout configurable via the `REQUEST_TIMEOUT_MS` input, def
 
 | File | Change |
 |---|---|
-| `action.yml` | Added inputs: `MINIMAX_API_URL`, `MINIMAX_SYSTEM_PROMPT_FILE`, `MINIMAX_CHUNK_PROMPT`, `MINIMAX_META_PROMPT`, `REQUEST_TIMEOUT_MS`, `RETRY_ATTEMPTS`, `RETRY_BACKOFF_MS`. Renamed to `"TripKit Code Review"`. |
+| `action.yml` | Added inputs: `MINIMAX_API_URL`, `MINIMAX_SYSTEM_PROMPT_FILE`, `MINIMAX_CHUNK_PROMPT`, `MINIMAX_META_PROMPT`, `REQUEST_TIMEOUT_MS`, `RETRY_ATTEMPTS`, `RETRY_BACKOFF_MS`. Renamed to `"Sherdb Code Review"`. |
 | `src/index.js` | Replaced hardcoded `REQUEST_TIMEOUT_MS` with input-driven. Reads `MINIMAX_SYSTEM_PROMPT` from a file when `MINIMAX_SYSTEM_PROMPT_FILE` is set. Added `RETRY_ATTEMPTS` / `RETRY_BACKOFF_MS` (linear backoff). Validates numeric inputs and warns on suspicious values (`MAX_DIFF_CHARS=0`, low `REQUEST_TIMEOUT_MS`, tiny `CHUNK_SIZE_CHARS`). Skips META merge when all chunk reviews are byte-identical. |
 | `src/lib.js` | New: pure utility functions (`matchesPattern`, `filterFiles`, `buildDiff`, `splitIntoChunks`, `buildChunkPrompt`, `buildMetaPrompt`, `stripThinkBlock`, `sanitizeErrorBody`, `parsePositiveInt`). Re-exports chunk + META prompt templates as configurable strings with `{context}`, `{diff}`, `{N}`, `{reviews}` placeholders. |
 | `src/api.js` | New: `callMiniMax` with retry-on-transient, AbortController timeout, sanitized error bodies, size and JSON-parse guards. Exports `getChangedFiles`. |
@@ -93,22 +93,22 @@ This prevents leaking credentials or internal endpoints into GitHub Actions logs
 
 ## System prompt conventions
 
-The system prompt is the most important input — it defines the review philosophy. The TripKit workflow loads it from `.github/prompts/code-review.md` (a dedicated file, not inlined in YAML) so the prompt can be iterated on without touching the workflow file.
+The system prompt is the most important input — it defines the review philosophy. The Sherdb workflow loads it from `.github/prompts/code-review.md` (a dedicated file, not inlined in YAML) so the prompt can be iterated on without touching the workflow file.
 
-The current TripKit prompt combines two lenses:
+The current Sherdb prompt combines two lenses:
 1. **Thermo-nuclear code quality** — structural simplification, abstraction quality, file-size discipline.
-2. **TripKit product/security** — security, multi-tenancy, domain correctness, architecture boundaries, test coverage, UX/a11y.
+2. **Sherdb product/security** — security, multi-tenancy, domain correctness, architecture boundaries, test coverage, UX/a11y.
 
 Both lenses run together. The file is intentionally not embedded in the workflow YAML to keep the diff reviewable and to make prompt iteration a one-file change.
 
 ## Usage
 
-The TripKit workflow lives at `.github/workflows/code-review.yml` and is the canonical reference. Minimal example:
+The Sherdb workflow lives at `.github/workflows/code-review.yml` and is the canonical reference. Minimal example:
 
 ```yaml
 - uses: actions/checkout@v4
-- name: TripKit Code Review
-  uses: ./.github/actions/tripkit-code-review
+- name: Sherdb Code Review
+  uses: ./.github/actions/sherdb-code-review
   with:
     MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
     MINIMAX_MODEL: MiniMax-M3
@@ -118,7 +118,7 @@ The TripKit workflow lives at `.github/workflows/code-review.yml` and is the can
 ## Development
 
 ```bash
-cd .github/actions/tripkit-code-review
+cd .github/actions/sherdb-code-review
 npm install
 npm test          # run Vitest once
 npm run test:watch

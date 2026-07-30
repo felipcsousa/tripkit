@@ -44,7 +44,7 @@ export function PublicFormHeader({ agency }: PublicFormHeaderProps) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground">{name}</p>
           <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
-            Powered by TripKit
+            Powered by Sherdb
           </p>
         </div>
       </div>

@@ -39,14 +39,14 @@ describe("MessagesEditor", () => {
   it("shows domain defaults as placeholders when value is null", () => {
     render(
       <MessagesEditor
-        agencyName="TripKit"
+        agencyName="Sherdb"
         value={emptyValue}
         onChange={() => {}}
       />
     )
     expect(screen.getByLabelText(/mensagem de sucesso/i)).toHaveAttribute(
       "placeholder",
-      "Interesse enviado para TripKit."
+      "Interesse enviado para Sherdb."
     )
     expect(screen.getByLabelText(/inscrições encerradas/i)).toHaveAttribute(
       "placeholder",

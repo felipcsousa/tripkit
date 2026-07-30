@@ -6,7 +6,7 @@ import { getCurrentAgencyId } from "@/domains/_shared/current-agency"
 import { listManageableTemplatesAction } from "@/domains/messaging/actions"
 
 export const metadata: Metadata = {
-  title: "Mensagens · TripKit",
+  title: "Mensagens · Sherdb",
 }
 
 export default async function SettingsMessagesPage() {

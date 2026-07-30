@@ -4,7 +4,7 @@ import {
   MarketingFooter,
 } from "@/components/marketing"
 
-const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://tripkit.com.br"
+const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://sherdb.com.br"
 
 export const metadata: Metadata = {
   metadataBase: new URL(origin),

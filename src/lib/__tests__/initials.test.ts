@@ -4,8 +4,8 @@ import { describe, it, expect } from "vitest"
 import { computeInitials, avatarColor } from "../initials"
 
 describe("computeInitials (regression: dogfood bug #5 — sidebar avatar showed wrong letter)", () => {
-  it("returns 'TT' for 'Tripkit Tester'", () => {
-    expect(computeInitials("Tripkit Tester")).toBe("TT")
+  it("returns 'ST' for 'Sherdb Tester'", () => {
+    expect(computeInitials("Sherdb Tester")).toBe("ST")
   })
 
   it("returns 'JS' for 'Joao Silva'", () => {

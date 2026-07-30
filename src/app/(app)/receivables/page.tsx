@@ -37,7 +37,7 @@ import { hasReceivablesWork } from "./_components/receivables-work-state"
 import { TravelerFilterChip } from "./_components/traveler-filter-chip"
 
 export const metadata: Metadata = {
-  title: "Recebíveis · TripKit",
+  title: "Recebíveis · Sherdb",
 }
 
 const monthNameFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long" })

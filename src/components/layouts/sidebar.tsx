@@ -50,12 +50,12 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
       <Link
         href="/dashboard"
         className="flex h-[72px] items-center gap-2.5 px-6"
-        aria-label="TripKit — ir para o dashboard"
+        aria-label="Sherdb — ir para o dashboard"
       >
         <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <span className="text-[13px] font-bold leading-none">T</span>
         </div>
-        <span className="text-[15px] font-semibold tracking-tight text-foreground">TripKit</span>
+        <span className="text-[15px] font-semibold tracking-tight text-foreground">Sherdb</span>
       </Link>
 
       <nav className="flex-1 space-y-0.5 p-3">
@@ -96,7 +96,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
                 {userName ?? "Usuário"}
               </span>
               <span className="truncate text-[11px] text-muted-foreground">
-                {agencyName ?? "TripKit"}
+                {agencyName ?? "Sherdb"}
               </span>
             </div>
             <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/60" />
@@ -107,7 +107,7 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
                 <div className="flex flex-col">
                   <span className="text-sm">{userName ?? "Usuário"}</span>
                   <span className="text-[11px] font-normal text-muted-foreground">
-                    {agencyName ?? "TripKit"}
+                    {agencyName ?? "Sherdb"}
                   </span>
                 </div>
               </DropdownMenuLabel>

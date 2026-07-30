@@ -42,7 +42,7 @@ export function isLowContrastPair(fg: string, bg: string): boolean {
  * for a given background hex color, using WCAG relative luminance.
  *
  * Returns white if the background luminance is below 0.5, else off-black.
- * The off-black (#1A1A1A) matches the tripkit warm palette.
+ * The off-black (#1A1A1A) matches the Sherdb warm palette.
  */
 export function computeAccentForeground(bg: string): `#${string}` {
   return relativeLuminance(bg) < 0.5 ? "#FFFFFF" : "#1A1A1A"

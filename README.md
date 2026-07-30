@@ -1,6 +1,6 @@
-# TripKit
+# Sherdb
 
-TripKit is the operational back-office for travel agencies that run group
+Sherdb is the operational back-office for travel agencies that run group
 trips (captando interesse → confirmando → fechando). It centralizes trip
 groups, public interest forms, lead pipeline, and receivables so the
 agency owner can see what is happening across every group from a single
@@ -144,7 +144,7 @@ Coverage thresholds (enforced on `main` by `npm run test:coverage`):
 
 ## Deployment
 
-TripKit is a standard Next.js server app:
+Sherdb is a standard Next.js server app:
 
 - Set `engines.node` to `20.x` to match CI.
 - `npm run build` produces the production bundle; `npm run start` runs

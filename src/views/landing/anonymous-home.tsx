@@ -115,7 +115,7 @@ export function AnonymousHome() {
                     </span>
                   </p>
                   <p className="mt-8 max-w-[48ch] text-base leading-relaxed text-background/65 text-pretty">
-                    TripKit junta formulário, pipeline e cobrança para você
+                    Sherdb junta formulário, pipeline e cobrança para você
                     ver, em menos de 10 segundos, qual grupo pede ação e o que
                     fazer agora.
                   </p>
@@ -330,7 +330,7 @@ export function AnonymousHome() {
                 },
                 {
                   q: "Serve se eu só opero um ou dois grupos por vez?",
-                  a: "Sim. O TripKit é para agência de grupo com vagas limitadas, não para volume de milhares de leads soltos. Um grupo de Maragogi com 20 vagas já justifica a mesa.",
+                  a: "Sim. O Sherdb é para agência de grupo com vagas limitadas, não para volume de milhares de leads soltos. Um grupo de Maragogi com 20 vagas já justifica a mesa.",
                 },
                 {
                   q: "Substitui o WhatsApp?",

@@ -13,7 +13,7 @@ type ColorPickerProps = {
 }
 
 /**
- * Curated palette aligned with the TripKit design system. `#16A34A` has
+ * Curated palette aligned with the Sherdb design system. `#16A34A` has
  * WCAG luma 0.27 — the foreground contrast algorithm returns white text
  * (ratio ~3.28, fails AA small-text). It stays selectable; the parent form
  * surfaces a low-contrast warning when this (or any free-form) pair fails AA.
@@ -22,7 +22,7 @@ const CURATED_SWATCHES: ReadonlyArray<{
   hex: `#${string}`
   name: string
 }> = [
-  { hex: "#FFCC24", name: "Amarelo TripKit" },
+  { hex: "#FFCC24", name: "Amarelo Sherdb" },
   { hex: "#F5B800", name: "Amarelo profundo" },
   { hex: "#16A34A", name: "Verde" },
   { hex: "#B54708", name: "Rust" },

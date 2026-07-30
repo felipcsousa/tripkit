@@ -4,7 +4,7 @@
  * substitute a generic fallback ("U") at the render layer.
  *
  * Rules:
- *   "Tripkit Tester"  → "TT"  (first letter of first + last token)
+ *   "Sherdb Tester"  → "ST"  (first letter of first + last token)
  *   "Madonna"         → "M"   (single token)
  *   "Maria de Fatima" → "MF"  (first + last, ignoring middle)
  *   "  "              → undefined

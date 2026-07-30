@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://tripkit.com.br";
+const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://sherdb.com.br";
 
 export default function robots(): MetadataRoute.Robots {
   return {

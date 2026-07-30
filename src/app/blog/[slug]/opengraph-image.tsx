@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og"
 import { getBlogPostBySlug } from "@/domains/blog"
 
-export const alt = "Artigo no Blog TripKit"
+export const alt = "Artigo no Blog Sherdb"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -17,7 +17,7 @@ interface ImageProps {
 export default async function Image({ params }: ImageProps) {
   const { slug } = await params
   const post = getBlogPostBySlug(slug)
-  const title = post?.title ?? "Blog TripKit"
+  const title = post?.title ?? "Blog Sherdb"
 
   return new ImageResponse(
     (
@@ -60,7 +60,7 @@ export default async function Image({ params }: ImageProps) {
               opacity: 0.9,
             }}
           >
-            TripKit · Blog
+            Sherdb · Blog
           </div>
         </div>
         <div

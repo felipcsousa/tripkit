@@ -14,8 +14,8 @@ describe("computeAccentForeground", () => {
 
   it("returns off-black (#1A1A1A) for light backgrounds", () => {
     expect(computeAccentForeground("#FFFFFF")).toBe("#1A1A1A")
-    expect(computeAccentForeground("#FFCC24")).toBe("#1A1A1A") // tripkit yellow
-    expect(computeAccentForeground("#FCFAF4")).toBe("#1A1A1A") // tripkit bg
+    expect(computeAccentForeground("#FFCC24")).toBe("#1A1A1A") // Sherdb yellow
+    expect(computeAccentForeground("#FCFAF4")).toBe("#1A1A1A") // Sherdb bg
     expect(computeAccentForeground("#4ADE80")).toBe("#1A1A1A") // medium-light green (luma ~0.55)
   })
 

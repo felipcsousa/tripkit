@@ -25,7 +25,7 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "TripKit",
+  title: "Sherdb",
   description: "Organização de grupos de viagem para agências",
 };
 

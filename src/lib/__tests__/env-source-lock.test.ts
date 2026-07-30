@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Source-code regression lock. The TripKit codebase has exactly one
+// Source-code regression lock. The Sherdb codebase has exactly one
 // typed entry point for reading the public Supabase env
 // (`@/lib/env`). Scattered `process.env.NEXT_PUBLIC_SUPABASE_*!`
 // reads in source files mask missing configuration (the `!` is a

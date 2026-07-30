@@ -8,8 +8,8 @@ import {
 
 describe("defaultSuccessMessage", () => {
   it("includes the agency name", () => {
-    expect(defaultSuccessMessage("TripKit Viagens")).toBe(
-      "Interesse enviado para TripKit Viagens."
+    expect(defaultSuccessMessage("Sherdb Viagens")).toBe(
+      "Interesse enviado para Sherdb Viagens."
     )
   })
 

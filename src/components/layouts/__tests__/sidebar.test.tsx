@@ -43,7 +43,7 @@ afterEach(cleanup)
 describe("<Sidebar /> chrome", () => {
   it("uses bg-background (cream) on the aside, not bg-card", () => {
     render(<Sidebar />)
-    const aside = screen.getByLabelText("TripKit — ir para o dashboard").closest("aside")
+    const aside = screen.getByLabelText("Sherdb — ir para o dashboard").closest("aside")
     expect(aside).not.toBeNull()
     expect(aside!.className).toMatch(/\bbg-background\b/)
     expect(aside!.className).not.toMatch(/\bbg-card\b/)
@@ -54,18 +54,18 @@ describe("<Sidebar /> chrome", () => {
     // the sidebar leaks onto mobile. We assert them here too because the
     // G4 sidebar edit touches the same component.
     render(<Sidebar />)
-    const aside = screen.getByLabelText("TripKit — ir para o dashboard").closest("aside")
+    const aside = screen.getByLabelText("Sherdb — ir para o dashboard").closest("aside")
     expect(aside!.className).toMatch(/\bhidden\b/)
     expect(aside!.className).toMatch(/\bmd:flex\b/)
   })
 
   it("keeps the brand mark tile (logo square) without depending on the aside surface", () => {
-    // The TripKit logo tile is a known exception: it carries `bg-primary`
+    // The Sherdb logo tile is a known exception: it carries `bg-primary`
     // (yellow) as the brand mark, not as a CTA. The G4 edit must not
     // regress this — yellow on the logo is a brand affordance, not the
     // Passport Yellow primary CTA.
     render(<Sidebar />)
-    const logoLink = screen.getByLabelText("TripKit — ir para o dashboard")
+    const logoLink = screen.getByLabelText("Sherdb — ir para o dashboard")
     const logoTile = logoLink.querySelector("div")
     expect(logoTile).not.toBeNull()
     expect(logoTile!.className).toMatch(/\bbg-primary\b/)

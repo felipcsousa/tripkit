@@ -35,11 +35,11 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "h2",
-        text: "1. TripKit: Captação e Controle de Recebíveis Sem Fricção",
+        text: "1. Sherdb: Captação e Controle de Recebíveis Sem Fricção",
       },
       {
         type: "p",
-        text: "O TripKit é uma plataforma específica para a operação de viagens em grupo que substitui as planilhas por completo. Ele permite criar um formulário público com a identidade visual da sua agência para captar os dados dos viajantes. À medida que os viajantes preenchem o formulário, eles entram automaticamente em um pipeline de interessados, onde a agência consegue gerenciar o status de cada um e rastrear recebíveis de parcelamentos com relatórios automáticos.",
+        text: "O Sherdb é uma plataforma específica para a operação de viagens em grupo que substitui as planilhas por completo. Ele permite criar um formulário público com a identidade visual da sua agência para captar os dados dos viajantes. À medida que os viajantes preenchem o formulário, eles entram automaticamente em um pipeline de interessados, onde a agência consegue gerenciar o status de cada um e rastrear recebíveis de parcelamentos com relatórios automáticos.",
       },
       {
         type: "h2",
@@ -166,7 +166,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Com o TripKit, agências constroem esses formulários em minutos com interface drag-and-drop. Os dados dos passageiros fluem direto para a plataforma, gerando leads qualificados no pipeline da agência sem retrabalho de copiar e colar.",
+        text: "Com o Sherdb, agências constroem esses formulários em minutos com interface drag-and-drop. Os dados dos passageiros fluem direto para a plataforma, gerando leads qualificados no pipeline da agência sem retrabalho de copiar e colar.",
       },
     ],
   },
@@ -213,7 +213,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "quote",
-        text: "O TripKit simplifica esse processo exibindo painéis financeiros claros para cada grupo de viagem. Com relatórios intuitivos de inadimplência e visualização rápida de parcelas vencidas, a agência consegue monitorar o faturamento com poucos cliques.",
+        text: "O Sherdb simplifica esse processo exibindo painéis financeiros claros para cada grupo de viagem. Com relatórios intuitivos de inadimplência e visualização rápida de parcelas vencidas, a agência consegue monitorar o faturamento com poucos cliques.",
       },
     ],
   },
@@ -249,11 +249,11 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "h2",
-        text: "A Alternativa: Plataforma de Gestão TripKit",
+        text: "A Alternativa: Plataforma de Gestão Sherdb",
       },
       {
         type: "p",
-        text: "Uma plataforma dedicada elimina o trabalho operacional repetitivo. No TripKit, as inscrições feitas pelos viajantes preenchem o painel de leads e de reservas automaticamente. A conciliação de pagamentos é visual e o histórico dos viajantes fica guardado em perfis 360 graus permanentes, gerando economia de tempo operacional de até 15 horas semanais.",
+        text: "Uma plataforma dedicada elimina o trabalho operacional repetitivo. No Sherdb, as inscrições feitas pelos viajantes preenchem o painel de leads e de reservas automaticamente. A conciliação de pagamentos é visual e o histórico dos viajantes fica guardado em perfis 360 graus permanentes, gerando economia de tempo operacional de até 15 horas semanais.",
       },
     ],
   },
@@ -336,7 +336,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Ao adotar uma gestão integrada com o TripKit, a operação da agência roda de forma suave, permitindo que os donos foquem no fechamento de novas parcerias e na expansão do catálogo de destinos.",
+        text: "Ao adotar uma gestão integrada com o Sherdb, a operação da agência roda de forma suave, permitindo que os donos foquem no fechamento de novas parcerias e na expansão do catálogo de destinos.",
       },
     ],
   },
@@ -379,7 +379,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "quote",
-        text: "Adotando o TripKit como centro da sua operação de turismo, a sua agência automatiza o fluxo de captação de clientes até a gestão financeira, poupando até 10 horas semanais por agente de viagens.",
+        text: "Adotando o Sherdb como centro da sua operação de turismo, a sua agência automatiza o fluxo de captação de clientes até a gestão financeira, poupando até 10 horas semanais por agente de viagens.",
       },
     ],
   },
@@ -427,7 +427,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Com o TripKit, você cria fichas de inscrição completas e profissionais que respeitam o design da sua marca, permitindo coletar todos os dados dos viajantes com facilidade, responsabilidade e total segurança da informação.",
+        text: "Com o Sherdb, você cria fichas de inscrição completas e profissionais que respeitam o design da sua marca, permitindo coletar todos os dados dos viajantes com facilidade, responsabilidade e total segurança da informação.",
       },
     ],
   },
@@ -466,7 +466,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "p",
-        text: "No TripKit, você ativa formulários públicos customizados em minutos. Garanta a credibilidade necessária para reter clientes e organize as informações da sua agência de turismo de forma integrada, livre de erros operacionais e planilhas.",
+        text: "No Sherdb, você ativa formulários públicos customizados em minutos. Garanta a credibilidade necessária para reter clientes e organize as informações da sua agência de turismo de forma integrada, livre de erros operacionais e planilhas.",
       },
     ],
   },

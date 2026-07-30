@@ -1,7 +1,7 @@
 {
-  "name": "tripkit-code-review",
+  "name": "sherdb-code-review",
   "version": "0.5.0",
-  "description": "AI-powered code review GitHub Action using MiniMax. TripKit fork with configurable timeout, retry, chunking, prompt templates, and external system-prompt file.",
+  "description": "AI-powered code review GitHub Action using MiniMax. Sherdb fork with configurable timeout, retry, chunking, prompt templates, and external system-prompt file.",
   "main": "src/index.js",
   "scripts": {
     "build": "ncc build src/index.js -o dist --license licenses.txt",

@@ -1,5 +1,5 @@
 ---
-name: TripKit Design System
+name: Sherdb Design System
 description: Editorial-warm back-office for Brazilian travel agencies. Hairline sections, Fraunces display, mono numerics, no card-grid.
 colors:
   passport-yellow: "#FFCC24"
@@ -83,18 +83,18 @@ components:
     padding: "1.25rem 1.5rem"
 ---
 
-# Design System: TripKit
+# Design System: Sherdb
 
 ## 1. Overview
 
 **Creative North Star: "The Traveler's Notebook"**
 
-TripKit is the operations console of a Brazilian travel agency owner —
+Sherdb is the operations console of a Brazilian travel agency owner —
 someone who runs group trips from a desk in their office, juggling leads
 in WhatsApp, deadlines in a spreadsheet, and payments in their head.
 The interface treats them as a professional in motion: warm enough to
 feel human, direct enough to get out of the way, deliberate enough to
-differentiate TripKit from the SaaS-clone cream cards that AI generators
+differentiate Sherdb from the SaaS-clone cream cards that AI generators
 ship by default.
 
 The system reads like a traveler's notebook opened mid-trip — Fraunces
@@ -228,7 +228,7 @@ much voice is noise.
 
 ## 4. Elevation
 
-TripKit uses **tonal layering**, not shadows. Cream recedes, paper
+Sherdb uses **tonal layering**, not shadows. Cream recedes, paper
 advances, warm-muted signals. The only shadow use is reserved for
 floating overlays (menus, popovers) and active/dragging affordances.
 Product UI itself never uses `shadow-*` utilities on cards, panels, or
@@ -383,7 +383,7 @@ If a screen violates one of these, it's wrong, even if it looks fine.
   importance (won leads recede, lost leads carry weight).
 - **Don't** animate layout properties (width, height, padding, margin).
   Transform and opacity only, with exponential easing.
-- **Don't** ship shadcn-default chrome. TripKit is not another SaaS
+- **Don't** ship shadcn-default chrome. Sherdb is not another SaaS
   cream clone. The Fraunces display role, the hairline sections, the
   terracota for problems, the mono for numbers — these are the
   difference. Lose them and the product becomes indistinguishable

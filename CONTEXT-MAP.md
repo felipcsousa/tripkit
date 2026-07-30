@@ -1,6 +1,6 @@
 # Context Map
 
-TripKit uses a multi-context structure. Each domain in `src/domains/` has its own `CONTEXT.md` glossary. This file is the index.
+Sherdb uses a multi-context structure. Each domain in `src/domains/` has its own `CONTEXT.md` glossary. This file is the index.
 
 ## Contexts
 

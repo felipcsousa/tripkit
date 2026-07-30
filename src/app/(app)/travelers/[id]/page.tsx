@@ -10,7 +10,7 @@ interface PageProps {
 }
 
 export const metadata: Metadata = {
-  title: "Cliente · TripKit",
+  title: "Cliente · Sherdb",
 }
 
 export default async function TravelerDetailPage({ params }: PageProps) {

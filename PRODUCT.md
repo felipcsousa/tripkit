@@ -43,7 +43,7 @@ um template.
 
 - **Not shadcn/default SaaS**: rejeitar o look "cards包裹 + side-stripe
   borders + uppercase tracked eyebrows + identical card grids" que virou
-  AI grammar 2024–2026. TripKit não é mais um shadcn clone. A chrome
+  AI grammar 2024–2026. Sherdb não é mais um shadcn clone. A chrome
   editorial e os hairline sections são a diferença.
 - **Not corporate navy-and-gold**: rejeitar formalismo de banco
   tradicional. Agência de viagem é hospitality, não financeiro.

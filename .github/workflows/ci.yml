@@ -107,7 +107,7 @@ jobs:
   # (not on pushes to main, where there is no diff to review). It inherits the
   # pull_request event context, so the composite action works unchanged.
   review:
-    name: TripKit CI Code Review
+    name: Sherdb CI Code Review
     needs: quality
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -115,12 +115,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: MiniMax Code Review
         timeout-minutes: 20
-        uses: ./.github/actions/tripkit-code-review
+        uses: ./.github/actions/sherdb-code-review
         with:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_MODEL: MiniMax-M3
           REQUEST_TIMEOUT_MS: 900000
           MAX_DIFF_CHARS: 25000
-          MINIMAX_REVIEWER_NAME: TripKit CI Code Review
+          MINIMAX_REVIEWER_NAME: Sherdb CI Code Review
           MINIMAX_SYSTEM_PROMPT_FILE: .github/prompts/code-review.md
           EXCLUDE_PATTERNS: '*.lock,package-lock.json,yarn.lock,pnpm-lock.yaml,*.snap,coverage/**,**/*.generated.ts'

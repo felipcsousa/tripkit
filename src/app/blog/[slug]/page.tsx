@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { getBlogPostBySlug, getAllBlogPosts } from "@/domains/blog"
 
-const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://tripkit.com.br"
+const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://sherdb.com.br"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -27,29 +27,29 @@ export async function generateMetadata({
 
   if (!post) {
     return {
-      title: "Artigo Não Encontrado — Blog TripKit",
+      title: "Artigo Não Encontrado — Blog Sherdb",
     }
   }
 
   return {
-    title: `${post.title} — Blog TripKit`,
+      title: `${post.title} — Blog Sherdb`,
     description: post.description,
     alternates: {
       canonical: `/blog/${post.slug}`,
     },
     openGraph: {
-      title: `${post.title} — Blog TripKit`,
+      title: `${post.title} — Blog Sherdb`,
       description: post.description,
       url: `/blog/${post.slug}`,
-      siteName: "TripKit",
+      siteName: "Sherdb",
       locale: "pt_BR",
       type: "article",
       publishedTime: post.publishedAt,
-      authors: ["TripKit"],
+      authors: ["Sherdb"],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${post.title} — Blog TripKit`,
+      title: `${post.title} — Blog Sherdb`,
       description: post.description,
     },
   }
@@ -72,12 +72,12 @@ export default async function BlogPostPage({ params }: PageProps) {
     image: `${origin}/blog/${post.slug}/opengraph-image`,
     author: {
       "@type": "Organization",
-      name: "TripKit",
+      name: "Sherdb",
       url: origin,
     },
     publisher: {
       "@type": "Organization",
-      name: "TripKit",
+      name: "Sherdb",
       logo: {
         "@type": "ImageObject",
         url: `${origin}/favicon.ico`,

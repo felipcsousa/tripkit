@@ -1,4 +1,4 @@
-# TripKit Design Motion Spec
+# Sherdb Design Motion Spec
 
 > Date: 2026-06-26  
 > Context: B2B SaaS for Brazilian travel agents  
@@ -8,11 +8,11 @@
 
 ### Recommended Motion Intensity: 4/10
 
-TripKit should feel alive, guided, and responsive, but never theatrical. The ideal motion amount is **4/10**: restrained micro-motion, clear feedback, modest entrance choreography, and almost no decorative animation.
+Sherdb should feel alive, guided, and responsive, but never theatrical. The ideal motion amount is **4/10**: restrained micro-motion, clear feedback, modest entrance choreography, and almost no decorative animation.
 
-Brazilian travel agents use TripKit as a daily operational tool: checking leads, sharing links, editing forms, following up, and closing sales. Their environment is practical and interruption-heavy. Motion should reduce cognitive load by clarifying what changed, where attention should go, and whether an action succeeded. It should not create a consumer-app feeling, slow down repeated workflows, or make the interface look playful in a context where agents are handling revenue and clients.
+Brazilian travel agents use Sherdb as a daily operational tool: checking leads, sharing links, editing forms, following up, and closing sales. Their environment is practical and interruption-heavy. Motion should reduce cognitive load by clarifying what changed, where attention should go, and whether an action succeeded. It should not create a consumer-app feeling, slow down repeated workflows, or make the interface look playful in a context where agents are handling revenue and clients.
 
-The target feeling is **warm-minimal, confident, and quietly polished**. Think Linear's speed, Notion's calm, Stripe Dashboard's clarity, and Attio/Folk's crisp CRM affordances, translated into TripKit's warm off-white palette, Manrope typography, rounded-xl surfaces, and yellow decision color.
+The target feeling is **warm-minimal, confident, and quietly polished**. Think Linear's speed, Notion's calm, Stripe Dashboard's clarity, and Attio/Folk's crisp CRM affordances, translated into Sherdb's warm off-white palette, Manrope typography, rounded-xl surfaces, and yellow decision color.
 
 ### Motion Principles
 
@@ -43,7 +43,7 @@ The target feeling is **warm-minimal, confident, and quietly polished**. Think L
 | Lead filter changes | List rows fade/slide in, no exit drama | 140-220ms | `ease-out` | Filter/query changes |
 | Empty state appears | Icon fade + 6px y-rise | 240-320ms | `cubic-bezier(0.16, 1, 0.3, 1)` | Empty branch renders |
 
-### Motion DON'Ts for TripKit
+### Motion DON'Ts for Sherdb
 
 | Do not | Why |
 |---|---|
@@ -53,13 +53,13 @@ The target feeling is **warm-minimal, confident, and quietly polished**. Think L
 | Do not add long page transitions between dashboard/trip routes | Navigation must feel instant. Use content reveal, not route theater. |
 | Do not use parallax, floating illustrations, or ambient loops in authenticated UI | They distract from operational work. |
 | Do not use decorative shadows as motion depth | `design.md` reserves shadows for overlays and active/dragging affordances. |
-| Do not make yellow pulse repeatedly | Yellow is TripKit's decision color. Repeated pulses create alarm fatigue. |
+| Do not make yellow pulse repeatedly | Yellow is Sherdb's decision color. Repeated pulses create alarm fatigue. |
 | Do not animate table row reflows with large movement | CRM/list work needs positional stability. |
 | Do not hide content behind delayed choreography | The content must be readable immediately; reveal should be subtle. |
 
 ### Reduced-Motion Strategy
 
-TripKit must treat reduced motion as a first-class accessibility mode, not just a global animation kill switch.
+Sherdb must treat reduced motion as a first-class accessibility mode, not just a global animation kill switch.
 
 Rules:
 
@@ -209,7 +209,7 @@ The Form Builder has the right IA direction: right sidebar categories, dotted ca
 
 **Projected visual state**
 
-This should be TripKit's most tactile screen, but still restrained. It is the product's craft surface: the agent is building the public form travelers will see. The dotted canvas should remain warm and calm; cards should feel physical enough to drag, but not playful.
+This should be Sherdb's most tactile screen, but still restrained. It is the product's craft surface: the agent is building the public form travelers will see. The dotted canvas should remain warm and calm; cards should feel physical enough to drag, but not playful.
 
 The ideal interaction model:
 
@@ -325,7 +325,7 @@ Motion should make filtering and drawer opening feel crisp. Filter chip active c
 
 | Anti-pattern | Avoidance rule |
 |---|---|
-| Generic SaaS blue/purple gradients | Keep TripKit's warm off-white, white surfaces, warm neutrals, and yellow decision color. |
+| Generic SaaS blue/purple gradients | Keep Sherdb's warm off-white, white surfaces, warm neutrals, and yellow decision color. |
 | Glassmorphism panels | Use surface color, border, and shape scale, not frosted decoration. |
 | Multiple competing yellow CTAs | Yellow remains the single decision action in a context. |
 | Rounded-radius drift | Use `rounded-lg` controls, `rounded-xl` nested cards, `rounded-2xl` top-level shells, `rounded-full` pills. |
@@ -353,7 +353,7 @@ Motion should make filtering and drawer opening feel crisp. Filter chip active c
 
 **Borrow:** speed, keyboard-friendly density, crisp active states, restrained transitions, and the feeling that every interaction is immediate.
 
-**Do not copy:** dark-first severity, monochrome austerity, or issue-tracker coldness. TripKit should stay warmer and more approachable for travel agents.
+**Do not copy:** dark-first severity, monochrome austerity, or issue-tracker coldness. Sherdb should stay warmer and more approachable for travel agents.
 
 ### Notion
 
@@ -365,13 +365,13 @@ Motion should make filtering and drawer opening feel crisp. Filter chip active c
 
 **Borrow:** clear financial/data hierarchy, precise typography, trustworthy spacing, strong table/list affordances, and production-grade forms.
 
-**Do not copy:** enterprise density where every screen becomes a finance console. TripKit needs operational warmth and lower intimidation.
+**Do not copy:** enterprise density where every screen becomes a finance console. Sherdb needs operational warmth and lower intimidation.
 
 ### Attio / Folk
 
 **Borrow:** CRM-like lead rows, fast filters, drawer detail patterns, status transitions, and people/contact-first scanning.
 
-**Do not copy:** heavy customization chrome, excessive pill/filter density, or overly neutral palettes that erase TripKit's travel category personality.
+**Do not copy:** heavy customization chrome, excessive pill/filter density, or overly neutral palettes that erase Sherdb's travel category personality.
 
 ## 6. Recommended Implementation Order
 
@@ -394,4 +394,4 @@ If applied consistently, the expected audit movement is:
 | Delight/motion | 3/10 | 7/10 |
 | UI quality | 6/10 | 8/10 |
 
-The goal is not to maximize motion. The goal is to make TripKit feel like a polished, trustworthy, daily-use operating system for travel agents: calm by default, responsive under the hand, and clear when something changes.
+The goal is not to maximize motion. The goal is to make Sherdb feel like a polished, trustworthy, daily-use operating system for travel agents: calm by default, responsive under the hand, and clear when something changes.

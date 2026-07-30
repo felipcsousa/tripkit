@@ -1,5 +1,5 @@
-name: "TripKit Code Review"
-description: "AI-powered code review using MiniMax models. In-house fork of tarmojussila/minimax-code-review@v0.4.0 with configurable inputs for timeouts, chunking, retry, prompt templates, and external system-prompt files."
+name: "Sherdb Code Review"
+description: "AI-powered code review using MiniMax models. In-house fork of tarmojussila/minimax-code-review@v0.4.0 with configurable inputs for timeouts, chunking, retry, prompt templates, and external system-prompt files. Sherdb fork."
 inputs:
   MINIMAX_API_KEY:
     description: "MiniMax API key"

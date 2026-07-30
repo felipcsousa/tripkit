@@ -14,7 +14,7 @@ describe("emitBulkMetric", () => {
   })
 
   it("exports the aggregator-expected prefix constant (trailing space included)", () => {
-    expect(BULK_METRIC_PREFIX).toBe("[tripkit.metrics.bulk] ")
+    expect(BULK_METRIC_PREFIX).toBe("[sherdb.metrics.bulk] ")
   })
 
   it("emits a single console.info call with prefix + JSON.stringify(payload)", () => {

@@ -216,7 +216,7 @@ export function MessageTemplateLibrary({
         <section className="border-t border-border-hairline pt-6 md:pt-8">
           <div className="mb-4">
             <h2 className="text-sm font-medium text-muted-foreground">
-              Templates TripKit
+              Templates Sherdb
               <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
                 {" · "}
                 {nativeTemplates.length}
@@ -362,7 +362,7 @@ function NativeTemplateRow({ template, busy, onDuplicate }: NativeTemplateRowPro
             {template.name}
           </span>
           <Badge variant="secondary" className="text-[10px]">
-            TripKit
+            Sherdb
           </Badge>
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">

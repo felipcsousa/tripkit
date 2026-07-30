@@ -64,7 +64,7 @@ const inactiveAgencyTemplate: MessageTemplate = {
 
 const nativeTemplate: MessageTemplate = {
   id: "n1",
-  name: "Confirmação TripKit",
+  name: "Confirmação Sherdb",
   description: null,
   category: "padrão",
   channel: "whatsapp",
@@ -116,10 +116,10 @@ describe("MessageTemplateLibrary — list ordering & sections", () => {
     )
   })
 
-  it("native templates carry a TripKit badge", () => {
+  it("native templates carry a Sherdb badge", () => {
     render(<MessageTemplateLibrary templates={[nativeTemplate]} />)
     const nativeRow = screen.getByTestId("template-row-n1")
-    expect(nativeRow.querySelector("[data-slot='badge']")).toHaveTextContent(/tripkit/i)
+    expect(nativeRow.querySelector("[data-slot='badge']")).toHaveTextContent(/sherdb/i)
   })
 
   it("native row shows Duplicar e personalizar action", () => {

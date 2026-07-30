@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import sitemap from "../sitemap";
 import { getAllBlogPosts } from "@/domains/blog";
 
-const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://tripkit.com.br";
+const origin = process.env.NEXT_PUBLIC_APP_ORIGIN || "https://sherdb.com.br";
 
 describe("sitemap", () => {
   it("returns an array of URL entries", () => {

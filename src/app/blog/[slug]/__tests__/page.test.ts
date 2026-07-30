@@ -10,11 +10,11 @@ describe("blog post generateMetadata", () => {
     });
 
     expect(metadata.title).toBe(
-      "5 Ferramentas Essenciais para Organizar Viagens em Grupo sem Planilhas — Blog TripKit"
+      "5 Ferramentas Essenciais para Organizar Viagens em Grupo sem Planilhas — Blog Sherdb"
     );
     expect(metadata.alternates?.canonical).toBe(`/blog/${KNOWN_SLUG}`);
     expect(metadata.openGraph?.title).toBe(
-      "5 Ferramentas Essenciais para Organizar Viagens em Grupo sem Planilhas — Blog TripKit"
+      "5 Ferramentas Essenciais para Organizar Viagens em Grupo sem Planilhas — Blog Sherdb"
     );
   });
 
@@ -22,6 +22,6 @@ describe("blog post generateMetadata", () => {
     const metadata = await generateMetadata({
       params: Promise.resolve({ slug: "slug-que-nao-existe" }),
     });
-    expect(metadata.title).toBe("Artigo Não Encontrado — Blog TripKit");
+    expect(metadata.title).toBe("Artigo Não Encontrado — Blog Sherdb");
   });
 });

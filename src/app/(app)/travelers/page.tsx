@@ -5,7 +5,7 @@ import { loadCustomersDirectory } from "@/domains/travelers/server"
 import { TravelersList } from "@/views/travelers/list/TravelersList"
 
 export const metadata: Metadata = {
-  title: "Clientes · TripKit",
+  title: "Clientes · Sherdb",
 }
 
 export default async function ClientesPage() {

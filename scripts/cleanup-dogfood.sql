@@ -1,5 +1,5 @@
 -- ============================================================================
--- TripKit Dogfood Cleanup Script
+-- Sherdb Dogfood Cleanup Script
 -- Idempotent. Safe to re-run.
 --
 -- Usage: paste into Supabase Dashboard → SQL Editor → Run.
@@ -16,13 +16,13 @@ begin;
 -- 1. Remove the auth user first (if it still exists). This unlinks the
 --    FK from auth.users.id to public.profiles.id.
 delete from auth.users
-where email like 'dogfood+tripkit%@tuamaeaquelaursa.com';
+where email like 'dogfood+sherdb%@tuamaeaquelaursa.com';
 
 -- 2. Remove the agency. CASCADE cleans up agency_members, profiles,
 --    trip_groups, form_fields, trip_submissions, travelers, etc.
 delete from public.agencies
-where slug = 'dogfood-tripkit'
-   or name = '__dogfood_tripkit__';
+where slug = 'dogfood-sherdb'
+   or name = '__dogfood_sherdb__';
 
 -- 3. Belt-and-suspenders: remove any orphaned trip_submissions tied to
 --    the dogfood agency (shouldn't exist after the cascade, but be safe).

@@ -13,9 +13,9 @@ describe("PublicFormHeader", () => {
     expect(screen.getByText("FS Travels")).toBeInTheDocument()
   })
 
-  it("renders 'Powered by TripKit' subtitle", () => {
+  it("renders 'Powered by Sherdb' subtitle", () => {
     render(<PublicFormHeader agency={{ name: "FS Travels", branding: null }} />)
-    expect(screen.getByText(/powered by tripkit/i)).toBeInTheDocument()
+    expect(screen.getByText(/powered by sherdb/i)).toBeInTheDocument()
   })
 
   it("renders initials avatar when no logo", () => {

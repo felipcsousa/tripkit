@@ -31,11 +31,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar userName={userName} agencyName={agencyName} userInitials={userInitials} />
 
       <header className="fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/80 md:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2" aria-label="TripKit">
+        <Link href="/dashboard" className="flex items-center gap-2" aria-label="Sherdb">
           <div className="flex size-6 items-center justify-center rounded-[6px] bg-primary text-primary-foreground">
             <span className="text-[11px] font-bold leading-none">T</span>
           </div>
-          <span className="text-[13px] font-semibold tracking-tight text-foreground">TripKit</span>
+          <span className="text-[13px] font-semibold tracking-tight text-foreground">Sherdb</span>
         </Link>
         <div className="flex items-center gap-1">
           <DropdownMenu>
@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <div className="flex flex-col">
                     <span className="text-sm">{userName ?? "Usuário"}</span>
                     <span className="text-[11px] font-normal text-muted-foreground">
-                      {agencyName ?? "TripKit"}
+                      {agencyName ?? "Sherdb"}
                     </span>
                   </div>
                 </DropdownMenuLabel>

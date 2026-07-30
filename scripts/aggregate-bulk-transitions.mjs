@@ -1,12 +1,12 @@
 // Aggregador op-tool para a métrica de transições em lote (feature F).
 // Uso: node scripts/aggregate-bulk-transitions.mjs --days=30 < server.log
-// Lê stdin, filtra linhas com `[tripkit.metrics.bulk] { json }`, parseia o
+// Lê stdin, filtra linhas com `[sherdb.metrics.bulk] { json }`, parseia o
 // JSON direto (o lado da action já emite como uma única string JSON via
 // `JSON.stringify`), filtra por janela temporal via `ts` no payload, e
 // imprime o resumo. Sem deps externas, sem PII.
 import { readFileSync } from "node:fs"
 
-const PREFIX = "[tripkit.metrics.bulk] "
+const PREFIX = "[sherdb.metrics.bulk] "
 
 const args = process.argv.slice(2)
 const daysArg = args.find((a) => a.startsWith("--days="))

@@ -118,7 +118,7 @@ export default function LoginPage() {
           <BrandMark onDark />
           <div className="max-w-md">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-background/45">
-              TripKit
+              Sherdb
             </p>
             <p className="mt-5 font-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal leading-[1.1] tracking-[-0.02em] text-balance">
               Monte o form hoje.
@@ -179,7 +179,7 @@ function LoginCard() {
     <div className="w-full max-w-md">
       <header className="mb-8">
         <h1 className="font-display text-3xl font-normal tracking-tight text-foreground md:text-[2rem]">
-          {mode === "login" ? "Entrar no TripKit" : "Criar conta"}
+          {mode === "login" ? "Entrar no Sherdb" : "Criar conta"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
           {mode === "login"

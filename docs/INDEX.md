@@ -13,7 +13,7 @@ between phases. Keep this under ~one screen of archive bullets.
 - `README.md` — stack, architecture, deployment
 - `design.md` — locked composition rules for the authenticated app
 - `docs/design-motion-spec.md` — motion vocabulary (locked)
-- `docs/tripkit-architecture.html` — system architecture diagram
+- `docs/sherdb-architecture.html` — system architecture diagram
 
 ## Active cycle
 
