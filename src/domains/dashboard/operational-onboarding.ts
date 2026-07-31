@@ -173,7 +173,7 @@ export function buildOperationalOnboarding(
   // M3 + M4 done.
   const m1Raw = data.trips.length >= 1
   const m2Raw = data.metrics.publishedCount >= 1
-  const m3Raw = data.metrics.newLeads + data.metrics.pendingFollowUps >= 1
+  const m3Raw = data.metrics.newLeads >= 1
   const m4Raw = data.metrics.qualifiedCount >= 1
   const m5Raw = data.metrics.closedPax >= 1
   const m6Raw = data.firstPlanCreated === true

@@ -26,6 +26,7 @@ interface Props {
   // opens on mount when the URL carries the query. `null` / `undefined`
   // keeps the drawer closed on mount — the canonical "no link" shape.
   initialSubmissionId?: string | null
+  initialStatusFilter?: FilterCriteria["status"]
 }
 
 type SourceFilter = "all" | "public_form" | "manual"
@@ -77,9 +78,22 @@ function countBySource(submissions: SubmissionWithTraveler[]): Record<SourceFilt
 // maliciously-crafted `?submission=…` payload could try to inject.
 // `pathname` is also validated to start with `/` and contain no
 // protocol prefix before we concatenate.
-function buildSubmissionUrl(pathname: string, id: string): string {
+function buildSubmissionUrl(
+  pathname: string,
+  id: string,
+  statusFilter: string | null
+): string {
   const safePath = pathname.startsWith("/") ? pathname : "/"
-  return `${safePath}?submission=${encodeURIComponent(id)}`
+  const params = new URLSearchParams()
+  if (statusFilter) params.set("status", statusFilter)
+  params.set("submission", id)
+  return `${safePath}?${params.toString()}`
+}
+
+function buildFilterUrl(pathname: string, statusFilter: string | null): string {
+  const safePath = pathname.startsWith("/") ? pathname : "/"
+  if (!statusFilter) return safePath
+  return `${safePath}?status=${encodeURIComponent(statusFilter)}`
 }
 
 export function SubmissionsTab({
@@ -89,6 +103,7 @@ export function SubmissionsTab({
   canCreateManual,
   formFields,
   initialSubmissionId = null,
+  initialStatusFilter = null,
 }: Props) {
   const router = useRouter()
   const pathname = usePathname()
@@ -98,7 +113,7 @@ export function SubmissionsTab({
   // arrives as a string and seeds `openId` so the drawer opens on
   // mount. The page already coerced array/missing shapes to `null`.
   const [openId, setOpenId] = useState<string | null>(initialSubmissionId)
-  const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(null)
+  const [statusFilter, setStatusFilter] = useState<FilterCriteria["status"]>(initialStatusFilter)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
   const [query, setQuery] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
@@ -327,7 +342,7 @@ export function SubmissionsTab({
                 // returns to the previous real route, not the
                 // drawer state. URL state is request-time, so this
                 // also makes the page refresh-aware on refresh.
-                router.replace(buildSubmissionUrl(pathname, id), { scroll: false })
+                router.replace(buildSubmissionUrl(pathname, id, statusFilter), { scroll: false })
               }}
               selected={visibleSelectedIds.has(s.id)}
               onToggleSelect={toggleSelect}
@@ -366,7 +381,7 @@ export function SubmissionsTab({
           // state. `refresh` preserves the pre-slice behavior of
           // pulling fresh server data after a drawer session (it
           // mirrors the manual-lead close path below).
-          router.replace(pathname, { scroll: false })
+          router.replace(buildFilterUrl(pathname, statusFilter), { scroll: false })
           router.refresh()
         }}
       />

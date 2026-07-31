@@ -85,9 +85,9 @@ describe("TripLayout tab navigation (regression: dogfood bug #10 — tabs must u
     expect(screen.queryByRole("link", { name: "Detalhes" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Configurações" })).not.toBeInTheDocument()
 
-    // Info-architecture order reflects workflow: Resumo → Editar → Formulário → Interessados
+    // Info-architecture follows the management workflow: Resumo → Interessados → Formulário público → Editar.
     const labels = navLinks.map((a) => a.textContent)
-    expect(labels).toEqual(["Resumo", "Editar", "Formulário público", "Interessados"])
+    expect(labels).toEqual(["Resumo", "Interessados", "Formulário público", "Editar"])
 
     // Active state: the current pathname (/submissions) marks the Interessados tab as current
     const interessadosTab = screen.getByRole("link", { name: "Interessados" })

@@ -18,7 +18,7 @@ export default async function TripOverviewPage({ params }: {
 
   const [stats, metrics] = await Promise.all([
     getStats(tripId),
-    getTripMetrics(tripId),
+    getTripMetrics(tripId, trip.price_per_person_cents),
   ])
 
   const projectedRevenueCents = trip.total_spots * trip.price_per_person_cents
@@ -52,6 +52,7 @@ export default async function TripOverviewPage({ params }: {
       perdidosMotivoLabel={perdidosMotivoLabel}
       distribution={distribution}
       publicHref={publicHref}
+      submissionsHref={`/trips/${tripId}/submissions?status=lost`}
     />
   )
 }

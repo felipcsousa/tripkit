@@ -25,6 +25,7 @@ const props = {
     { label: "Perdido", count: 7, motivo: "preço" },
   ],
   publicHref: "/f/batata-agency/batata",
+  submissionsHref: "/trips/trip-123/submissions",
 }
 
 describe("TripSummaryTab", () => {
@@ -43,6 +44,22 @@ describe("TripSummaryTab", () => {
     expect(callout?.className).toContain("bg-accent-terracota-soft")
     expect(callout?.className ?? "").not.toMatch(/\bborder-l-2\b/)
     expect(callout?.className ?? "").not.toMatch(/\bborder-accent-terracota-line\b/)
+  })
+
+  it("does not present the most common loss reason as universal", () => {
+    const { container } = render(<TripSummaryTab {...props} />)
+    expect(container.textContent).toContain("principal motivo: preço")
+    expect(container.textContent).not.toContain("100% por preço")
+  })
+
+  it("links the loss insight to the filtered interested submissions", () => {
+    const { getByRole } = render(
+      <TripSummaryTab {...props} submissionsHref="/trips/trip-123/submissions?status=lost" />,
+    )
+    expect(getByRole("button", { name: /ver análise de perdas/i })).toHaveAttribute(
+      "href",
+      "/trips/trip-123/submissions?status=lost",
+    )
   })
 
   it("renders distribution section title in display font", () => {

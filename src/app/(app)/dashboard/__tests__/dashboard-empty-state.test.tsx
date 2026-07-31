@@ -43,7 +43,6 @@ import DashboardPage from "../page"
 
 const emptyMetrics = {
   newLeads: 0,
-  pendingFollowUps: 0,
   closedPax: 0,
   monthlyRevenueCents: 0,
   revenueLast30dCents: 0,

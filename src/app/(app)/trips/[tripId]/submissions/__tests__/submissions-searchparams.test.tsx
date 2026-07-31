@@ -117,4 +117,43 @@ describe("TripSubmissionsPage — deep-link wiring (slice C)", () => {
     }
     expect(lastCall?.initialSubmissionId).toBeNull()
   })
+
+  it("forwards a validated initial status filter", async () => {
+    const page = await TripSubmissionsPage({
+      params: Promise.resolve({ tripId: "trip-123" }),
+      searchParams: Promise.resolve({ status: "lost" }),
+    })
+    render(page)
+
+    const lastCall = submissionsTabSpy.mock.calls.at(-1)?.[0] as {
+      initialStatusFilter?: string | null
+    }
+    expect(lastCall?.initialStatusFilter).toBe("lost")
+  })
+
+  it("ignores an unsupported initial status filter", async () => {
+    const page = await TripSubmissionsPage({
+      params: Promise.resolve({ tripId: "trip-123" }),
+      searchParams: Promise.resolve({ status: "pending_followup" }),
+    })
+    render(page)
+
+    const lastCall = submissionsTabSpy.mock.calls.at(-1)?.[0] as {
+      initialStatusFilter?: string | null
+    }
+    expect(lastCall?.initialStatusFilter).toBeNull()
+  })
+
+  it("ignores repeated initial status filters", async () => {
+    const page = await TripSubmissionsPage({
+      params: Promise.resolve({ tripId: "trip-123" }),
+      searchParams: Promise.resolve({ status: ["lost", "new"] }),
+    })
+    render(page)
+
+    const lastCall = submissionsTabSpy.mock.calls.at(-1)?.[0] as {
+      initialStatusFilter?: string | null
+    }
+    expect(lastCall?.initialStatusFilter).toBeNull()
+  })
 })

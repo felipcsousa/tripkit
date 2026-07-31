@@ -7,7 +7,6 @@ function makeData(overrides: Partial<DashboardData["metrics"]> = {}, trips: Dash
     trips,
     metrics: {
       newLeads: 0,
-      pendingFollowUps: 0,
       closedPax: 0,
       monthlyRevenueCents: 0,
       revenueLast30dCents: 0,

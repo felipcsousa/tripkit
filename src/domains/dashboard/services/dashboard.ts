@@ -27,7 +27,6 @@ export interface DashboardTrip {
 
 export interface DashboardMetrics {
   newLeads: number
-  pendingFollowUps: number
   closedPax: number
   monthlyRevenueCents: number
   revenueLast30dCents: number
@@ -98,9 +97,16 @@ const defaultNow: NowProvider = () => new Date()
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
-const INTERESTED_STATUSES = new Set(["new", "contacted", "negotiating", "pending_followup"])
-const ACTIVE_LEAD_STATUSES = new Set(["new", "contacted", "negotiating"])
-const QUALIFIED_STATUSES = new Set(["contacted", "negotiating", "won"])
+const INTERESTED_STATUSES = Object.assign(Object.create(null), {
+  new: true,
+  contacted: true,
+  negotiating: true,
+}) as Record<string, true>
+const QUALIFIED_STATUSES = Object.assign(Object.create(null), {
+  contacted: true,
+  negotiating: true,
+  won: true,
+}) as Record<string, true>
 
 function isPublishedTrip(status: string): boolean {
   return status !== "draft"
@@ -140,10 +146,10 @@ function buildDeepLinkTargets(
 ): DashboardDeepLinkTargets {
   const targets: DashboardDeepLinkTargets = {}
 
-  // "Captured" covers both fresh (new/pending_followup) and won
+  // "Captured" includes every supported non-lost lead state and won
   // leads (a won lead is a captured lead that was closed).
   const captured = pickNewestQualifyingSubmission(submissions, (s) =>
-    ["new", "pending_followup", "contacted", "negotiating", "won"].includes(s)
+    ["new", "contacted", "negotiating", "won"].includes(s)
   )
   if (captured) {
     targets.firstCapturedLead = {
@@ -240,7 +246,6 @@ function aggregateAgencySubmissions(
 
   let newLeads = 0
   let closedPax = 0
-  let pendingFollowUps = 0
   let qualifiedCount = 0
   let monthlyRevenueCents = 0
 
@@ -258,7 +263,7 @@ function aggregateAgencySubmissions(
     const partySize = sub.party_size ?? 1
     const isDisplayed = displayedTripIds.has(tripId)
 
-    if (isDisplayed && INTERESTED_STATUSES.has(sub.status)) {
+    if (isDisplayed && INTERESTED_STATUSES[sub.status]) {
       interestedByTrip.set(tripId, (interestedByTrip.get(tripId) ?? 0) + 1)
     }
 
@@ -292,13 +297,11 @@ function aggregateAgencySubmissions(
           }
         }
       }
-    } else if (sub.status === "pending_followup") {
-      pendingFollowUps += 1
-    } else if (ACTIVE_LEAD_STATUSES.has(sub.status)) {
+    } else if (INTERESTED_STATUSES[sub.status]) {
       newLeads += 1
     }
 
-    if (QUALIFIED_STATUSES.has(sub.status)) {
+    if (QUALIFIED_STATUSES[sub.status]) {
       qualifiedCount += 1
     }
 
@@ -334,7 +337,6 @@ function aggregateAgencySubmissions(
     revenueCentsByTrip,
     newLeads,
     closedPax,
-    pendingFollowUps,
     qualifiedCount,
     monthlyRevenueCents,
     pipelineValueCents,
@@ -424,7 +426,6 @@ export async function loadDashboardData(
     trips,
     metrics: {
       newLeads: agg.newLeads,
-      pendingFollowUps: agg.pendingFollowUps,
       closedPax: agg.closedPax,
       monthlyRevenueCents: agg.monthlyRevenueCents,
       revenueLast30dCents: agg.revenueLast30dCents,
@@ -437,7 +438,7 @@ export async function loadDashboardData(
     },
     upcomingInstallments,
     wonWithoutPlanCount: wonWithoutPlan.length,
-    isFirstRun: pipelineCount === 0 && agg.newLeads === 0 && agg.pendingFollowUps === 0 && agg.closedPax === 0,
+    isFirstRun: pipelineCount === 0 && agg.newLeads === 0 && agg.closedPax === 0,
     firstPlanCreated:
       wonWithoutPlanLoaded && agg.closedPax >= 1 && wonWithoutPlan.length === 0,
     deepLinkTargets: buildDeepLinkTargets(
@@ -452,7 +453,6 @@ function emptyDashboard(): DashboardData {
     trips: [],
     metrics: {
       newLeads: 0,
-      pendingFollowUps: 0,
       closedPax: 0,
       monthlyRevenueCents: 0,
       revenueLast30dCents: 0,

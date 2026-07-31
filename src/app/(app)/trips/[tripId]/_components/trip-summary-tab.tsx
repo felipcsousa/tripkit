@@ -31,6 +31,7 @@ export type TripSummaryTabProps = {
   perdidosMotivoLabel: string | null
   distribution: DistributionRow[]
   publicHref: string
+  submissionsHref: string
 }
 
 export function TripSummaryTab({
@@ -46,6 +47,7 @@ export function TripSummaryTab({
   perdidosMotivoLabel,
   distribution,
   publicHref,
+  submissionsHref,
 }: TripSummaryTabProps) {
   const ocupacaoPct =
     totalSpots > 0 ? Math.round((slotsFilled / totalSpots) * 100) : 0
@@ -89,18 +91,18 @@ export function TripSummaryTab({
               <>
                 <span className="font-mono not-italic">{perdidosCount}</span> interessados perdidos
                 {perdidosMotivoLabel && (
-                  <> · 100% por {perdidosMotivoLabel}.</>
+                  <> · principal motivo: {perdidosMotivoLabel}.</>
                 )}
               </>
             }
             action={
-              <Button variant="dark" size="sm" render={<Link href={`${publicHref}#perdas`} />}>
+              <Button variant="dark" size="sm" render={<Link href={submissionsHref} />}>
                 Ver análise de perdas →
               </Button>
             }
           >
             {perdidosMotivoLabel
-              ? `Todos citaram ${perdidosMotivoLabel} como motivo. Considerar ajustar parcelamento ou valor da vacância.`
+              ? `O principal motivo informado foi ${perdidosMotivoLabel}. Considerar ajustar parcelamento ou valor da vacância.`
               : "Considerar ajustar parcelamento ou valor da vacância."}
           </InsightCallout>
         )}

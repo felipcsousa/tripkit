@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render, screen, fireEvent, act } from "@testing-library/react"
 
 import { makeFormField } from "@/components/trips/__tests__/form-field-fixtures"
 
@@ -156,6 +156,38 @@ describe("<SubmissionsTab /> — deep-link URL state (slice C)", () => {
     expect(refreshSpy).toHaveBeenCalled()
   })
 
+  it("preserves the status filter in the URL when opening and closing a row", async () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialStatusFilter="lost"
+        initialSubmissions={[
+          makeSubmission({ id: "sub-new", status: "new" }),
+          makeSubmission({ id: "sub-lost", status: "lost" }),
+        ]}
+      />,
+    )
+
+    replaceSpy.mockClear()
+    fireEvent.click(screen.getByText(/open sub-lost/))
+    expect(replaceSpy).toHaveBeenCalledWith(
+      "/trips/tg-1/submissions?status=lost&submission=sub-lost",
+      { scroll: false },
+    )
+
+    const drawerProps = submissionsDrawerSpy.mock.calls.at(-1)?.[0] as {
+      onClose: () => void
+    }
+    await act(async () => {
+      drawerProps.onClose()
+    })
+
+    const lastReplaceUrl = replaceSpy.mock.calls.at(-1)?.[0]
+    expect(lastReplaceUrl).toBe("/trips/tg-1/submissions?status=lost")
+    expect(screen.getByText(/open sub-lost/)).toBeInTheDocument()
+    expect(screen.queryByText(/open sub-new/)).not.toBeInTheDocument()
+  })
+
   it("URL-encodes any submission id safely (no raw user-controlled URL fragments)", () => {
     pathnameSpy.mockReturnValue("/trips/tg-1/submissions")
     render(
@@ -170,8 +202,9 @@ describe("<SubmissionsTab /> — deep-link URL state (slice C)", () => {
     const [url] = replaceSpy.mock.calls[0] as [string]
     // The id must be encoded, not interpolated raw (defends XSS via
     // a malicious ?submission=<script>...</script> payload).
+    // URLSearchParams encodes spaces as `+` (application/x-www-form-urlencoded).
     expect(url).not.toContain("sub with space&symbols")
-    expect(url).toContain("%20")
+    expect(url).toMatch(/sub(\+|%20)with/)
   })
 
   it("never calls router.push (URL state uses replace only — back-button returns to the previous real route, not the drawer)", () => {

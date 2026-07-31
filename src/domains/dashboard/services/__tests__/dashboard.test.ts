@@ -113,7 +113,6 @@ describe("loadDashboardData", () => {
     setupSubmissions([])
     const result = await loadDashboardData()
     expect(result.metrics.newLeads).toBe(0)
-    expect(result.metrics.pendingFollowUps).toBe(0)
     expect(result.metrics.closedPax).toBe(0)
     expect(result.metrics.monthlyRevenueCents).toBe(0)
     expect(result.metrics.pipelineValueCents).toBe(0)
@@ -133,7 +132,7 @@ describe("loadDashboardData", () => {
     expect(result.metrics.monthlyRevenueCents).toBe(400000)
   })
 
-  it("counts new, pending_followup, and won submissions separately", async () => {
+  it("ignores unsupported statuses while counting new and won submissions", async () => {
     mocks.getCurrentAgencyId.mockResolvedValue("agency-1")
     mocks.listTripGroups.mockResolvedValue([makeTripRow()])
     setupSubmissions([
@@ -141,10 +140,11 @@ describe("loadDashboardData", () => {
       makeSubmission({ status: "new" }),
       makeSubmission({ status: "pending_followup" }),
       makeSubmission({ status: "won", party_size: 1 }),
+      makeSubmission({ status: "toString" }),
     ])
     const result = await loadDashboardData()
     expect(result.metrics.newLeads).toBe(2)
-    expect(result.metrics.pendingFollowUps).toBe(1)
+    expect(result.metrics).not.toHaveProperty("pendingFollowUps")
     expect(result.metrics.closedPax).toBe(1)
   })
 

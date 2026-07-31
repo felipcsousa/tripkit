@@ -183,6 +183,21 @@ describe("<SubmissionsTab />", () => {
     expect(screen.queryByText(/open sub-1/)).not.toBeInTheDocument()
   })
 
+  it("starts filtered to lost submissions when reached through the loss analysis deep link", () => {
+    render(
+      <SubmissionsTab
+        {...baseProps}
+        initialStatusFilter="lost"
+        initialSubmissions={[
+          makeSubmission({ id: "sub-new", status: "new" }),
+          makeSubmission({ id: "sub-lost", status: "lost" }),
+        ]}
+      />
+    )
+    expect(screen.getByText(/open sub-lost/)).toBeInTheDocument()
+    expect(screen.queryByText(/open sub-new/)).not.toBeInTheDocument()
+  })
+
   it("filters by query: matches against the traveler's full_name and email", () => {
     render(
       <SubmissionsTab

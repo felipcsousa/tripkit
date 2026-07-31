@@ -22,7 +22,6 @@ const data = {
   ],
   metrics: {
     newLeads: 4,
-    pendingFollowUps: 1,
     closedPax: 2,
     monthlyRevenueCents: 48000000,
     revenueLast30dCents: 80000000,

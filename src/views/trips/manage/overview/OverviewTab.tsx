@@ -120,7 +120,7 @@ function OverviewMetricsInline({
 export async function OverviewTab({ trip }: { trip: TripWithAgency }) {
   const [stats, metrics] = await Promise.all([
     getStats(trip.id),
-    getTripMetrics(trip.id),
+    getTripMetrics(trip.id, trip.price_per_person_cents),
   ])
   const projectedRevenueCents = trip.total_spots * trip.price_per_person_cents
   // Build the public form href through the canonical `publicTripHref`

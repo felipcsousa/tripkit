@@ -3,6 +3,7 @@ import { getTripGroup } from "@/domains/trips/services/trip-groups"
 import { listSubmissions } from "@/domains/leads/services/submissions"
 import { getActiveFormFields } from "@/domains/trips/services/form-fields"
 import { requireAgencyContext, AgencyRoleError } from "@/domains/_shared/current-agency"
+import { getStage } from "@/domains/leads"
 import { SubmissionsTab } from "@/views/trips/manage/submissions/SubmissionsTab"
 
 export default async function TripSubmissionsPage({
@@ -10,7 +11,7 @@ export default async function TripSubmissionsPage({
   searchParams,
 }: {
   params: Promise<{ tripId: string }>
-  searchParams: Promise<{ submission?: string | string[] }>
+  searchParams: Promise<{ submission?: string | string[]; status?: string | string[] }>
 }) {
   const { tripId } = await params
   // Deep-link wiring (slice C): `?submission=<id>` opens the drawer
@@ -22,10 +23,11 @@ export default async function TripSubmissionsPage({
   // `initialSubmissionId` prop and is rendered into the URL via
   // `router.replace` (no history entry) on every subsequent
   // open/close (slice C.2).
-  const rawSubmission = (await searchParams).submission
-  const initialSubmissionId = Array.isArray(rawSubmission)
-    ? rawSubmission[0] ?? null
-    : rawSubmission ?? null
+  const { submission, status } = await searchParams
+  const initialSubmissionId = Array.isArray(submission)
+    ? submission[0] ?? null
+    : submission ?? null
+  const initialStatusFilter = typeof status === "string" ? getStage(status)?.key ?? null : null
   const trip = await getTripGroup(tripId)
   if (!trip) notFound()
   const [submissions, formFields] = await Promise.all([
@@ -51,6 +53,7 @@ export default async function TripSubmissionsPage({
       canCreateManual={canCreateManual}
       formFields={formFields}
       initialSubmissionId={initialSubmissionId}
+      initialStatusFilter={initialStatusFilter}
     />
   )
 }

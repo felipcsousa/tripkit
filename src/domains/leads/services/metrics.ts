@@ -44,6 +44,17 @@ function readNumber(metadata: Record<string, unknown> | null, key: string): numb
   return typeof v === "number" && Number.isFinite(v) ? v : 0
 }
 
+function resolveClosedValueCents(
+  metadata: Record<string, unknown> | null,
+  partySize: number,
+  tripPriceCents: number
+): number {
+  const value = metadata?.closed_value_cents
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : partySize * tripPriceCents
+}
+
 function readLossReason(metadata: Record<string, unknown> | null): LossReason | null {
   if (!metadata) return null
   const v = metadata.loss_reason
@@ -118,7 +129,7 @@ export async function getAgencyMetrics(
   }
 }
 
-export async function getTripMetrics(tripGroupId: string): Promise<TripMetrics> {
+export async function getTripMetrics(tripGroupId: string, tripPriceCents: number): Promise<TripMetrics> {
   const rows = await selectTripCurrentState(tripGroupId)
 
   const funnel: Record<string, number> = {}
@@ -134,10 +145,7 @@ export async function getTripMetrics(tripGroupId: string): Promise<TripMetrics> 
       pipelineQuotedCents += readNumber(r.metadata, "quoted_value_cents")
     }
     if (r.status === "won") {
-      const v = readNumber(r.metadata, "closed_value_cents")
-      // closed_value_cents is REQUIRED for new won leads, but legacy data
-      // without metadata reads as 0 — exclude zeros from the average to
-      // avoid skewing the ticket down.
+      const v = resolveClosedValueCents(r.metadata, r.party_size, tripPriceCents)
       if (v > 0) closedValues.push(v)
       closedRevenueCents += v
     }

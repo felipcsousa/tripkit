@@ -21,8 +21,6 @@ export default async function TripLayout({ children, params }: {
 
   const items: NavTabItem[] = [
     { href: `/trips/${tripId}`, label: "Resumo", exact: true },
-    { href: `/trips/${tripId}/settings`, label: "Editar" },
-    { href: `/trips/${tripId}/form`, label: "Formulário público" },
     {
       href: `/trips/${tripId}/submissions`,
       label: "Interessados",
@@ -30,6 +28,8 @@ export default async function TripLayout({ children, params }: {
       // the raw count keeps the call site free of redundant branches.
       count: stats.total,
     },
+    { href: `/trips/${tripId}/form`, label: "Formulário público" },
+    { href: `/trips/${tripId}/settings`, label: "Editar" },
   ]
 
   return (

@@ -265,8 +265,10 @@ export async function getSubmissionStats(
   let won = 0
   let partySizeSum = 0
   for (const r of rows) {
-    if (r.status === "won") won++
-    partySizeSum += r.party_size
+    if (r.status === "won") {
+      won++
+      partySizeSum += r.party_size
+    }
   }
   return {
     total,

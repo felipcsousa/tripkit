@@ -143,7 +143,7 @@ describe("submissions repository", () => {
       expect(stats).toEqual({ total: 0, won: 0, conversionRate: 0, partySizeSum: 0 })
     })
 
-    it("aggregates total, won, conversionRate, and partySizeSum", async () => {
+    it("counts party size only for won submissions when calculating filled spots", async () => {
       const rows = [
         { status: "won", party_size: 2 },
         { status: "won", party_size: 3 },
@@ -155,7 +155,7 @@ describe("submissions repository", () => {
       expect(stats.total).toBe(4)
       expect(stats.won).toBe(2)
       expect(stats.conversionRate).toBe(0.5)
-      expect(stats.partySizeSum).toBe(10)
+      expect(stats.partySizeSum).toBe(5)
     })
 
     it("returns conversionRate 0 when total is 0", async () => {

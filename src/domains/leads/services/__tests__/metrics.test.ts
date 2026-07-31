@@ -98,7 +98,7 @@ describe("getTripMetrics", () => {
       { submission_id: "s7", status: "lost", metadata: { loss_reason: "price" }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
     ])
 
-    const m = await getTripMetrics("t-1")
+    const m = await getTripMetrics("t-1", 0)
     expect(m.funnel).toMatchObject({ new: 2, contacted: 1, negotiating: 1, won: 2, lost: 1 })
     expect(m.closedRevenueCents).toBe(200000)
     expect(m.averageTicketCents).toBe(100000)
@@ -114,14 +114,27 @@ describe("getTripMetrics", () => {
       { submission_id: "s2", status: "won", metadata: { closed_value_cents: 120000 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 1 },
     ])
 
-    const m = await getTripMetrics("t-1")
+    const m = await getTripMetrics("t-1", 0)
 
     expect(m).not.toHaveProperty("bookingConfirmed")
   })
 
+  it("uses the trip price when legacy won submissions lack a positive closed value", async () => {
+    mockSelectTripCurrentState.mockResolvedValue([
+      { submission_id: "legacy-null", status: "won", metadata: null, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 2 },
+      { submission_id: "legacy-zero", status: "won", metadata: { closed_value_cents: 0 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 2 },
+      { submission_id: "legacy-negative", status: "won", metadata: { closed_value_cents: -1 }, submitted_at: "2026-06-17T00:00:00Z", last_transition_at: "2026-06-17T00:00:00Z", trip_group_id: "t-1", agency_id: "a-1", party_size: 2 },
+    ])
+
+    const m = await getTripMetrics("t-1", 50000)
+
+    expect(m.closedRevenueCents).toBe(300000)
+    expect(m.averageTicketCents).toBe(100000)
+  })
+
   it("handles empty trip gracefully", async () => {
     mockSelectTripCurrentState.mockResolvedValue([])
-    const m = await getTripMetrics("t-empty")
+    const m = await getTripMetrics("t-empty", 0)
     expect(m.closedRevenueCents).toBe(0)
     expect(m.averageTicketCents).toBeNull()
     expect(m).not.toHaveProperty("bookingConfirmed")
