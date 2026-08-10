@@ -12,12 +12,12 @@ export const customerViewSchema = z.object({
   email: z.string().max(255).email(),
   phone: z.string().max(20).regex(/^[\d\s+\-()]+$/, "Telefone invalido."),
   agencyId: z.string().max(36).uuid(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: z.string().max(40).datetime({ offset: true }),
+  updatedAt: z.string().max(40).datetime({ offset: true }),
   submissionsCount: z.number().int().min(0),
   wonCount: z.number().int().min(0),
   lifetimeRevenueCents: z.number().int().min(0),
-  lastActivityAt: z.string().datetime().nullable(),
+  lastActivityAt: z.string().max(40).datetime({ offset: true }).nullable(),
   status: z.enum(["novo", "recorrente", "em-viagem", "vip"]),
 })
 
