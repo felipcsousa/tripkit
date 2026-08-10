@@ -1,5 +1,7 @@
 import * as React from "react"
 
+type HeadingTag = "h1" | "h2"
+
 type PageHeaderProps = {
   title?: React.ReactNode
   description?: React.ReactNode
@@ -8,6 +10,17 @@ type PageHeaderProps = {
   meta?: React.ReactNode
   hidePrimaryAction?: boolean
   editorial?: boolean
+  /**
+   * Heading tag for the title. Defaults to `"h1"`. Pass `"h2"` when the
+   * page already has an H1 owned by its parent layout (e.g. the
+   * `/settings` layout owns the `Configurações` H1, so a sub-page
+   * section like Mensagens renders its PageHeader as H2).
+   *
+   * The visual class list (editorial vs chrome) is independent of the
+   * level — when `editorial` is true, the Fraunces `text-5xl` weight is
+   * preserved regardless of `as`.
+   */
+  as?: HeadingTag
 }
 
 export function PageHeader({
@@ -18,6 +31,7 @@ export function PageHeader({
   meta,
   hidePrimaryAction = false,
   editorial = false,
+  as = "h1",
 }: PageHeaderProps) {
   const showPrimaryAction = !hidePrimaryAction && primaryAction !== undefined
   const hasActions = showPrimaryAction || secondaryAction !== undefined
@@ -26,10 +40,12 @@ export function PageHeader({
     ? "font-display text-5xl font-normal tracking-tight"
     : "text-2xl font-semibold tracking-tight"
 
+  const TitleTag = as
+
   return (
     <header className="flex flex-wrap items-start justify-between gap-3 md:gap-4">
       <div className="min-w-0 flex-1">
-        <h1 className={titleClassName}>{title}</h1>
+        <TitleTag className={titleClassName}>{title}</TitleTag>
         {description !== undefined && (
           // `<div>` (not `<p>`) so block-level children — e.g. the
           // CustomerNextActionBlock / InsightCallout on the /travelers/[id]

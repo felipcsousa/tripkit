@@ -62,7 +62,7 @@ export function NavTabs({ items, ariaLabel, className, layoutId = "nav-tabs-acti
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex h-10 items-center gap-1.5 rounded-t-lg border-b-2 px-3 text-sm font-medium transition-colors",
+                  "relative inline-flex h-10 min-h-11 items-center gap-1.5 rounded-t-lg border-b-2 px-3 text-sm font-medium transition-colors md:min-h-10",
                   active
                     ? "border-foreground font-semibold text-foreground"
                     : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"

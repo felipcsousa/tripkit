@@ -30,7 +30,7 @@ import {
   revokeFileDraft,
   type LogoDraft,
 } from "@/components/settings/logo-draft"
-import { useUnsavedChangesGuard } from "@/components/settings/use-unsaved-changes-guard"
+import { useSettingsDirtyState } from "@/components/settings/settings-dirty-provider"
 
 type MockTrip = {
   name: string
@@ -86,7 +86,7 @@ export function AgencyBrandingForm({
     logo: previewLogo,
   }
 
-  useUnsavedChangesGuard(isDirty)
+  useSettingsDirtyState("agency-branding", isDirty)
 
   // Revoke blob URL when the file draft changes or the form unmounts.
   useEffect(() => {
@@ -216,7 +216,7 @@ export function AgencyBrandingForm({
         )}
 
         <section className="py-8 md:py-10">
-          <h2 className="font-display text-xl font-normal mb-5">Identidade visual</h2>
+          <h3 className="font-display text-xl font-normal mb-5">Identidade visual</h3>
           <div className="space-y-6 max-w-2xl">
             <div className="space-y-3">
               <div className="space-y-1">
@@ -279,7 +279,7 @@ export function AgencyBrandingForm({
         </section>
 
         <section className="border-t border-border-hairline py-8 md:py-10">
-          <h2 className="font-display text-xl font-normal mb-2">Mensagens ao viajante</h2>
+          <h3 className="font-display text-xl font-normal mb-2">Mensagens ao viajante</h3>
           <p className="text-sm text-muted-foreground mb-5 max-w-2xl">
             Textos de confirmação e bloqueio no link público. Use a prévia à
             direita para ver cada estado.

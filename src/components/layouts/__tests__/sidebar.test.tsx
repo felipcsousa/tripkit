@@ -18,6 +18,7 @@
 // coupling to snapshots.
 
 import { describe, it, expect, vi, afterEach } from "vitest"
+import userEvent from "@testing-library/user-event"
 import { render, screen, cleanup } from "@testing-library/react"
 
 vi.mock("next/navigation", () => ({
@@ -34,6 +35,18 @@ vi.mock("next/link", () => ({
 
 vi.mock("@/domains/_shared/actions", () => ({
   logout: vi.fn(async () => {}),
+}))
+
+vi.mock("@/components/ui/dropdown-menu", () => ({
+  DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuGroup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuItem: ({ children, render }: { children?: React.ReactNode; render?: React.ReactNode }) => render ?? <div>{children}</div>,
+  DropdownMenuLabel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuSeparator: () => <hr />,
+  DropdownMenuTrigger: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button type="button" {...props}>{children}</button>
+  ),
 }))
 
 import { Sidebar } from "../sidebar"
@@ -71,10 +84,19 @@ describe("<Sidebar /> chrome", () => {
     expect(logoTile!.className).toMatch(/\bbg-primary\b/)
   })
 
-  it("includes Agência in primary nav so mobile bottom-nav is not a surprise entry", () => {
+  it("keeps agency settings out of primary navigation", () => {
     render(<Sidebar />)
-    const agency = screen.getByRole("link", { name: "Agência" })
-    expect(agency).toHaveAttribute("href", "/settings/agency")
+    expect(screen.queryByRole("link", { name: "Agência" })).toBeNull()
+  })
+
+  it("offers one Configurações destination in the account menu", async () => {
+    const user = userEvent.setup()
+    render(<Sidebar />)
+
+    await user.click(screen.getByRole("button", { name: "Menu da conta" }))
+
+    expect(await screen.findByRole("link", { name: "Configurações" })).toHaveAttribute("href", "/settings")
+    expect(screen.queryByRole("link", { name: "Mensagens" })).toBeNull()
   })
 
   it("renders the yellow active indicator (4px left bar) for the current route", () => {

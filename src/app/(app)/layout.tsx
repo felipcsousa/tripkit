@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Sidebar } from "@/components/layouts/sidebar"
 import { BottomNavigation } from "@/components/layouts/bottom-navigation"
-import { LogOut, Building2, MessageSquareText } from "lucide-react"
+import { LogOut, Settings as SettingsIcon } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -62,22 +62,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <DropdownMenuItem
                 render={
                   <Link
-                    href="/settings/agency"
+                    href="/settings"
                     className="flex w-full items-center gap-2 text-[13px]"
                   >
-                    <Building2 className="size-3.5" />
-                    Agência
-                  </Link>
-                }
-              />
-              <DropdownMenuItem
-                render={
-                  <Link
-                    href="/settings/messages"
-                    className="flex w-full items-center gap-2 text-[13px]"
-                  >
-                    <MessageSquareText className="size-3.5" />
-                    Mensagens
+                    <SettingsIcon className="size-3.5" />
+                    Configurações
                   </Link>
                 }
               />

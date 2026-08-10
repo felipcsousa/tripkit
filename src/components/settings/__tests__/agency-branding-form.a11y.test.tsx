@@ -90,7 +90,7 @@ describe("AgencyBrandingForm design system", () => {
     )
     const identity = screen.getByRole("heading", { name: /identidade visual/i })
     const messages = screen.getByRole("heading", { name: /mensagens ao viajante/i })
-    expect(identity.tagName).toBe("H2")
+    expect(identity.tagName).toBe("H3")
     expect(identity.className).toMatch(/font-display/)
     expect(messages.className).toMatch(/font-display/)
     // Sections are hairline-separated <section>s, not Panel card chrome.

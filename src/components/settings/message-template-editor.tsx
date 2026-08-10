@@ -24,6 +24,7 @@ import {
   type MessageTemplate,
   type MessageTemplateContext,
 } from "@/domains/messaging"
+import { useSettingsDirtyState } from "@/components/settings/settings-dirty-provider"
 
 export type EditorMode = "create" | "edit"
 
@@ -105,6 +106,23 @@ function EditorForm({ mode, template, onSaved, onOpenChange }: EditorFormProps) 
   const previewLabelId = useId()
 
   const variables = templateVariablesFor(context)
+
+  // Track dirty state while the editor surface is open. The form is only
+  // mounted while the surrounding ResponsiveSurface is `open`, so
+  // unmounting clears the registration automatically. The id is stable
+  // per template so navigating away and back to the same template keeps
+  // the source identity consistent.
+  const dirtyId = `message-template-${template?.id ?? "new"}`
+  const isFormDirty =
+    mode === "create"
+      ? name.trim().length > 0 ||
+        category.trim().length > 0 ||
+        body.trim().length > 0
+      : name !== (template?.name ?? "") ||
+        category !== (template?.category ?? "") ||
+        context !== (template?.context ?? "lead") ||
+        body !== (template?.body ?? "")
+  useSettingsDirtyState(dirtyId, isFormDirty)
   const preview = React.useMemo(() => {
     if (!body.trim()) return ""
     const result = render({

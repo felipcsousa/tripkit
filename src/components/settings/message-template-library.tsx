@@ -132,6 +132,7 @@ export function MessageTemplateLibrary({
     return (
       <div className="space-y-6 md:space-y-8">
         <PageHeader
+          as="h2"
           editorial
           title="Mensagens"
           description="Templates de WhatsApp para captação e cobrança."
@@ -153,6 +154,7 @@ export function MessageTemplateLibrary({
   return (
     <div className="space-y-6 md:space-y-8">
       <PageHeader
+        as="h2"
         editorial
         title="Mensagens"
         description="Templates de WhatsApp para captação e cobrança."
@@ -168,7 +170,7 @@ export function MessageTemplateLibrary({
       {/* Agency templates section */}
       <section className="border-t border-border-hairline pt-6 md:pt-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h3 className="text-sm font-medium text-muted-foreground">
             Seus templates
             {hasAgencyTemplates && (
               <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
@@ -176,7 +178,7 @@ export function MessageTemplateLibrary({
                 {agencyTemplates.length}
               </span>
             )}
-          </h2>
+          </h3>
         </div>
 
         {!hasAgencyTemplates ? (
@@ -215,13 +217,13 @@ export function MessageTemplateLibrary({
       {nativeTemplates.length > 0 && (
         <section className="border-t border-border-hairline pt-6 md:pt-8">
           <div className="mb-4">
-            <h2 className="text-sm font-medium text-muted-foreground">
+            <h3 className="text-sm font-medium text-muted-foreground">
               Templates Sherdb
               <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
                 {" · "}
                 {nativeTemplates.length}
               </span>
-            </h2>
+            </h3>
           </div>
           <ul className="divide-y divide-border-hairline" data-testid="native-template-list">
             {nativeTemplates.map((template) => (

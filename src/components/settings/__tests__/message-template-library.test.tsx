@@ -85,10 +85,14 @@ beforeEach(() => {
 
 afterEach(() => cleanup())
 
-describe("MessageTemplateLibrary — editorial header", () => {
-  it("renders a PageHeader with editorial title", () => {
+describe("MessageTemplateLibrary — section header", () => {
+  it("renders the section header with editorial title (H2 under the settings layout H1)", () => {
     render(<MessageTemplateLibrary templates={[agencyTemplate, nativeTemplate]} />)
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/mensagens/i)
+    // The settings layout (`/settings/layout.tsx`) owns the page H1
+    // `Configurações`. The library's PageHeader therefore renders as
+    // H2 — a section header under the shared layout, not a competing
+    // H1. The accessible name still identifies the Mensagens section.
+    expect(screen.getByRole("heading", { level: 2, name: /mensagens/i })).toBeInTheDocument()
   })
 
   it("shows the yellow Criar template action when agency templates exist", () => {
@@ -102,6 +106,12 @@ describe("MessageTemplateLibrary — editorial header", () => {
     // No primary Criar template button in the header area; only the empty-state CTA.
     const createButtons = screen.getAllByRole("button", { name: /criar template/i })
     expect(createButtons).toHaveLength(1)
+  })
+
+  it("renders nested Seus templates / Templates Sherdb section headings as H3 under the page-level H2", () => {
+    render(<MessageTemplateLibrary templates={[agencyTemplate, nativeTemplate]} />)
+    expect(screen.getByRole("heading", { level: 3, name: /seus templates/i })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 3, name: /templates sherdb/i })).toBeInTheDocument()
   })
 })
 

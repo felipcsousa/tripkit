@@ -1,12 +1,20 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
+/**
+ * `/settings` loading state — mirrors the canonical Agência content
+ * (hairline editorial form) when the parent layout's H1 `Configurações`
+ * and `NavTabs` are already visible. Page padding is owned by the
+ * authenticated `app/(app)/layout.tsx`; the route loading MUST NOT
+ * reintroduce a second padding wrapper or the page would render with
+ * 2× the intended horizontal padding.
+ *
+ * Structure mirrors the hairline editorial form (not Panel cards):
+ *   1. Section header (h2-shaped, 7xl of the live `Como o viajante te
+ *      vê`) + description skeleton.
+ *   2. Two-column grid: form column (sections separated by hairline
+ *      borders) + preview column.
+ */
 export default function Loading() {
-  // The authenticated `app/(app)/layout.tsx` already wraps every
-  // route child in `mx-auto max-w-[1280px] px-4 pb-6 pt-14
-  // md:px-8 md:py-8`, so this loading state MUST NOT add a second
-  // `px-4 py-8 md:py-12 pb-24` page-padding wrapper around its
-  // content. Page-level spacing is owned by the layout.
-  // Structure mirrors the hairline editorial form (not Panel cards).
   return (
     <div className="space-y-6 md:space-y-8">
       <div className="space-y-2">

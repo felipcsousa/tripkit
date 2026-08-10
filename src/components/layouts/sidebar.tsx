@@ -7,10 +7,9 @@ import {
   Users,
   Wallet,
   Contact,
-  Building2,
+  Settings as SettingsIcon,
   LogOut,
   ChevronsUpDown,
-  MessageSquareText,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -31,9 +30,6 @@ const navItems = [
   { href: "/trips", label: "Viagens", icon: Users },
   { href: "/travelers", label: "Clientes", icon: Contact },
   { href: "/receivables", label: "Recebíveis", icon: Wallet },
-  // Same primary entry as mobile bottom-nav so "Agência" is not a surprise
-  // on small screens (settings also remains in the account menu).
-  { href: "/settings/agency", label: "Agência", icon: Building2 },
 ]
 
 interface SidebarProps {
@@ -113,24 +109,17 @@ export function Sidebar({ userName, agencyName, userInitials }: SidebarProps) {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <Link
-                href="/settings/agency"
-                className="flex w-full items-center gap-2 text-[13px]"
-              >
-                <Building2 className="size-3.5" />
-                Agência
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <Link
-                href="/settings/messages"
-                className="flex w-full items-center gap-2 text-[13px]"
-              >
-                <MessageSquareText className="size-3.5" />
-                Mensagens
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <Link
+                  href="/settings"
+                  className="flex w-full items-center gap-2 text-[13px]"
+                >
+                  <SettingsIcon className="size-3.5" />
+                  Configurações
+                </Link>
+              }
+            />
             <DropdownMenuSeparator />
             <DropdownMenuItem>
               <form action={logout} className="w-full">
