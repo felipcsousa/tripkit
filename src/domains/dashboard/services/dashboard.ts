@@ -419,8 +419,18 @@ export async function loadDashboardData(
     }
   })
 
-  const pipelineCount = trips.filter((t) => isPublishedTrip(t.status) && t.status !== "closed").length
-  const publishedCount = trips.filter((t) => isPublishedTrip(t.status)).length
+  // Optimization: use a single-pass loop to compute multiple scalar metrics
+  // without chained array methods, eliminating intermediate array allocations.
+  let pipelineCount = 0
+  let publishedCount = 0
+  for (const t of trips) {
+    if (isPublishedTrip(t.status)) {
+      publishedCount++
+      if (t.status !== "closed") {
+        pipelineCount++
+      }
+    }
+  }
 
   return {
     trips,
