@@ -1,3 +1,7 @@
 ## $(date +%Y-%m-%d) - Decorative SVGs in Base Components
 **Learning:** Purely decorative icons in structural or action components (like XIcon for closing dialogs or sheets, and Copy for copy buttons) without `aria-hidden` attributes cause screen reader redundancy and clutter. Some buttons handle the text fallback via an adjacent `.sr-only` span or `aria-label`, leaving the SVG itself as an unlabelled graphic.
 **Action:** Always verify decorative `lucide-react` icons (or any purely visual SVG) contain `aria-hidden="true"` to prevent assistive technology from exposing them as nameless elements or announcing confusing defaults. Check shared/base UI components as they replicate this issue globally.
+
+## 2025-02-12 - Inline Edit Form Async States & A11y
+**Learning:** When using inline edit forms with async saves (e.g., in a list of contact details or form answers), users can lose context or feel uncertain if the 'Save' button lacks visual loading feedback, especially since the button itself doesn't disappear immediately during the save. Furthermore, icon-only edit triggers often lack `aria-hidden="true"` on their SVGs, leading to redundant or confusing screen reader announcements when an `aria-label` is already present on the parent button.
+**Action:** Always wrap async save logic with a `saving` state and visually reflect this state by disabling inputs/buttons and displaying a loading indicator (like a spinner) inside the save button. Additionally, always add `aria-hidden="true"` to SVGs inside icon-only buttons that use `aria-label`.

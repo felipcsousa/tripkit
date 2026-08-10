@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Mail, Phone, Pencil } from "lucide-react"
+import { Mail, Phone, Pencil, Loader2 } from "lucide-react"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -164,6 +164,7 @@ function ContactRow({
             onClick={onSave}
             disabled={saving}
           >
+            {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
             Salvar
           </Button>
         </div>
@@ -193,7 +194,7 @@ function ContactRow({
           disabled={saving}
           className="min-h-11 min-w-11 md:min-h-9 md:min-w-9 inline-flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-50"
         >
-          <Pencil className="size-4" />
+          <Pencil className="size-4" aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { showSuccess, showError } from "@/lib/feedback"
 import { updateLeadCustomFieldsAction } from "@/domains/leads/actions"
 import { Button } from "@/components/ui/button"
+import { Loader2 } from "lucide-react"
 
 interface FieldRef {
   id: string
@@ -73,6 +74,7 @@ function EditActions({
         Cancelar
       </Button>
       <Button type="button" variant="dark" size="xs" onClick={onConfirm} disabled={saving}>
+        {saving && <Loader2 className="mr-1.5 size-3 animate-spin" aria-hidden="true" />}
         Salvar
       </Button>
     </div>
