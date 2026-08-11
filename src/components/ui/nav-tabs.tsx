@@ -68,7 +68,7 @@ export function NavTabs({ items, ariaLabel, className, layoutId = "nav-tabs-acti
                     : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                 )}
               >
-                {Icon && <Icon className="size-4" />}
+                {Icon && <Icon className="size-4" aria-hidden="true" />}
                 {item.label}
                 {item.count !== undefined && item.count > 0 && (
                   <span

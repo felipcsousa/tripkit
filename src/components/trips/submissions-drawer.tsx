@@ -317,7 +317,7 @@ export function SubmissionsDrawer({ submissionId, onClose }: Props) {
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
-                        {statusLabel(o.status)} <ExternalLink className="size-3" />
+                        {statusLabel(o.status)} <ExternalLink className="size-3" aria-hidden="true" />
                       </div>
                     </Link>
                   </li>

@@ -52,7 +52,7 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{trip.name}</p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-            <MapPin className="size-3 stroke-[2]" />
+            <MapPin className="size-3 stroke-[2]" aria-hidden="true" />
             <span className="font-mono tabular-nums">
               {formatDateRange(trip.departureDate, trip.returnDate)}
             </span>{" "}
@@ -99,7 +99,7 @@ function DashboardRow({ trip }: { trip: TripSummaryView }) {
         </p>
         <p className="text-[11px] text-muted-foreground">receita</p>
       </div>
-      <ChevronRight className="hidden size-4 text-muted-foreground transition-transform group-hover/row:translate-x-0.5 md:block" />
+      <ChevronRight className="hidden size-4 text-muted-foreground transition-transform group-hover/row:translate-x-0.5 md:block" aria-hidden="true" />
     </Link>
   )
 }
@@ -181,7 +181,7 @@ function MobileCard({
         </div>
         <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <MapPin className="size-3" />
+            <MapPin className="size-3" aria-hidden="true" />
             {trip.destination}
           </span>
           <span>
@@ -195,7 +195,7 @@ function MobileCard({
           </span>
         </div>
       </div>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   )
 }
