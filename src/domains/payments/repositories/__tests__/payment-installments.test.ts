@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import {
   PaymentConflictError,
+  PaymentForbiddenError,
   PaymentNotFoundError,
 } from "@/domains/payments/errors"
 
@@ -84,6 +85,7 @@ import {
   selectInstallmentsForAgency,
   selectOverdueTotalsForAgency,
   selectPaidInstallmentsForAgencyInMonth,
+  unmarkInstallmentAsPaid,
   updateInstallmentAsPaid,
 } from "../payment-installments"
 
@@ -805,3 +807,102 @@ describe("updateInstallmentAsPaid", () => {
     })
   })
 })
+
+describe("unmarkInstallmentAsPaid (T25 cycle 3 — reversibility)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  /**
+   * Cycle 3 — T25: the unmark path is test-asserted against the
+   * `unmark_installment_as_paid` RPC, not against a direct
+   * `payment_installments` update. The mock simulates the RPC's
+   * outcome (success or one of the three Postgres errcodes).
+   */
+  function setupUnmarkRpc(opts: { error: { code?: string; message?: string } | null }) {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: opts.error })
+    createClientMock.mockResolvedValue({ rpc })
+    return { rpc }
+  }
+
+  const unmarkInput = {
+    installmentId: "inst-1",
+    agencyId: AGENCY_ID,
+    reason: "Cobrança duplicada",
+    revertedBy: "user-1",
+  }
+
+  it("invokes `unmark_installment_as_paid` RPC with the four named arguments", async () => {
+    const { rpc } = setupUnmarkRpc({ error: null })
+    await unmarkInstallmentAsPaid(unmarkInput)
+    expect(rpc).toHaveBeenCalledWith("unmark_installment_as_paid", {
+      p_installment_id: "inst-1",
+      p_agency_id: AGENCY_ID,
+      p_user_id: "user-1",
+      p_reason: "Cobrança duplicada",
+    })
+  })
+
+  it("returns void on success", async () => {
+    setupUnmarkRpc({ error: null })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).resolves.toBeUndefined()
+  })
+
+  it("maps 42501 (auth/agency) to PaymentForbiddenError", async () => {
+    setupUnmarkRpc({ error: { code: "42501", message: "Not authorized to mutate payment installments" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentForbiddenError)
+  })
+
+  it("maps 42501 (cross-agency) to PaymentForbiddenError", async () => {
+    setupUnmarkRpc({ error: { code: "42501", message: "Installment does not belong to the supplied agency" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentForbiddenError)
+  })
+
+  it("maps P0002 (not found) to PaymentNotFoundError", async () => {
+    setupUnmarkRpc({ error: { code: "P0002", message: "Installment not found" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentNotFoundError)
+  })
+
+  it("maps P0001 (already pending) to PaymentConflictError", async () => {
+    setupUnmarkRpc({ error: { code: "P0001", message: "Installment is not paid (current: pending)" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentConflictError)
+  })
+
+  it("maps P0001 (archived plan) to PaymentConflictError", async () => {
+    setupUnmarkRpc({ error: { code: "P0001", message: "Payment plan is archived" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentConflictError)
+  })
+
+  it("maps P0001 (empty reason) to PaymentConflictError", async () => {
+    setupUnmarkRpc({ error: { code: "P0001", message: "reason is required for reversibility" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toBeInstanceOf(PaymentConflictError)
+  })
+
+  it("rethrows unknown Postgres errors (does not swallow them)", async () => {
+    setupUnmarkRpc({ error: { code: "42P01", message: "undefined_table" } })
+    await expect(unmarkInstallmentAsPaid(unmarkInput)).rejects.toEqual({
+      code: "42P01",
+      message: "undefined_table",
+    })
+  })
+
+  it("forbids reason > 500 chars at the schema layer (audit budget)", async () => {
+    const { unmarkInstallmentPaidSchema } = await import("@/domains/payments/schemas/installment")
+    const long = "a".repeat(501)
+    const parsed = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "inst-1",
+      reason: long,
+    })
+    expect(parsed.success).toBe(false)
+  })
+
+  it("forbids whitespace-only reason at the schema layer", async () => {
+    const { unmarkInstallmentPaidSchema } = await import("@/domains/payments/schemas/installment")
+    const parsed = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "inst-1",
+      reason: "   ",
+    })
+    expect(parsed.success).toBe(false)
+  })
+})
+

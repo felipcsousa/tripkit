@@ -65,12 +65,12 @@ import {
   prepareRevenueExit,
   archiveAfterRevenueExit,
   assertNoActivePlansForStatusChange,
+  transitionOutOfRevenueWithArchive,
   ActivePaymentPlansBlockStatusChangeError,
   SUBMISSION_PLAN_LIFECYCLE_ERROR,
   type SubmissionPlanLifecycleErrorCode,
 } from "@/domains/payments/server"
 import { getTripGroupForAgency } from "@/domains/trips/services/trip-groups"
-
 const ERRORS = {
   FORBIDDEN: "Sem permissão para criar leads manuais.",
   TRIP_NOT_FOUND: "Viagem não encontrada.",
@@ -88,6 +88,8 @@ const ERRORS = {
   BULK_HISTORY_FAILED: "Não foi possível registrar todas as alterações.",
   BULK_ACTIVE_PLAN_BLOCKED:
     "Alguns leads têm planos ativos. Atualize esses leads individualmente.",
+  BULK_REVENUE_EXIT_BLOCKED:
+    "Saída de Ganho em massa não é suportada. Abra cada lead e confirme a saída individualmente.",
   ACTIVE_PLAN_EXIT_REQUIRES_CONFIRM:
     "Este lead tem plano ativo. Abra o lead e confirme a saída de Ganho.",
   ARCHIVE_PLAN_FAILED: "Não foi possível arquivar o plano de pagamento.",
@@ -374,12 +376,12 @@ async function enforceRevenueExitPolicy(input: {
   toStatus: string
   confirmArchive: boolean
 }): Promise<
-  | { ok: true; archiveAfterTransition: null }
-  | { ok: true; archiveAfterTransition: { agencyId: string } }
+  | { ok: true; archiveAfterTransition: null; isRevenueExit: false }
+  | { ok: true; archiveAfterTransition: { agencyId: string } | null; isRevenueExit: true }
   | { ok: false; error: string }
 > {
   if (isRevenueStatus(input.toStatus)) {
-    return { ok: true, archiveAfterTransition: null }
+    return { ok: true, archiveAfterTransition: null, isRevenueExit: false }
   }
 
   const ctx = await selectSubmissionContext(input.submissionId)
@@ -387,9 +389,14 @@ async function enforceRevenueExitPolicy(input: {
     return { ok: false, error: ERRORS.SUBMISSION_NOT_FOUND }
   }
   if (!isRevenueStatus(ctx.status)) {
-    return { ok: true, archiveAfterTransition: null }
+    return { ok: true, archiveAfterTransition: null, isRevenueExit: false }
   }
 
+  // Source is 'won' AND target is not revenue. This is a revenue
+  // exit; the new transition_out_of_revenue_with_archive RPC (T16)
+  // is the only path forward. T17 closes the legacy
+  // transition_submission_status backdoor at the SQL level, so the
+  // JS side must not even attempt the legacy call.
   const agencyId = ctx.trip_groups.agency_id
   const decision = await prepareRevenueExit({
     submissionId: input.submissionId,
@@ -402,6 +409,7 @@ async function enforceRevenueExitPolicy(input: {
   return {
     ok: true,
     archiveAfterTransition: decision.archiveAfter,
+    isRevenueExit: true,
   }
 }
 
@@ -481,6 +489,52 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: revenueExit.error }
     }
 
+    // Cycle 2 — T18: revenue-exit path uses the new atomic RPC
+    // (transition_out_of_revenue_with_archive) defined in T16. T17
+    // closes the legacy backdoor at the SQL level too, so the JS
+    // side must not even attempt the legacy transition_submission_status
+    // call. The new RPC bundles the status change + history row +
+    // plan archive + installment cancel in a single transaction, so
+    // `archiveAfterRevenueExit` is no longer called for revenue
+    // exits (the audit's atomicity requirement).
+    if (revenueExit.isRevenueExit) {
+      try {
+        await transitionOutOfRevenueWithArchive({
+          submissionId: parsed.submissionId,
+          agencyId,
+          userId,
+          toStatus: parsed.toStatus as "lost" | "new" | "negotiating" | "contacted",
+          metadata: {
+            // Spread operator metadata first, then force archive_intent
+            // from the revenue-exit decision. A client-supplied
+            // metadata.archive_intent must not override the audit gate.
+            ...metadata,
+            archive_intent: revenueExit.archiveAfterTransition !== null,
+          },
+        })
+      } catch (rpcErr) {
+        console.error(
+          "updateSubmissionStatusAction transitionOutOfRevenueWithArchive RPC failed:",
+          rpcErr,
+        )
+        return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
+      }
+      // Cache soft-refresh after a successful atomic revenue exit.
+      // The new RPC may have archived a plan, so the /receivables
+      // path must be revalidated. A failed revalidate does NOT
+      // fail the toast — the transition itself succeeded.
+      try {
+        revalidatePath("/receivables")
+      } catch (revalErr) {
+        console.error(
+          "updateSubmissionStatusAction receivables revalidate failed:",
+          revalErr,
+        )
+      }
+      await invalidateSubmissionPath(parsed.submissionId)
+      return { ok: true as const, data: undefined }
+    }
+
     // Won + optional payment plan: payments owns parse/validate/commit.
     // absent → legacy transition_submission_status (mark won, plan later).
     // invalid → hard fail without transition.
@@ -507,6 +561,15 @@ export async function updateSubmissionStatusAction(
           console.error("updateSubmissionStatusAction transitionToWon RPC failed:", rpcErr)
           return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
         }
+        // Cycle 1 — T11: revalidate /receivables on the success
+        // branch of commitWonWithPlan. The legacy transition path
+        // only invalidated the submission-scoped cache; the new
+        // create-plan path adds a plan to an already-won lead,
+        // which surfaces on /receivables immediately. Without this
+        // call, the operator would still see the lead in the
+        // "won without plan" pending panel until the next full
+        // page reload.
+        revalidatePath("/receivables")
         await invalidateSubmissionPath(parsed.submissionId)
         return { ok: true as const, data: undefined }
       }
@@ -524,34 +587,8 @@ export async function updateSubmissionStatusAction(
       return { ok: false as const, error: ERRORS.UPDATE_STATUS_FAILED }
     }
 
-    // Server-owned archive: confirmArchive means "perform archive", not
-    // "trust the client to archive later". Idempotent when no active plan.
-    if (revenueExit.archiveAfterTransition) {
-      try {
-        await archiveAfterRevenueExit({
-          submissionId: parsed.submissionId,
-          agencyId: revenueExit.archiveAfterTransition.agencyId,
-        })
-      } catch (archiveErr) {
-        console.error(
-          "updateSubmissionStatusAction archive after revenue exit failed:",
-          archiveErr,
-        )
-        return { ok: false as const, error: ERRORS.ARCHIVE_PLAN_FAILED }
-      }
-      // Cache soft-refresh after a successful archive; never fail the
-      // transition toast if revalidation throws in tests/edge runtimes.
-      try {
-        revalidatePath("/receivables")
-      } catch (revalErr) {
-        console.error(
-          "updateSubmissionStatusAction receivables revalidate failed:",
-          revalErr,
-        )
-      }
-    }
-
     await invalidateSubmissionPath(parsed.submissionId)
+
 
     return { ok: true as const, data: undefined }
   })
@@ -649,6 +686,36 @@ export async function bulkUpdateSubmissionStatusAction(
     // — moving TO "won" never needs this check. The delegated payments
     // service handles the embedded agency_id filter (defense-in-depth on
     // top of RLS) so the leads action only sees a pass/fail signal.
+    // Cycle 2 — reviewer's P1 finding: bulk leave-won is a
+    // revenue-exit backdoor. The atomic exit RPC archives active
+    // plans and is single-lead only; bulk can't show a confirmation
+    // dialog. Gate on SOURCE rows that are currently `won` AND a
+    // non-won target (true leave-revenue). Bulk `toStatus=won` with
+    // some already-won rows is not a leave-won path.
+    const leavingRevenue =
+      rows.some((r) => r.status === "won") &&
+      !isRevenueStatus(parsed.toStatus)
+    if (leavingRevenue) {
+      console.error(
+        "bulkUpdateSubmissionStatusAction blocked revenue exit (atomic path is single-lead only)",
+        {
+          tripId: parsed.tripId,
+          count: parsed.submissionIds.length,
+          toStatus: parsed.toStatus,
+        },
+      )
+      return {
+        ok: false as const,
+        error: ERRORS.BULK_REVENUE_EXIT_BLOCKED,
+      }
+    }
+    //
+    // Active-plan guard: leaving a lead with an active plan would
+    // silently orphan the plan. The delegated payments service
+    // handles the embedded agency_id filter (defense-in-depth on
+    // top of RLS). The `leavingRevenue` hard-block above already
+    // handled the revenue-exit case; this guard runs only for
+    // non-revenue transitions.
     if (!isRevenueStatus(parsed.toStatus)) {
       try {
         await assertNoActivePlansForStatusChange({
@@ -662,7 +729,7 @@ export async function bulkUpdateSubmissionStatusAction(
             {
               tripId: parsed.tripId,
               count: e.conflictingSubmissionIds.size,
-            }
+            },
           )
           return {
             ok: false as const,

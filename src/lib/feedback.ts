@@ -17,6 +17,12 @@ import { toast } from "sonner"
 
 const TECHNICAL_PATTERNS: ReadonlyArray<RegExp> = [
   /\bPGRST\d{2,}\b/,
+  // Procedural SQLSTATE (P0001 raise exception, P0002 no_data, …).
+  /\bP0\d{3}\b/,
+  // Enumerated numeric SQLSTATE codes our stack actually surfaces
+  // (auth, integrity, data, syntax). Context-free bare \d{5} is too
+  // broad for operator-facing copy (pedido refs, counts).
+  /\b(?:42501|23505|23514|23503|23502|22P02|22007|22008|22012|42601|42703|42883|42P01|40P01)\b/,
   /\bPG\d{3,}\b/,
   /https?:\/\//,
   /[A-Z][a-z]+(?:Error|Exception)\b/,

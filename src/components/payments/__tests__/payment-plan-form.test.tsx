@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, cleanup, within } from "@testing-library/react"
+import {
+  render,
+  screen,
+  cleanup,
+  within,
+  fireEvent,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 afterEach(() => cleanup())
@@ -206,5 +212,126 @@ describe("PaymentPlanForm — mono rule (design.md §3)", () => {
       expect(item.className).toContain("font-mono")
       expect(item.className).toContain("tabular-nums")
     }
+  })
+})
+
+// Cycle 1 — T7: PaymentPlanForm exposes a "Já recebi a entrada" toggle
+// that lifts priorDepositPaid into the form payload. When the toggle
+// is OFF the legacy behavior is unchanged. When ON, the Entrada
+// input becomes a readonly line item, the sub-form reveals
+// paidAt / paidMethod / optional receiptUrl / optional notes, the
+// first-due-date label becomes "1º vencimento (após entrada)", and
+// the preview marks position 1 as Pago.
+describe("PaymentPlanForm — toggle 'Já recebi a entrada' (T7)", () => {
+  it("renders the 'Já recebi a entrada' toggle", () => {
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />)
+    expect(
+      screen.getByRole("checkbox", { name: /já recebi a entrada/i }),
+    ).toBeInTheDocument()
+  })
+
+  it("when the toggle is OFF, the form behaves as today (no priorDepositPaid, Entrada is editable)", async () => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={onSubmit} />)
+
+    // The Entrada input remains editable.
+    const deposit = screen.getByLabelText(/deposit_cents/i)
+    expect(deposit).not.toBeDisabled()
+
+    await user.type(deposit, "1000")
+    await user.click(screen.getByRole("button", { name: /criar plano/i }))
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    const [payload] = onSubmit.mock.calls[0] as [{ priorDepositPaid?: unknown }]
+    expect(payload.priorDepositPaid).toBeUndefined()
+  })
+
+  it("when the toggle is ON, the Entrada field becomes a readonly line item and the sub-form is shown", async () => {
+    const user = userEvent.setup()
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />)
+
+    await user.click(
+      screen.getByRole("checkbox", { name: /já recebi a entrada/i }),
+    )
+
+    // The Entrada input becomes disabled. We look it up by id because
+    // the readonly line item keeps id="deposit_cents" but its label
+    // text is "Entrada" (not "deposit_cents" anymore), so the
+    // label-based getByLabelText would not find it.
+    const deposit = document.getElementById("deposit_cents") as HTMLInputElement
+    expect(deposit).toBeDisabled()
+    expect(
+      screen.getByLabelText(/data do pagamento da entrada/i),
+    ).toBeInTheDocument()
+  })
+
+  it("when the toggle is ON and the operator fills the sub-form, onSubmit carries priorDepositPaid", async () => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={onSubmit} />)
+
+    // Fill Entrada first (still editable while toggle is OFF). The
+    // mock CurrencyInput multiplies the typed value by 100, so typing
+    // "10" yields depositCents = 1000 (R$ 10.00) — well under the
+    // 480000 cents total.
+    await user.type(screen.getByLabelText(/deposit_cents/i), "10")
+    await user.clear(screen.getByLabelText(/número de parcelas/i))
+    await user.type(screen.getByLabelText(/número de parcelas/i), "3")
+
+    await user.click(
+      screen.getByRole("checkbox", { name: /já recebi a entrada/i }),
+    )
+
+    // jsdom does not implement date input value propagation via
+    // userEvent.type; use fireEvent.change with the valueAsNumber
+    // payload the real form reads. The picker id is the form's
+    // `priorDepositPaidAt` field.
+    const paidAtInput = screen.getByLabelText(/data do pagamento/i)
+    fireEvent.change(paidAtInput, {
+      target: { value: "2026-08-01" },
+    })
+
+    await user.click(screen.getByRole("button", { name: /criar plano/i }))
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    const [payload] = onSubmit.mock.calls[0] as [
+      { priorDepositPaid?: { paidAt: string; paidMethod: string } },
+    ]
+    expect(payload.priorDepositPaid?.paidAt).toBe("2026-08-01")
+    expect(payload.priorDepositPaid?.paidMethod).toBe("pix")
+  })
+
+  it("when the toggle is ON, the preview marks position 1 as Pago and the header reads 'N restantes · M no total'", async () => {
+    const user = userEvent.setup()
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />)
+
+    await user.type(screen.getByLabelText(/deposit_cents/i), "10")
+    await user.clear(screen.getByLabelText(/número de parcelas/i))
+    await user.type(screen.getByLabelText(/número de parcelas/i), "3")
+
+    await user.click(
+      screen.getByRole("checkbox", { name: /já recebi a entrada/i }),
+    )
+
+    const preview = screen.getByTestId("installment-preview")
+    const items = within(preview).getAllByRole("listitem")
+    // The first row carries a "Pago" tag.
+    expect(items[0]?.textContent).toMatch(/pago/i)
+
+    expect(preview.textContent).toMatch(/3\s+no total/i)
+  })
+
+  it("when the toggle is ON, the firstDueDate label becomes '1º vencimento (após entrada)'", async () => {
+    const user = userEvent.setup()
+    render(<PaymentPlanForm totalCents={480_000} onSubmit={() => {}} />)
+
+    expect(screen.getByText(/^1º vencimento$/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("checkbox", { name: /já recebi a entrada/i }))
+
+    expect(
+      screen.getByText(/1º vencimento \(após entrada\)/),
+    ).toBeInTheDocument()
   })
 })

@@ -311,3 +311,138 @@ describe("createPaymentPlanForSubmissionSchema (renamed from ...ActionSchema)", 
     ).toBeUndefined()
   })
 })
+
+// Cycle 1 — T2: prior-deposit-paid Zod schema
+// The "Já recebi a entrada" toggle exposes a sub-form with paidAt,
+// paidMethod, optional receiptUrl, and optional notes. The schema
+// mirrors the cross-field guards: priorDepositPaid requires a
+// non-zero deposit AND at least 2 installments (deposit === total is
+// the existing "single installment" path, which is the legacy
+// toggle-OFF behavior).
+describe("priorDepositPaid schema", () => {
+  it("accepts priorDepositPaid when deposit > 0 and installmentCount >= 2", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-01",
+        paidMethod: "pix",
+        receiptUrl: "https://example.com/receipt",
+        notes: "Recebido via WhatsApp",
+      },
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("accepts priorDepositPaid without optional receiptUrl and notes", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-01",
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("rejects priorDepositPaid when depositCents === 0", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 0,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-01",
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects priorDepositPaid when installmentCount === 1", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 1,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-01",
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects priorDepositPaid when paidAt is in the future", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const future = "2999-12-31"
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: future,
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects priorDepositPaid when paidAt is after firstDueDate", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-20",
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects priorDepositPaid when paidMethod is outside the enum", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "2026-07-01",
+        // Force the literal "crypto" through the schema's strict
+        // PaymentMethod enum. Using `as never` keeps TypeScript quiet
+        // without the unused @ts-expect-error directive.
+        paidMethod: "crypto" as never,
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects priorDepositPaid when paidAt does not match ISO 8601 YYYY-MM-DD", () => {
+    const schema = makePaymentPlanFormFieldsSchema(1000_00)
+    const result = schema.safeParse({
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: "2026-07-15",
+      paymentMethod: "pix",
+      priorDepositPaid: {
+        paidAt: "01/07/2026",
+        paidMethod: "pix",
+      },
+    })
+    expect(result.success).toBe(false)
+  })
+})

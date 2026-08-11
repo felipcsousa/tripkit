@@ -18,3 +18,4 @@ export {
   type RevenueExitDecision,
   type SubmissionPlanLifecycleErrorCode,
 } from "./services/submission-plan-lifecycle"
+export { transitionOutOfRevenueWithArchive } from "./repositories/transition-out-of-revenue"

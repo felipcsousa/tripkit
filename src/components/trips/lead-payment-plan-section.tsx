@@ -6,7 +6,7 @@ import {
   splitInstallmentsForSchedule,
 } from "@/domains/payments"
 import { isRevenueStatus } from "@/domains/leads"
-import { RegisterInstallmentPayment } from "@/components/payments/register-installment-payment"
+import { RegisterInstallmentPayment, UnmarkInstallmentPayment } from "@/components/payments/register-installment-payment"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InsightCallout } from "@/components/ui/insight-callout"
@@ -163,7 +163,13 @@ function ActivePlanPanel({
             {pending.length > 0 && (
               <ul className="border-t border-border-hairline">
                 {pending.map((installment) => (
-                  <ScheduleRow key={installment.id} installment={installment} />
+                  <ScheduleRow
+                    key={installment.id}
+                    installment={installment}
+                    paymentMethod={plan.payment_method}
+                    travelerName={travelerName}
+                    tripName={tripName}
+                  />
                 ))}
               </ul>
             )}
@@ -174,7 +180,14 @@ function ActivePlanPanel({
                 </summary>
                 <ul className="mt-2 border-t border-border-hairline">
                   {settled.map((installment) => (
-                    <ScheduleRow key={installment.id} installment={installment} />
+                    <ScheduleRow
+                      key={installment.id}
+                      installment={installment}
+                      paymentMethod={plan.payment_method}
+                      travelerName={travelerName}
+                      tripName={tripName}
+                      onRefresh={onRefresh}
+                    />
                   ))}
                 </ul>
               </details>
@@ -188,8 +201,16 @@ function ActivePlanPanel({
 
 function ScheduleRow({
   installment,
+  paymentMethod,
+  travelerName,
+  tripName,
+  onRefresh,
 }: {
   installment: PaymentPlanWithInstallments["payment_installments"][number]
+  paymentMethod: PaymentPlanWithInstallments["payment_method"]
+  travelerName: string
+  tripName: string
+  onRefresh?: () => void | Promise<void>
 }) {
   const isPaid = installment.status === "paid"
   return (
@@ -207,9 +228,34 @@ function ScheduleRow({
           </p>
         </div>
       </div>
-      <Badge variant={isPaid ? "secondary" : "outline"} size="sm">
-        {INSTALLMENT_STATUS_LABELS[installment.status] ?? installment.status}
-      </Badge>
+      <div className="flex shrink-0 items-center gap-2">
+        <Badge variant={isPaid ? "secondary" : "outline"} size="sm">
+          {INSTALLMENT_STATUS_LABELS[installment.status] ?? installment.status}
+        </Badge>
+        {isPaid && onRefresh ? (
+          <UnmarkInstallmentPayment
+            installmentId={installment.id}
+            position={installment.position}
+            amountCents={installment.amount_cents}
+            dueDate={installment.due_date}
+            paidMethod={paymentMethod}
+            travelerName={travelerName}
+            tripName={tripName}
+            onUnmarked={onRefresh}
+            trigger={(open) => (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={open}
+                className="min-h-11 md:min-h-9"
+              >
+                Estornar
+              </Button>
+            )}
+          />
+        ) : null}
+      </div>
     </li>
   )
 }

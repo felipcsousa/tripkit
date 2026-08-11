@@ -39,6 +39,16 @@ describe("feedback sanitizer", () => {
     expect(sanitizeErrorMessage("PGRST116 not found")).toBe(
       "Algo deu errado. Tente novamente em instantes."
     )
+    expect(sanitizeErrorMessage("P0001: Installment is not paid (current: pending)")).toBe(
+      "Algo deu errado. Tente novamente em instantes."
+    )
+    // Postgres SQLSTATE codes (class+subclass) must be technical.
+    expect(sanitizeErrorMessage("42501: Not authorized")).toBe(
+      "Algo deu errado. Tente novamente em instantes."
+    )
+    expect(sanitizeErrorMessage("duplicate key 23505 violates unique constraint")).toBe(
+      "Algo deu errado. Tente novamente em instantes."
+    )
     expect(sanitizeErrorMessage("SupabaseAuthError: invalid jwt")).toBe(
       "Algo deu errado. Tente novamente em instantes."
     )
@@ -51,15 +61,17 @@ describe("feedback sanitizer", () => {
   })
 
   it("preserves legitimate pt-BR error messages with numbers", () => {
-    // Regression: the previous catch-all /\b\d{3}\b/ matched any 3-digit
-    // number (e.g. "Limite de 100 reservas" or "R$ 1.234,56") and forced
-    // the generic fallback, leaking the false impression of an error.
+    // Regression: bare /\b\d{5}\b/ would kill operator-facing copy that
+    // happens to contain five digits (pedido refs, counts, etc.).
     expect(sanitizeErrorMessage("Limite de 100 reservas.")).toBe(
       "Limite de 100 reservas."
     )
     expect(sanitizeErrorMessage("R$ 1.234,56")).toBe("R$ 1.234,56")
     expect(sanitizeErrorMessage("Senha precisa de pelo menos 8 caracteres.")).toBe(
       "Senha precisa de pelo menos 8 caracteres."
+    )
+    expect(sanitizeErrorMessage("Pedido 12345 não encontrado.")).toBe(
+      "Pedido 12345 não encontrado."
     )
   })
 

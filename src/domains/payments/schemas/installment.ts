@@ -57,6 +57,23 @@ export const markInstallmentPaidSchema = z.object({
 
 export type MarkInstallmentPaidInput = z.infer<typeof markInstallmentPaidSchema>
 
+// Cycle 3 — T25: reversibility schema. The repository nulls paid_* and
+// prepends a `[revertido YYYY-MM-DD por user X — motivo: REASON]` line to
+// `notes`, so the reason MUST be non-empty (defense-in-depth: an empty
+// reason leaves an audit row with "motivo:" and nothing after it).
+// AGENTS.md ReDoS rule: chain .max() before any string refinement.
+export const unmarkInstallmentPaidSchema = z.object({
+  installmentId: z.string().max(36).uuid(),
+  reason: z
+    .string()
+    .max(500)
+    .refine((v) => v.trim().length > 0, {
+      message: "Motivo é obrigatório para estornar o pagamento.",
+    }),
+})
+
+export type UnmarkInstallmentPaidInput = z.infer<typeof unmarkInstallmentPaidSchema>
+
 export const InstallmentListItemSchema = z.object({
   id: z.string().max(36).uuid(),
   tripGroupId: z.string().max(36).uuid(),

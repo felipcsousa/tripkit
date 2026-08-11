@@ -6,6 +6,7 @@ import {
   DEFAULT_CURRENCY,
   type PaymentMethod,
 } from "@/domains/payments/schemas/payment-plan"
+import { APP_TIME_ZONE, formatLocalDate, parseLocalISODate } from "@/lib/format"
 
 /**
  * Won submissions without an active payment plan (for the /receivables pending
@@ -249,6 +250,20 @@ export interface CreatePaymentPlanForSubmissionInput {
   firstDueDate: string
   paymentMethod: PaymentMethod
   notes?: string
+  /**
+   * Cycle 1 — T4: prior-deposit-paid metadata. When provided, the
+   * generated position-1 installment carries the paid* fields so the
+   * very same RPC write lands the row as `status='paid'`. Optional:
+   * omitted (or `undefined`) preserves the legacy "deposit due on
+   * day 0, paid later via payInstallment" behavior.
+   */
+  priorDepositPaid?: {
+    paidAt: Date
+    paidMethod: PaymentMethod
+    paidAmountCents: number
+    receiptUrl?: string
+    notes?: string
+  }
 }
 
 /**
@@ -258,32 +273,62 @@ export interface CreatePaymentPlanForSubmissionInput {
  * `transition-to-won.ts` pattern).
  */
 const rpcReturnSchema = z.string().max(36).uuid()
-
-/** YYYY-MM-DD slice from a Date — the create-plan RPC consumes date-only strings. */
+/** YYYY-MM-DD slice from a Date — the create-plan RPC consumes date-only strings.
+ *
+ * Cycle 1 — T9 review: `d.toISOString().substring(0, 10)` would deliver
+ * the UTC date, which a São Paulo operator at 22:00 BRT sees as
+ * tomorrow. Reuse `formatLocalDate(..., APP_TIME_ZONE)` so the JS
+ * generator and the DB-side overdue view (which uses
+ * `(now() at time zone 'America/Sao_Paulo')::date`) agree on what
+ * "today" means. */
 function toIsoDate(d: Date): string {
-  return d.toISOString().substring(0, 10)
+  return formatLocalDate(d, APP_TIME_ZONE)
 }
 
-/**
- * Create a payment plan for an already-won submission. Calls the
- * `create_payment_plan_for_submission` RPC, which asserts:
- *   - the submission is currently `status = 'won'`,
- *   - the caller's `agencyId` matches the submission's resolved
- *     agency (P0001 if mismatch — defense-in-depth against cross-
- *     tenant attempts; the JS-side `getCurrentAgencyId` is the
- *     authoritative source of the caller's agency),
- *   - the caller is a member of the submission's agency
- *     (reads `auth.uid()` server-side, mirroring
- *     `archive_active_payment_plan_for_submission`),
- *   - no active plan already exists for the submission
- *     (partial unique index also protects).
- *
- * The RPC does NOT mutate `trip_submissions.status` and does NOT
- * insert a `submission_status_history` row — unlike
- * `transition_to_won_with_payment_plan`. This is the only safe path to
- * add a plan to an already-won lead, because reusing the transition
- * RPC would write a spurious `won → won` audit row.
- */
+/** Parse a `YYYY-MM-DD` string into a `Date` anchored at noon UTC so the
+ * generator's `addMonthsClamped` UTC math cannot drift the civil day
+ * for São Paulo. `new Date("2026-09-15")` parses as `2026-09-15T00:00Z`,
+ * which is `2026-09-14T21:00-03:00` in São Paulo; the noon-UTC anchor
+ * (`parseLocalISODate`) keeps the SP civil date intact. */
+function parseFirstDueDate(isoDate: string): Date {
+  const parsed = parseLocalISODate(isoDate)
+  if (!parsed) {
+    throw new Error(`firstDueDate is not a valid YYYY-MM-DD: ${isoDate}`)
+  }
+  return parsed
+}
+
+/** Today in São Paulo civil time, anchored at noon UTC so it survives
+ * the generator's `addMonthsClamped` without day drift. */
+function todayAsCivilDate(): Date {
+  const todayIso = formatLocalDate(new Date(), APP_TIME_ZONE)
+  const parsed = parseLocalISODate(todayIso)
+  if (!parsed) {
+    throw new Error(`today is not a valid YYYY-MM-DD: ${todayIso}`)
+  }
+  return parsed
+}
+
+ /**
+  * Create a payment plan for an already-won submission. Calls the
+  * `create_payment_plan_for_submission` RPC, which asserts:
+  *   - the submission is currently `status = 'won'`,
+  *   - the caller's `agencyId` matches the submission's resolved
+  *     agency (P0001 if mismatch — defense-in-depth against cross-
+  *     tenant attempts; the JS-side `getCurrentAgencyId` is the
+  *     authoritative source of the caller's agency),
+  *   - the caller is a member of the submission's agency
+  *     (reads `auth.uid()` server-side, mirroring
+  *     `archive_active_payment_plan_for_submission`),
+  *   - no active plan already exists for the submission
+  *     (partial unique index also protects).
+  *
+  * The RPC does NOT mutate `trip_submissions.status` and does NOT
+  * insert a `submission_status_history` row — unlike
+  * `transition_to_won_with_payment_plan`. This is the only safe path to
+  * add a plan to an already-won lead, because reusing the transition
+  * RPC would write a spurious `won → won` audit row.
+  */
 export async function createPaymentPlanForSubmission(
   input: CreatePaymentPlanForSubmissionInput,
 ): Promise<{ planId: string }> {
@@ -291,8 +336,9 @@ export async function createPaymentPlanForSubmission(
     totalCents: input.totalCents,
     depositCents: input.depositCents,
     installmentCount: input.installmentCount,
-    firstDueDate: new Date(input.firstDueDate),
-    today: new Date(),
+    firstDueDate: parseFirstDueDate(input.firstDueDate),
+    today: todayAsCivilDate(),
+    ...(input.priorDepositPaid && { priorDepositPaid: input.priorDepositPaid }),
   })
 
   const supabase = await createClient()
@@ -310,11 +356,26 @@ export async function createPaymentPlanForSubmission(
         paymentMethod: input.paymentMethod,
         notes: input.notes ?? null,
       },
-      p_installments: installments.map((i) => ({
-        position: i.position,
-        dueDate: toIsoDate(i.dueDate),
-        amountCents: i.amountCents,
-      })),
+      // Cycle 1 — T4: spread the paid* fields onto position 1 when
+      // they are present on the generated installment. The conditional
+      // spread keeps positions 2..N's payload identical to the legacy
+      // behavior — no extra nulls, no extra keys.
+      p_installments: installments.map((i) => {
+        const base = {
+          position: i.position,
+          dueDate: toIsoDate(i.dueDate),
+          amountCents: i.amountCents,
+        }
+        if (i.paidAt === undefined) return base
+        return {
+          ...base,
+          paidAt: toIsoDate(i.paidAt),
+          paidMethod: i.paidMethod,
+          paidAmountCents: i.paidAmountCents,
+          ...(i.receiptUrl && { receiptUrl: i.receiptUrl }),
+          ...(i.notes && { notes: i.notes }),
+        }
+      }),
     },
   )
   if (error) throw error

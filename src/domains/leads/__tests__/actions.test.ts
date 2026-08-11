@@ -9,6 +9,8 @@ const {
   commitWonWithPlanMock,
   prepareRevenueExitMock,
   archiveAfterRevenueExitMock,
+  transitionOutOfRevenueWithArchiveMock,
+  revalidatePathMock,
 } = vi.hoisted(() => {
   class AgencyRoleErrorMockLocal extends Error {
     constructor(message = "Sem permissão para realizar esta ação.") {
@@ -26,6 +28,8 @@ const {
     commitWonWithPlanMock: vi.fn(),
     prepareRevenueExitMock: vi.fn(),
     archiveAfterRevenueExitMock: vi.fn(),
+    transitionOutOfRevenueWithArchiveMock: vi.fn(),
+    revalidatePathMock: vi.fn(),
   }
 })
 
@@ -53,7 +57,7 @@ vi.mock("@/domains/_shared/cache-tags", () => ({
     invalidateCustomerAffectedPathsMock(...args),
 }))
 vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
+  revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
   revalidateTag: vi.fn(),
 }))
 vi.mock("@/domains/payments/server", async (importOriginal) => {
@@ -64,6 +68,8 @@ vi.mock("@/domains/payments/server", async (importOriginal) => {
     prepareRevenueExit: (...args: unknown[]) => prepareRevenueExitMock(...args),
     archiveAfterRevenueExit: (...args: unknown[]) =>
       archiveAfterRevenueExitMock(...args),
+    transitionOutOfRevenueWithArchive: (...args: unknown[]) =>
+      transitionOutOfRevenueWithArchiveMock(...args),
   }
 })
 
@@ -103,6 +109,7 @@ describe("updateSubmissionStatusAction", () => {
     vi.clearAllMocks()
     mockRpc.mockResolvedValue({ error: null })
     archiveAfterRevenueExitMock.mockResolvedValue(undefined)
+    transitionOutOfRevenueWithArchiveMock.mockResolvedValue({ archivedPlanId: null })
     prepareRevenueExitMock.mockResolvedValue({ ok: true, archiveAfter: null })
     commitWonWithPlanMock.mockResolvedValue({ planId: "plan-1" })
     mockFrom.mockImplementation((table: string) => {
@@ -428,6 +435,10 @@ describe("updateSubmissionStatusAction", () => {
       "transition_submission_status",
       expect.anything()
     )
+    // Cycle 1 — T11: commitWonWithPlan success revalidates /receivables
+    // so the operator sees the new plan on the receivables pending
+    // panel without a manual reload.
+    expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
   })
 
   it("returns INVALID_PAYMENT_PLAN (and never reaches the RPC) when closed_value_cents is not a finite positive number (CR5 M3 defense-in-depth)", async () => {
@@ -499,11 +510,22 @@ describe("updateSubmissionStatusAction", () => {
     expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it("allows leave-won when active plan and confirmArchive=1 and archives server-side", async () => {
+  // Cycle 2 — T18: revenue-exit path now uses the new atomic RPC
+  // (transition_out_of_revenue_with_archive). The action calls
+  // prepareRevenueExit for policy (does the lead have an active plan?
+  // does the operator confirm?) and then dispatches the new RPC for
+  // the actual transition + archive + installment cancel in a single
+  // transaction. The legacy transition_submission_status path is
+  // never reached for revenue exits (T17 closes the backdoor at the
+  // SQL level too).
+  it("revenue exit won -> negotiating: calls transition_out_of_revenue_with_archive with archive_intent: true when confirmArchive=1 (T18)", async () => {
     mockSubmissionContext("won")
     prepareRevenueExitMock.mockResolvedValueOnce({
       ok: true,
       archiveAfter: { agencyId: AGENCY_ID },
+    })
+    transitionOutOfRevenueWithArchiveMock.mockResolvedValueOnce({
+      archivedPlanId: "plan-1",
     })
 
     const fd = new FormData()
@@ -514,68 +536,150 @@ describe("updateSubmissionStatusAction", () => {
     const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
 
     expect(result).toEqual({ ok: true, data: undefined })
-    expect(prepareRevenueExitMock).toHaveBeenCalledWith({
+    expect(transitionOutOfRevenueWithArchiveMock).toHaveBeenCalledWith({
       submissionId: SUBMISSION_ID,
       agencyId: AGENCY_ID,
-      confirmArchive: true,
+      userId: "u-1",
+      toStatus: "negotiating",
+      metadata: { archive_intent: true },
     })
-    expect(mockRpc).toHaveBeenCalledWith("transition_submission_status", {
-      p_submission_id: SUBMISSION_ID,
-      p_to_status: "negotiating",
-      p_metadata: {},
-    })
-    expect(archiveAfterRevenueExitMock).toHaveBeenCalledWith({
-      submissionId: SUBMISSION_ID,
-      agencyId: AGENCY_ID,
-    })
-    const transitionOrder = mockRpc.mock.invocationCallOrder[0]!
-    const archiveOrder = archiveAfterRevenueExitMock.mock.invocationCallOrder[0]!
-    expect(archiveOrder).toBeGreaterThan(transitionOrder)
+    // The legacy transition_submission_status RPC must NOT be called
+    // for revenue exits (T17 closes the backdoor at the SQL level;
+    // the JS side must not even attempt the call).
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+    // The legacy archive-after-revenue-exit helper must NOT be called
+    // for revenue exits — the T16 RPC does the archive in the same
+    // transaction. archiveAfterRevenueExit remains available for the
+    // non-revenue case (an operator manually archiving a plan after
+    // an admin-side edit).
+    expect(archiveAfterRevenueExitMock).not.toHaveBeenCalled()
   })
 
-  it("returns ARCHIVE_PLAN_FAILED when confirmArchive archive throws after transition", async () => {
+  it("revenue exit won -> negotiating: calls transition_out_of_revenue_with_archive with archive_intent: false when no active plan (T18)", async () => {
     mockSubmissionContext("won")
     prepareRevenueExitMock.mockResolvedValueOnce({
       ok: true,
-      archiveAfter: { agencyId: AGENCY_ID },
+      archiveAfter: null,
     })
-    archiveAfterRevenueExitMock.mockRejectedValueOnce(new Error("rpc boom"))
+    transitionOutOfRevenueWithArchiveMock.mockResolvedValueOnce({
+      archivedPlanId: null,
+    })
 
     const fd = new FormData()
     fd.set("toStatus", "negotiating")
     fd.set("metadata", JSON.stringify({}))
-    fd.set("confirmArchive", "1")
 
     const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
 
-    expect(result).toEqual({
-      ok: false,
-      error: expect.stringMatching(/arquivar o plano/i),
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(transitionOutOfRevenueWithArchiveMock).toHaveBeenCalledWith({
+      submissionId: SUBMISSION_ID,
+      agencyId: AGENCY_ID,
+      userId: "u-1",
+      toStatus: "negotiating",
+      metadata: { archive_intent: false },
     })
-    expect(mockRpc).toHaveBeenCalled()
-    expect(archiveAfterRevenueExitMock).toHaveBeenCalled()
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+    expect(archiveAfterRevenueExitMock).not.toHaveBeenCalled()
   })
 
-  it("allows leave-won without confirmArchive when no active plan", async () => {
+  it("revenue exit won -> lost: routes through transition_out_of_revenue_with_archive (T18 closed-set coverage)", async () => {
     mockSubmissionContext("won")
     prepareRevenueExitMock.mockResolvedValueOnce({ ok: true, archiveAfter: null })
+    transitionOutOfRevenueWithArchiveMock.mockResolvedValueOnce({
+      archivedPlanId: null,
+    })
+
+    const fd = new FormData()
+    fd.set("toStatus", "lost")
+    fd.set("metadata", JSON.stringify({ loss_reason: "price" }))
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(transitionOutOfRevenueWithArchiveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ toStatus: "lost" }),
+    )
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+    expect(archiveAfterRevenueExitMock).not.toHaveBeenCalled()
+  })
+
+  it("revenue exit won -> new: routes through transition_out_of_revenue_with_archive (T18 closed-set coverage)", async () => {
+    mockSubmissionContext("won")
+    prepareRevenueExitMock.mockResolvedValueOnce({ ok: true, archiveAfter: null })
+    transitionOutOfRevenueWithArchiveMock.mockResolvedValueOnce({
+      archivedPlanId: null,
+    })
+
+    const fd = new FormData()
+    fd.set("toStatus", "new")
+    fd.set("metadata", JSON.stringify({}))
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+
+    expect(result).toEqual({ ok: true, data: undefined })
+    expect(transitionOutOfRevenueWithArchiveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ toStatus: "new" }),
+    )
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "transition_submission_status",
+      expect.anything()
+    )
+    expect(archiveAfterRevenueExitMock).not.toHaveBeenCalled()
+  })
+
+  it("revenue exit: returns a localized error when the new RPC throws (no raw Supabase leak)", async () => {
+    mockSubmissionContext("won")
+    prepareRevenueExitMock.mockResolvedValueOnce({ ok: true, archiveAfter: null })
+    transitionOutOfRevenueWithArchiveMock.mockRejectedValueOnce(
+      new Error("totally unexpected db panic with internal SQL hint"),
+    )
+
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
     const fd = new FormData()
     fd.set("toStatus", "negotiating")
     fd.set("metadata", JSON.stringify({}))
 
     const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/Não foi possível atualizar o status/i),
+    })
+    expect(result).not.toMatchObject({ error: expect.stringContaining("totally unexpected") })
+    consoleSpy.mockRestore()
+  })
+
+  it("non-revenue path (won -> won re-attempt) still goes through transition_submission_status; T18 does not move it", async () => {
+    // The 'won -> won' loophole is closed by T19 (DB-side) — that's
+    // not T18's concern. T18 covers won -> {lost, new, negotiating}
+    // only. The legacy RPC still receives all other transitions
+    // (entry to 'won', entry to 'contacted', 'negotiating' -> 'new',
+    // etc.). This test pins that boundary so a future refactor
+    // does not accidentally route a non-revenue target through the
+    // new RPC.
+    const fd = new FormData()
+    fd.set("toStatus", "contacted")
+    fd.set("metadata", JSON.stringify({}))
+    mockSubmissionContext("contacted")
+
+    const result = await updateSubmissionStatusAction(SUBMISSION_ID, fd)
 
     expect(result).toEqual({ ok: true, data: undefined })
-    expect(prepareRevenueExitMock).toHaveBeenCalledWith({
-      submissionId: SUBMISSION_ID,
-      agencyId: AGENCY_ID,
-      confirmArchive: false,
+    expect(mockRpc).toHaveBeenCalledWith("transition_submission_status", {
+      p_submission_id: SUBMISSION_ID,
+      p_to_status: "contacted",
+      p_metadata: {},
     })
-    expect(mockRpc).toHaveBeenCalledWith(
-      "transition_submission_status",
-      expect.objectContaining({ p_to_status: "negotiating" }),
-    )
+    expect(transitionOutOfRevenueWithArchiveMock).not.toHaveBeenCalled()
   })
 
   it("does not run the active-plan exit guard for non-revenue current status", async () => {

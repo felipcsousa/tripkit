@@ -68,9 +68,9 @@ describe("createPaymentPlanForSubmission", () => {
   it("calls create_payment_plan_for_submission RPC with shaped args (no status mutation)", async () => {
     const { rpcMock } = setupRpc({ data: PLAN_ID, error: null })
     generateInstallmentsMock.mockReturnValue([
-      { position: 1, dueDate: new Date(Date.UTC(2026, 6, 2)), amountCents: 160_000 },
-      { position: 2, dueDate: new Date(Date.UTC(2026, 7, 2)), amountCents: 160_000 },
-      { position: 3, dueDate: new Date(Date.UTC(2026, 8, 2)), amountCents: 160_000 },
+      { position: 1, dueDate: new Date(Date.UTC(2026, 6, 2, 12)), amountCents: 160_000 },
+      { position: 2, dueDate: new Date(Date.UTC(2026, 7, 2, 12)), amountCents: 160_000 },
+      { position: 3, dueDate: new Date(Date.UTC(2026, 8, 2, 12)), amountCents: 160_000 },
     ])
 
     await createPaymentPlanForSubmission(baseInput)
@@ -146,10 +146,20 @@ describe("createPaymentPlanForSubmission", () => {
     await expect(createPaymentPlanForSubmission(baseInput)).rejects.toThrow()
   })
 
-  it("formats installment due dates as YYYY-MM-DD (UTC)", async () => {
+  it("formats installment due dates as YYYY-MM-DD in São Paulo civil time", async () => {
+    // Cycle 1 — T9 review: the legacy date serialization used
+    // `toIsoString().substring(0, 10)` (UTC). A São Paulo operator at
+    // 22:00 BRT saw a `dueDate` for *tomorrow* in the preview. The fix
+    // pins the format to the SP civil-date via `formatLocalDate`.
+    //
+    // The assertions use dates whose UTC substrings disagree with the
+    // SP civil date so any regression to the UTC path would change the
+    // produced string.
     const { rpcMock } = setupRpc({ data: PLAN_ID, error: null })
     generateInstallmentsMock.mockReturnValue([
+      // 2026-12-31T00:00:00Z = 2026-12-30T21:00:00-03:00 → SP civil 2026-12-30
       { position: 1, dueDate: new Date(Date.UTC(2026, 11, 31)), amountCents: 100 },
+      // 2027-01-01T00:00:00Z = 2026-12-31T21:00:00-03:00 → SP civil 2026-12-31
       { position: 2, dueDate: new Date(Date.UTC(2027, 0, 1)), amountCents: 100 },
     ])
 
@@ -157,8 +167,8 @@ describe("createPaymentPlanForSubmission", () => {
 
     const installments = (rpcMock.mock.calls[0]?.[1] as Record<string, unknown>)
       .p_installments as Array<Record<string, unknown>>
-    expect(installments[0]?.dueDate).toBe("2026-12-31")
-    expect(installments[1]?.dueDate).toBe("2027-01-01")
+    expect(installments[0]?.dueDate).toBe("2026-12-30")
+    expect(installments[1]?.dueDate).toBe("2026-12-31")
   })
 
   it("propagates RPC errors", async () => {
@@ -170,5 +180,79 @@ describe("createPaymentPlanForSubmission", () => {
     await expect(createPaymentPlanForSubmission(baseInput)).rejects.toEqual({
       message: "submission must be won",
     })
+  })
+
+  // Cycle 1 — T4: priorDepositPaid is forwarded to the RPC's
+  // p_installments element for position 1; positions 2..N stay flat.
+  it("forwards priorDepositPaid into the position-1 p_installments element", async () => {
+    const { rpcMock } = setupRpc({ data: PLAN_ID, error: null })
+    generateInstallmentsMock.mockReturnValue([
+      {
+        position: 1,
+        dueDate: new Date(Date.UTC(2026, 6, 2, 12)),
+        amountCents: 200_000,
+        paidAt: new Date("2026-06-10T12:00:00.000Z"),
+        paidMethod: "pix",
+        paidAmountCents: 200_000,
+        receiptUrl: "https://example.com/r",
+        notes: "ok",
+      },
+      { position: 2, dueDate: new Date(Date.UTC(2026, 7, 2, 12)), amountCents: 280_000 },
+    ])
+
+    await createPaymentPlanForSubmission({
+      ...baseInput,
+      depositCents: 200_000,
+      installmentCount: 2,
+      priorDepositPaid: {
+        paidAt: new Date("2026-06-10T12:00:00.000Z"),
+        paidMethod: "pix",
+        paidAmountCents: 200_000,
+        receiptUrl: "https://example.com/r",
+        notes: "ok",
+      },
+    })
+
+    const [, rpcArgs] = rpcMock.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ]
+    const installments = rpcArgs.p_installments as Array<Record<string, unknown>>
+    expect(installments[0]).toMatchObject({
+      position: 1,
+      dueDate: "2026-07-02",
+      amountCents: 200_000,
+      paidAt: "2026-06-10",
+      paidMethod: "pix",
+      paidAmountCents: 200_000,
+      receiptUrl: "https://example.com/r",
+      notes: "ok",
+    })
+    expect(installments[1]).toEqual({
+      position: 2,
+      dueDate: "2026-08-02",
+      amountCents: 280_000,
+    })
+  })
+
+  it("omits paid* fields from p_installments when priorDepositPaid is undefined (legacy behavior)", async () => {
+    const { rpcMock } = setupRpc({ data: PLAN_ID, error: null })
+    generateInstallmentsMock.mockReturnValue([
+      { position: 1, dueDate: new Date(Date.UTC(2026, 6, 2)), amountCents: 160_000 },
+      { position: 2, dueDate: new Date(Date.UTC(2026, 7, 2)), amountCents: 160_000 },
+      { position: 3, dueDate: new Date(Date.UTC(2026, 8, 2)), amountCents: 160_000 },
+    ])
+
+    await createPaymentPlanForSubmission(baseInput)
+
+    const installments = (rpcMock.mock.calls[0]?.[1] as Record<string, unknown>)
+      .p_installments as Array<Record<string, unknown>>
+    for (const inst of installments) {
+      expect(inst).not.toHaveProperty("paidAt")
+      expect(inst).not.toHaveProperty("paidMethod")
+      expect(inst).not.toHaveProperty("paidAmountCents")
+      expect(inst).not.toHaveProperty("receiptUrl")
+      expect(inst).not.toHaveProperty("notes")
+    }
   })
 })

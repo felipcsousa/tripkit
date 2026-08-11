@@ -4,11 +4,14 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const payInstallmentMock = vi.fn()
+const unmarkInstallmentAsPaidActionMock = vi.fn()
 const showErrorMock = vi.fn()
 const showSuccessMock = vi.fn()
 
 vi.mock("@/domains/payments/actions", () => ({
   payInstallment: (...args: unknown[]) => payInstallmentMock(...args),
+  unmarkInstallmentAsPaidAction: (...args: unknown[]) =>
+    unmarkInstallmentAsPaidActionMock(...args),
 }))
 
 vi.mock("@/lib/feedback", () => ({
@@ -16,13 +19,14 @@ vi.mock("@/lib/feedback", () => ({
   showSuccess: (...args: unknown[]) => showSuccessMock(...args),
 }))
 
-import { RegisterInstallmentPayment } from "../register-installment-payment"
+import { RegisterInstallmentPayment, UnmarkInstallmentPayment } from "../register-installment-payment"
 import type { PaymentConfirmationView } from "../register-installment-payment"
 
 afterEach(cleanup)
 
 beforeEach(() => {
   payInstallmentMock.mockReset()
+  unmarkInstallmentAsPaidActionMock.mockReset()
   showErrorMock.mockReset()
   showSuccessMock.mockReset()
 })
@@ -197,5 +201,166 @@ describe("RegisterInstallmentPayment", () => {
     expect(view.paidMethod).toBe("pix")
     expect(view.travelerName).toBe("Ana Silva")
     expect(view.tripName).toBe("Lençóis Maranhenses")
+  })
+})
+
+describe("UnmarkInstallmentPayment (T27)", () => {
+  // Cycle 3 — T27: the reversal flow mirrors RegisterInstallmentPayment's
+  // trigger-render-prop + confirm surface, but the confirm body carries
+  // a required-textarea for the motivo (the audit-row reason). The
+  // service action (unmarkInstallmentAsPaidAction) is the bridge.
+  const unmarkProps = {
+    installmentId: "i-paid",
+    position: 2,
+    amountCents: 150_000,
+    dueDate: "2026-07-10",
+    paidMethod: "pix" as const,
+    travelerName: "Ana Silva",
+    tripName: "Lençóis Maranhenses",
+    trigger: (open: () => void) => (
+      <button type="button" onClick={open}>Estornar pagamento</button>
+    ),
+    onUnmarked: vi.fn(),
+  }
+
+  it("requires confirmation before calling unmarkInstallmentAsPaidAction", async () => {
+    unmarkInstallmentAsPaidActionMock.mockResolvedValue({
+      ok: true,
+      data: { installmentId: "i-paid" },
+    })
+    const user = userEvent.setup()
+    render(<UnmarkInstallmentPayment {...unmarkProps} />)
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+    expect(unmarkInstallmentAsPaidActionMock).not.toHaveBeenCalled()
+
+    // The confirm button is disabled until the textarea has a reason.
+    const confirm = screen.getByRole("button", { name: "Estornar pagamento" })
+    expect(confirm).toBeDisabled()
+  })
+
+  it("disables the confirm button until the reason textarea has a non-whitespace value", async () => {
+    unmarkInstallmentAsPaidActionMock.mockResolvedValue({
+      ok: true,
+      data: { installmentId: "i-paid" },
+    })
+    const user = userEvent.setup()
+    render(<UnmarkInstallmentPayment {...unmarkProps} />)
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+
+    // Initially disabled (no reason).
+    const confirm = screen.getByRole("button", { name: "Estornar pagamento" })
+    expect(confirm).toBeDisabled()
+
+    // Whitespace-only makes the confirm STAY disabled.
+    const textarea = screen.getByLabelText(/motivo/i)
+    await user.type(textarea, "   ")
+    expect(confirm).toBeDisabled()
+
+    // Real content enables the confirm.
+    await user.clear(textarea)
+    await user.type(textarea, "Estorno por duplicidade")
+    expect(confirm).not.toBeDisabled()
+  })
+
+  it("calls unmarkInstallmentAsPaidAction with the trimmed reason and revalidates on success", async () => {
+    unmarkInstallmentAsPaidActionMock.mockResolvedValue({
+      ok: true,
+      data: { installmentId: "i-paid" },
+    })
+    const onUnmarked = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <UnmarkInstallmentPayment
+        {...unmarkProps}
+        onUnmarked={onUnmarked}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+    const textarea = screen.getByLabelText(/motivo/i)
+    await user.type(textarea, "  Estorno por duplicidade  ")
+    // Two "Estornar pagamento" buttons now: the trigger and the confirm.
+    const confirm = await screen.findByRole("button", { name: "Estornar pagamento" })
+    await user.click(confirm)
+
+    await waitFor(() => {
+      expect(unmarkInstallmentAsPaidActionMock).toHaveBeenCalledWith({
+        installmentId: "i-paid",
+        reason: "Estorno por duplicidade",
+      })
+    })
+    expect(showSuccessMock).toHaveBeenCalledWith("Pagamento estornado.")
+    expect(onUnmarked).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the localized error string when the action returns ok:false (raw message is NOT leaked)", async () => {
+    // The real action maps every conflict/P0001 to the static
+    // STATIC_ERRORS.unmark_failed string. The component must toast
+    // that localized fallback — never a raw Postgres code/message.
+    unmarkInstallmentAsPaidActionMock.mockResolvedValueOnce({
+      ok: false,
+      error: "Não foi possível estornar o pagamento. Tente novamente.",
+    })
+    const user = userEvent.setup()
+    render(<UnmarkInstallmentPayment {...unmarkProps} />)
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+    const textarea = screen.getByLabelText(/motivo/i)
+    await user.type(textarea, "Tentativa de estorno")
+    const confirm = await screen.findByRole("button", { name: "Estornar pagamento" })
+    await user.click(confirm)
+
+    await waitFor(() => {
+      expect(unmarkInstallmentAsPaidActionMock).toHaveBeenCalled()
+    })
+    expect(showErrorMock).toHaveBeenCalledWith(
+      "Não foi possível estornar o pagamento. Tente novamente.",
+    )
+    const calls = showErrorMock.mock.calls
+    expect(calls.length).toBeGreaterThan(0)
+    const lastArg = (calls[calls.length - 1]?.[0] ?? "") as string
+    expect(lastArg).not.toMatch(/P0001|not paid|pending|sql|panic|undefined/i)
+  })
+
+  it("wires the surtoast fallback when the action throws (network/db failure)", async () => {
+    unmarkInstallmentAsPaidActionMock.mockRejectedValueOnce(
+      new Error("network reset"),
+    )
+    const user = userEvent.setup()
+    render(<UnmarkInstallmentPayment {...unmarkProps} />)
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+    const textarea = screen.getByLabelText(/motivo/i)
+    await user.type(textarea, "Tentativa de estorno")
+    const confirm = await screen.findByRole("button", { name: "Estornar pagamento" })
+    await user.click(confirm)
+
+    await waitFor(() => {
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Não foi possível estornar o pagamento.",
+      )
+    })
+  })
+
+  it("renders a responsive confirm dialog (mobile + desktop share the same surface)", async () => {
+    unmarkInstallmentAsPaidActionMock.mockResolvedValue({
+      ok: true,
+      data: { installmentId: "i-paid" },
+    })
+    const user = userEvent.setup()
+    render(<UnmarkInstallmentPayment {...unmarkProps} />)
+
+    await user.click(screen.getByRole("button", { name: "Estornar pagamento" }))
+
+    // The confirm title + description are present.
+    expect(
+      screen.getByRole("heading", { name: /estornar pagamento/i }),
+    ).toBeInTheDocument()
+    // The textarea is required-visible (label + element).
+    expect(screen.getByLabelText(/motivo/i)).toBeInTheDocument()
+    // The Cancel button is the standard escape hatch.
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument()
   })
 })

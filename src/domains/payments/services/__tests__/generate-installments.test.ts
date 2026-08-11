@@ -166,4 +166,89 @@ describe("generateInstallments", () => {
     })
     expect(result.map((i) => i.position)).toEqual([1, 2, 3, 4, 5])
   })
+
+  // Cycle 1 — T3: prior-deposit-paid propagates paidAt / paidMethod /
+  // paidAmountCents / receiptUrl / notes into position 1's metadata.
+  // Positions 2..N stay flat (no paidAt, no paidAmount).
+  it("with priorDepositPaid + deposit > 0 + installmentCount >= 2, position 1 carries the paid metadata; positions 2..N remain unpaid", () => {
+    const result = generateInstallments({
+      totalCents: 1000_00,
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: new Date("2026-07-15T00:00:00Z"),
+      today: new Date("2026-06-18T00:00:00Z"),
+      priorDepositPaid: {
+        paidAt: new Date("2026-06-10T12:00:00.000Z"),
+        paidMethod: "pix",
+        paidAmountCents: 200_00,
+        receiptUrl: "https://example.com/r",
+        notes: "ok",
+      },
+    })
+    expect(result).toHaveLength(3)
+    expect(result[0]?.paidAt?.toISOString()).toBe("2026-06-10T12:00:00.000Z")
+    expect(result[0]?.paidMethod).toBe("pix")
+    expect(result[0]?.paidAmountCents).toBe(200_00)
+    expect(result[0]?.receiptUrl).toBe("https://example.com/r")
+    expect(result[0]?.notes).toBe("ok")
+    for (let i = 1; i < 3; i++) {
+      expect(result[i]?.paidAt).toBeUndefined()
+      expect(result[i]?.paidMethod).toBeUndefined()
+      expect(result[i]?.paidAmountCents).toBeUndefined()
+    }
+  })
+
+  it("with priorDepositPaid + installmentCount === 1, position 1 amount equals total (single-installment paid-in-full path)", () => {
+    const result = generateInstallments({
+      totalCents: 500_00,
+      depositCents: 500_00,
+      installmentCount: 1,
+      firstDueDate: new Date("2026-07-15T00:00:00Z"),
+      today: new Date("2026-06-18T00:00:00Z"),
+      priorDepositPaid: {
+        paidAt: new Date("2026-06-10T12:00:00.000Z"),
+        paidMethod: "pix",
+        paidAmountCents: 500_00,
+      },
+    })
+    expect(result).toHaveLength(1)
+    expect(result[0]?.amountCents).toBe(500_00)
+    expect(result[0]?.paidAt?.toISOString()).toBe("2026-06-10T12:00:00.000Z")
+    expect(result[0]?.paidAmountCents).toBe(500_00)
+  })
+
+  it("with priorDepositPaid + depositCents === 0, throws (mirrors the schema cross-field)", () => {
+    expect(() =>
+      generateInstallments({
+        totalCents: 1000_00,
+        depositCents: 0,
+        installmentCount: 3,
+        firstDueDate: new Date("2026-07-15T00:00:00Z"),
+        today: new Date("2026-06-18T00:00:00Z"),
+        priorDepositPaid: {
+          paidAt: new Date("2026-06-10T12:00:00.000Z"),
+          paidMethod: "pix",
+          paidAmountCents: 0,
+        },
+      })
+    ).toThrow()
+  })
+
+  it("paidAt defaults behave the same as before when priorDepositPaid is absent", () => {
+    // Without priorDepositPaid the legacy behavior is unchanged:
+    // generated installments have no paid* metadata, even when there
+    // is a deposit (the deposit is a future payment, not a past one).
+    const result = generateInstallments({
+      totalCents: 1000_00,
+      depositCents: 200_00,
+      installmentCount: 3,
+      firstDueDate: new Date("2026-07-15T00:00:00Z"),
+      today: new Date("2026-06-18T00:00:00Z"),
+    })
+    for (const inst of result) {
+      expect(inst.paidAt).toBeUndefined()
+      expect(inst.paidMethod).toBeUndefined()
+      expect(inst.paidAmountCents).toBeUndefined()
+    }
+  })
 })

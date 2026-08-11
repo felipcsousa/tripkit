@@ -21,17 +21,20 @@ export {
   type PaymentMethod,
   type PaymentPlanFormFieldsInput,
   type ArchivePlanInput,
+  type PriorDepositPaid,
   paymentMethodSchema,
   archivePlanInputSchema,
   createPaymentPlanForSubmissionSchema,
   type CreatePaymentPlanForSubmissionInput,
   DEFAULT_CURRENCY,
   MAX_PAYMENT_CENTS,
+  priorDepositPaidSchema,
 } from "./schemas/payment-plan"
 export {
   generateInstallments,
   type GenerateInstallmentsInput,
   type GeneratedInstallment,
+  type PriorDepositPaidInput,
 } from "./services/generate-installments"
 export {
   summarizeReceivables,

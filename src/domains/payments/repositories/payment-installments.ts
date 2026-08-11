@@ -2,8 +2,10 @@ import "server-only"
 import { createClient } from "@/integrations/supabase/server"
 import type { Database } from "@/integrations/supabase/types"
 import type { ReceivableView } from "@/domains/payments/types"
+import { formatLocalDate } from "@/lib/format"
 import {
   PaymentConflictError,
+  PaymentForbiddenError,
   PaymentNotFoundError,
 } from "@/domains/payments/errors"
 
@@ -11,6 +13,14 @@ export type PaymentInstallmentRow =
   Database["public"]["Tables"]["payment_installments"]["Row"]
 export type PaymentInstallmentWithStatus =
   Database["public"]["Views"]["payment_installments_with_status"]["Row"]
+
+export type UnmarkInstallmentAsPaidInput = {
+  installmentId: string
+  agencyId: string
+  /** Profile id of the operator performing the reversal — must equal auth.uid(). */
+  revertedBy: string
+  reason: string
+}
 
 const AGENCY_INSTALLMENT_PROJECTION =
   "*, payment_plans!inner(id, traveler_id, submission_id, total_cents, currency, payment_method, agency_id, trip_groups(id, name), travelers(id, full_name, phone))"
@@ -245,4 +255,73 @@ export async function updateInstallmentAsPaid(
     throw new PaymentConflictError("Installment canceled")
   }
   throw new PaymentConflictError("Installment not pending")
+}
+
+// =============================================================================
+// Cycle 3 — T25: reversibility (unmarkInstallmentAsPaid)
+// =============================================================================
+/**
+ * Reverse an installment's paid status (T25 cycle 3).
+ *
+ * Behavior:
+ * - Reads the installment with embedded `payment_plans.agency_id` +
+ *   `payment_plans.archived_at IS NULL` so cross-agency ids and
+ *   archived plans return no rows (404 path mirrors `updateInstallmentAsPaid`).
+ * - Gates on `status='paid'` (pending/canceled → PaymentConflictError).
+ * - Updates the row: `status='pending'`, nulls `paid_at`, `paid_method`,
+ *   `paid_amount_cents`, `receipt_url`. The symmetric
+ *   `chk_paid_installment_complete` CHECK accepts the new row because
+ *   the pending arm covers `paid_* IS NULL`.
+ * - Prepends an audit row to `notes`:
+ *     `[revertido YYYY-MM-DD por user X — motivo: REASON]\n`
+ *   The date is the São Paulo civil date (timezone-stable; mirrors the
+ *   existing payment-collection serialization). The leading bracket and
+ *   newline let other surfaces grep / parse the audit log.
+ *
+ * Idempotency: a second unmark on a now-pending row hits the read gate
+ * (status != 'paid') and throws PaymentConflictError; that's the
+ * expected behavior — re-running the UI's Estornar button is a no-op
+ * that surfaces a conflict message rather than silently succeeding.
+ */
+export async function unmarkInstallmentAsPaid(
+  input: UnmarkInstallmentAsPaidInput
+): Promise<void> {
+  const supabase = await createClient()
+
+  // Cycle 3 — T25: the authoritative gate is the SECURITY DEFINER RPC
+  // `unmark_installment_as_paid` (migration 20260810100009). It bundles:
+  //   - auth.uid() present (42501)
+  //   - p_user_id vs auth.uid() parity (42501)
+  //   - installment found in the supplied agency (P0002)
+  //   - agency_members membership (42501)
+  //   - parent plan not archived (P0001)
+  //   - installment status = 'paid' (P0001)
+  // The previous implementation called .from('payment_installments').update(...)
+  // directly, which bypassed every gate above and let any RLS-permitted
+  // caller rewrite a paid row's metadata without a server-side lock. The
+  // RPC replaces that path entirely.
+  const { error } = await supabase.rpc("unmark_installment_as_paid", {
+    p_installment_id: input.installmentId,
+    p_agency_id: input.agencyId,
+    p_user_id: input.revertedBy,
+    p_reason: input.reason,
+  })
+  if (error) {
+    // Map the RPC's errcode to a domain error so the action layer
+    // surfaces a localized message via STATIC_ERRORS instead of the
+    // raw Postgres code/message. The PG-code normalizer takes care
+    // of the surface; the RPC handles the lock + audit prepend.
+    const code = (error as { code?: string }).code
+    const message = (error as { message?: string }).message ?? ""
+    if (code === "42501") {
+      throw new PaymentForbiddenError(message)
+    }
+    if (code === "P0002") {
+      throw new PaymentNotFoundError("Installment not found.")
+    }
+    if (code === "P0001") {
+      throw new PaymentConflictError(message)
+    }
+    throw error
+  }
 }

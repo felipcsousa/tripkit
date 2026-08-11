@@ -7,6 +7,7 @@ const invalidateCustomerAffectedPathsMock = vi.fn()
 const archiveActivePaymentPlanMock = vi.fn()
 const createPaymentPlanForSubmissionMock = vi.fn()
 const selectSubmissionContextMock = vi.fn()
+const unmarkInstallmentAsPaidMock = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/integrations/supabase/server", () => ({
@@ -36,6 +37,16 @@ vi.mock("@/domains/payments/repositories/payment-plans", () => ({
   createPaymentPlanForSubmission: (...args: unknown[]) =>
     createPaymentPlanForSubmissionMock(...args),
 }))
+vi.mock("@/domains/payments/repositories/payment-installments", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/domains/payments/repositories/payment-installments")
+  >("@/domains/payments/repositories/payment-installments")
+  return {
+    ...actual,
+    unmarkInstallmentAsPaid: (...args: unknown[]) =>
+      unmarkInstallmentAsPaidMock(...args),
+  }
+})
 vi.mock("@/domains/leads/repositories/submissions", () => ({
   selectSubmissionContext: (...args: unknown[]) =>
     selectSubmissionContextMock(...args),
@@ -43,6 +54,7 @@ vi.mock("@/domains/leads/repositories/submissions", () => ({
 
 import { UnauthenticatedError } from "@/domains/_shared/current-agency"
 import {
+  unmarkInstallmentAsPaidAction,
   payInstallment,
   archiveActivePaymentPlanForSubmissionAction,
   createPaymentPlanForSubmissionAction,
@@ -666,6 +678,258 @@ describe("createPaymentPlanForSubmissionAction", () => {
       expect(result.error).toBe(STATIC_ERRORS.generic)
       // Raw mismatch text MUST NOT appear in the user-facing string.
       expect(result.error).not.toMatch(/total_cents|metadata|closed_value/i)
+    }
+  })
+
+  // Cycle 1 — T6: createPaymentPlanForSubmissionAction forwards
+  // priorDepositPaid to the repository so the RPC payload carries
+  // the paid-deposit metadata for position 1.
+  it("forwards priorDepositPaid from the parsed input into the repository call (T6)", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: {
+        ...validPlan,
+        depositCents: 200_000,
+        installmentCount: 3,
+        priorDepositPaid: {
+          paidAt: "2026-06-10",
+          paidMethod: "pix",
+          receiptUrl: "https://example.com/r",
+          notes: "ok",
+        },
+      },
+    })
+    expect(result.ok).toBe(true)
+    const repoCall = createPaymentPlanForSubmissionMock.mock
+      .calls[0]?.[0] as { priorDepositPaid?: unknown }
+    expect(repoCall.priorDepositPaid).toEqual({
+      paidAt: new Date("2026-06-10T12:00:00.000Z"),
+      paidMethod: "pix",
+      paidAmountCents: 200_000,
+      receiptUrl: "https://example.com/r",
+      notes: "ok",
+    })
+  })
+
+  it("omits priorDepositPaid from the repo call when the form payload omits it (T6)", async () => {
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+    expect(result.ok).toBe(true)
+    const repoCall = createPaymentPlanForSubmissionMock.mock
+      .calls[0]?.[0] as { priorDepositPaid?: unknown }
+    expect(repoCall.priorDepositPaid).toBeUndefined()
+  })
+
+  // Cycle 1 — T10: when the RPC raises P0001 with the active-plan
+  // conflict message, the action surfaces the localized
+  // `STATIC_ERRORS.already_active_plan` instead of the generic
+  // fallback. The raw "active payment plan already exists" string
+  // MUST NOT leak to the client.
+  it("surfaces STATIC_ERRORS.already_active_plan for P0001 active-plan conflicts (T10)", async () => {
+    createPaymentPlanForSubmissionMock.mockRejectedValueOnce({
+      code: "P0001",
+      message: "An active payment plan already exists for this submission",
+    })
+
+    const result = await createPaymentPlanForSubmissionAction({
+      submissionId: SUBMISSION_ID,
+      totalCents: 480_000,
+      paymentPlan: validPlan,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Este lead já tem um plano ativo. Atualize o lead para visualizar o plano atual.",
+      )
+      // Raw conflict text MUST NOT appear in the user-facing string.
+      expect(result.error).not.toMatch(/active payment plan/i)
+    }
+  })
+})
+
+describe("unmarkInstallmentAsPaidAction (T25)", () => {
+  const UNMARK_REASON = "Operator reverted: amount double-counted"
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    requireAgencyContextMock.mockResolvedValue({
+      userId: "u-1",
+      agencyId: AGENCY_ID,
+      role: "owner",
+    })
+    unmarkInstallmentAsPaidMock.mockResolvedValue(undefined)
+  })
+
+  it("calls the repository with the agencyId + trimmed reason + revertedBy (userId), revalidates /receivables, and runs the cache invalidator (T25)", async () => {
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: `  ${UNMARK_REASON}  `,
+    })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.installmentId).toBe(INSTALLMENT_ID)
+    }
+    expect(unmarkInstallmentAsPaidMock).toHaveBeenCalledWith({
+      installmentId: INSTALLMENT_ID,
+      agencyId: AGENCY_ID,
+      reason: UNMARK_REASON,
+      revertedBy: "u-1",
+    })
+    expect(revalidatePathMock).toHaveBeenCalledWith("/receivables")
+    expect(invalidateCustomerAffectedPathsMock).toHaveBeenCalledWith({})
+  })
+
+  it("returns unmark_invalid_payload on bad uuid (schema rejects malformed input)", async () => {
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: "not-a-uuid",
+      reason: UNMARK_REASON,
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Motivo é obrigatório para estornar o pagamento.",
+      )
+    }
+    expect(unmarkInstallmentAsPaidMock).not.toHaveBeenCalled()
+  })
+
+  it("returns unmark_invalid_payload on empty / whitespace-only reason", async () => {
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: "   ",
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Motivo é obrigatório para estornar o pagamento.",
+      )
+    }
+    expect(unmarkInstallmentAsPaidMock).not.toHaveBeenCalled()
+  })
+
+  it("requires owner/admin (H5): rejects UnauthenticatedError without leaking the raw message", async () => {
+    requireAgencyContextMock.mockRejectedValueOnce(new UnauthenticatedError())
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Não foi possível concluir a operação. Tente novamente.",
+      )
+      expect(result.error).not.toMatch(/unauthenticated/i)
+    }
+    expect(unmarkInstallmentAsPaidMock).not.toHaveBeenCalled()
+  })
+
+  it("returns forbidden when the post-payment trigger gates a non-owner/admin caller (42501 from the repo)", async () => {
+    // The privilege trigger (T13) raises 42501 for non-owner/admin
+    // callers. The repository normalizes to PaymentForbiddenError;
+    // the action must surface the localized "forbidden" message
+    // without leaking the raw SQL hint.
+    unmarkInstallmentAsPaidMock.mockRejectedValueOnce({
+      code: "42501",
+      message: "new row violates row-level security policy",
+    })
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Você não tem permissão para essa ação.",
+      )
+      expect(result.error).not.toMatch(/row-level|policy/i)
+    }
+  })
+
+  it("returns not_found when the installment row does not exist (P0002 from the RPC)", async () => {
+    unmarkInstallmentAsPaidMock.mockRejectedValueOnce({
+      code: "P0002",
+      message: "Installment not found",
+    })
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe("Registro não encontrado.")
+    }
+  })
+
+  it("returns unmark_failed when the installment is not paid (P0001 from the repo)", async () => {
+    // The repo rejects pending/canceled rows with PaymentConflictError.
+    // The localized error message MUST NOT leak the raw DB strings.
+    unmarkInstallmentAsPaidMock.mockRejectedValueOnce({
+      code: "P0001",
+      message: "Installment is not paid (current: pending)",
+    })
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Não foi possível estornar o pagamento. Tente novamente.",
+      )
+      expect(result.error).not.toMatch(/not paid|pending/i)
+    }
+  })
+
+  it("returns unmark_failed when the parent plan is archived (P0001 from the RPC)", async () => {
+    unmarkInstallmentAsPaidMock.mockRejectedValueOnce({
+      code: "P0001",
+      message: "Payment plan is archived",
+    })
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Não foi possível estornar o pagamento. Tente novamente.",
+      )
+      expect(result.error).not.toMatch(/archived/i)
+    }
+  })
+
+  it("returns unmark_failed on unknown failure (raw error is NOT leaked)", async () => {
+    unmarkInstallmentAsPaidMock.mockRejectedValueOnce(
+      new Error("totally unexpected db panic with internal SQL hint"),
+    )
+
+    const result = await unmarkInstallmentAsPaidAction({
+      installmentId: INSTALLMENT_ID,
+      reason: UNMARK_REASON,
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "Não foi possível estornar o pagamento. Tente novamente.",
+      )
+      expect(result.error).not.toMatch(/SQL|panic|internal/i)
     }
   })
 })

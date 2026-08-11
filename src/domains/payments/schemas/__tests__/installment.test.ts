@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest"
-import { installmentSchema, markInstallmentPaidSchema } from "../installment"
+import {
+  installmentSchema,
+  markInstallmentPaidSchema,
+  unmarkInstallmentPaidSchema,
+} from "../installment"
 
 describe("installmentSchema", () => {
   it("accepts a valid installment", () => {
@@ -200,5 +204,72 @@ describe("markInstallmentPaidSchema", () => {
         amountCents: 100,
       }).success,
     ).toBe(false)
+  })
+})
+
+describe("unmarkInstallmentPaidSchema (T25 cycle 3 — reversibility)", () => {
+  it("accepts minimal valid input (installmentId + reason — reason is required for audit)", () => {
+    // The reversal repository prepends `[revertido DATE — motivo: REASON]`
+    // to `notes`; an empty reason would leave the audit trail with a
+    // blank "motivo:" field. Zod rejects empty/whitespace reasons at the
+    // boundary so the repository never sees one.
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "550e8400-e29b-41d4-a716-446655440000",
+      reason: "Estorno solicitado pelo cliente",
+    })
+    expect(result.success).toBe(true)
+  })
+  it("accepts a reason (audit log)", () => {
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "550e8400-e29b-41d4-a716-446655440000",
+      reason: "Cliente estornou — cobrança duplicada",
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("rejects an invalid uuid (T25 mirrors markInstallmentPaidSchema defense)", () => {
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "not-a-uuid",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects an installmentId longer than 36 chars (.max(36) cap)", () => {
+    const oversized = "550e8400-e29b-41d4-a716-446655440000" + "a"
+    expect(oversized.length).toBe(37)
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: oversized,
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects a reason longer than 2000 chars (DB notes column cap)", () => {
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "550e8400-e29b-41d4-a716-446655440000",
+      reason: "x".repeat(2001),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects an empty reason — reversibility requires an audit trail", () => {
+    // Reversal without a reason defeats the audit log. Zod rejects the
+    // empty string so the repository never sees an empty reason (the
+    // repository would then prepend "[revertido DATE — motivo: ]" with
+    // no actual reason, which is useless for the audit trail).
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "550e8400-e29b-41d4-a716-446655440000",
+      reason: "",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("trims reason whitespace — must contain non-whitespace content", () => {
+    // Defense-in-depth: a reason consisting only of whitespace is
+    // just as bad as an empty reason. Zod refines the trimmed length.
+    const result = unmarkInstallmentPaidSchema.safeParse({
+      installmentId: "550e8400-e29b-41d4-a716-446655440000",
+      reason: "   \n\t  ",
+    })
+    expect(result.success).toBe(false)
   })
 })

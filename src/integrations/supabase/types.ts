@@ -749,6 +749,15 @@ export type Database = {
         }
         Returns: string
       }
+      unmark_installment_as_paid: {
+        Args: {
+          p_installment_id: string
+          p_agency_id: string
+          p_user_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       message_template_channel: "whatsapp" | "sms" | "push" | "email"

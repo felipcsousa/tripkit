@@ -1,5 +1,9 @@
 import { z } from "zod"
-
+import {
+  APP_TIME_ZONE,
+  formatLocalDate,
+  validateStrictISODate,
+} from "@/lib/format"
 /** ISO-4217 currency code for new payment plans. Brazil-only for MVP. */
 export const DEFAULT_CURRENCY = "BRL"
 
@@ -36,19 +40,98 @@ const dueDateSchema = z
   .string()
   .max(10)
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (YYYY-MM-DD).")
+  // Cycle 1 — T9: round-trip calendar validation. The regex above
+  // accepts impossible dates like 2026-02-31 (JS rolls them silently
+  // into March). validateStrictISODate catches the roll so the user
+  // sees a clear Portuguese message instead of a downstream crash.
+  .refine((v) => validateStrictISODate(v) !== null, {
+    message: "Data inválida (verifique dia/mês).",
+  })
+
+/**
+ * Cycle 1 — T2: prior-deposit-paid sub-schema. Used by the
+ * `Já recebi a entrada` toggle on the form: when the operator has
+ * already collected the deposit outside the app, the schema carries
+ * the receipt metadata so the deposit installment lands as `paid`
+ * (status="paid", paid_at=paidAt, paid_method=paidMethod,
+ * paid_amount_cents=amountCents) in the very same plan write.
+ *
+ * The schema is intentionally narrow:
+ *   - paidAt is required (date-only, NOT a datetime — the deposit
+ *     lands on a single calendar day).
+ *   - paidMethod is required (must be one of the six enum values;
+ *     mirrors `paymentMethodSchema`).
+ *   - receiptUrl is optional; when present it MUST be http(s).
+ *   - notes is optional (cap 2000 chars).
+ *
+ * The cross-field guards (deposit > 0, installmentCount >= 2,
+ * paidAt <= today, paidAt <= firstDueDate) live on
+ * `applyPaymentPlanCrossFieldRules` so the form + server schemas
+ * share them.
+ */
+const receiptUrlSchema = z
+  .string()
+  .max(2000)
+  .url()
+  .refine(
+    (url) => {
+      try {
+        const protocol = new URL(url).protocol
+        return protocol === "http:" || protocol === "https:"
+      } catch {
+        return false
+      }
+    },
+    { message: "URL deve usar protocolo http ou https." }
+  )
+
+export const priorDepositPaidSchema = z.object({
+  paidAt: z
+    .string()
+    .max(10)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (YYYY-MM-DD).")
+    // Cycle 1 — T9 review: strict calendar validation. `paidAt` is a
+    // user-entered date, so apply the same round-trip check that
+    // `dueDateSchema` uses to reject `2026-02-31` and friends. The
+    // round-trip is timezone-safe (it uses UTC day read-back) so a
+    // São Paulo user cannot accidentally accept a calendar roll.
+    .refine((v) => validateStrictISODate(v) !== null, {
+      message: "Data inválida (verifique dia/mês).",
+    }),
+  paidMethod: paymentMethodSchema,
+  receiptUrl: receiptUrlSchema.optional(),
+  notes: z.string().max(2000).optional(),
+})
+
+export type PriorDepositPaid = z.infer<typeof priorDepositPaidSchema>
 
 /**
  * Shared cross-field rules for the payment-plan schemas. Both the
  * server-side `createPaymentPlanSchema` and the form-side
  * `makePaymentPlanFormFieldsSchema(totalCents)` apply identical
  * constraints (deposit <= total, deposit == total ⇒ single installment)
- * with the same Portuguese error copy so the UI never drifts from the
- * server's authoritative message. The form passes `totalCents` as the
- * second arg because the form does not own `totalCents` (the closed
- * value lives on the lead, not the plan form).
+ *
+ * Cycle 1 — T2: extends with the prior-deposit-paid guards. The new
+ * block only runs when the form passes `priorDepositPaid` (otherwise
+ * the legacy toggle-OFF behavior is unchanged). The guards:
+ *   - require `depositCents > 0` (the toggle is meaningless without
+ *     an actual deposit to mark as paid),
+ *   - require `installmentCount >= 2` (deposit === total with a
+ *     single installment is the legacy "paid in full" path — a paid
+ *     deposit there would double up the same installment),
+ *   - require `paidAt <= today` (you cannot register a deposit you
+ *     have not yet collected),
+ *   - require `paidAt <= firstDueDate` (the deposit must precede the
+ *     first installment's due date).
  */
 export function applyPaymentPlanCrossFieldRules(
-  input: { depositCents: number; installmentCount: number; totalCents: number },
+  input: {
+    depositCents: number
+    installmentCount: number
+    totalCents: number
+    priorDepositPaid?: PriorDepositPaid
+    firstDueDate?: string
+  },
   ctx: z.RefinementCtx
 ): void {
   if (input.depositCents > input.totalCents) {
@@ -65,6 +148,48 @@ export function applyPaymentPlanCrossFieldRules(
       message: "Entrada total exige parcela única.",
     })
   }
+  if (input.priorDepositPaid) {
+    if (input.depositCents <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["priorDepositPaid"],
+        message: "Marque a entrada como paga apenas se houver entrada.",
+      })
+    }
+    if (input.installmentCount < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["priorDepositPaid"],
+        message:
+          "Marque a entrada como paga apenas se houver pelo menos 2 parcelas.",
+      })
+    }
+    if (input.firstDueDate) {
+      // Cycle 1 — T9 review: use the Brazil/São Paulo civil date so the
+      // "no future deposit" guard matches the operator's wall clock. The
+      // previous `toISOString().substring(0, 10)` compared against UTC
+      // and let a São Paulo user at 22:00 BRT submit "today" because
+      // tomorrow had already started in UTC. `formatLocalDate` is the
+      // same helper the view overdue migration uses, so the JS-side
+      // guard and the DB-side TZ-aware overdue stay aligned.
+      const todayCivil = formatLocalDate(new Date(), APP_TIME_ZONE)
+      if (input.priorDepositPaid.paidAt > todayCivil) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["priorDepositPaid", "paidAt"],
+          message: "Data do pagamento não pode ser no futuro.",
+        })
+      }
+      if (input.priorDepositPaid.paidAt > input.firstDueDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["priorDepositPaid", "paidAt"],
+          message:
+            "Data do pagamento deve ser anterior ao primeiro vencimento.",
+        })
+      }
+    }
+  }
 }
 
 export const createPaymentPlanSchema = z
@@ -80,6 +205,7 @@ export const createPaymentPlanSchema = z
     firstDueDate: dueDateSchema,
     paymentMethod: paymentMethodSchema,
     notes: z.string().max(2000).optional(),
+    priorDepositPaid: priorDepositPaidSchema.optional(),
   })
   .superRefine((input, ctx) =>
     applyPaymentPlanCrossFieldRules(
@@ -87,6 +213,8 @@ export const createPaymentPlanSchema = z
         depositCents: input.depositCents,
         installmentCount: input.installmentCount,
         totalCents: input.totalCents,
+        priorDepositPaid: input.priorDepositPaid,
+        firstDueDate: input.firstDueDate,
       },
       ctx,
     ),
@@ -113,6 +241,7 @@ export const paymentPlanFormFieldsSchema = z.object({
   firstDueDate: dueDateSchema,
   paymentMethod: paymentMethodSchema,
   notes: z.string().max(2000).optional(),
+  priorDepositPaid: priorDepositPaidSchema.optional(),
 })
 
 export type PaymentPlanFormFieldsInput = z.infer<typeof paymentPlanFormFieldsSchema>
@@ -136,6 +265,8 @@ export function makePaymentPlanFormFieldsSchema(totalCents: number) {
         depositCents: input.depositCents,
         installmentCount: input.installmentCount,
         totalCents,
+        priorDepositPaid: input.priorDepositPaid,
+        firstDueDate: input.firstDueDate,
       },
       ctx,
     ),
@@ -195,6 +326,8 @@ export const createPaymentPlanForSubmissionSchema = z
         depositCents: input.paymentPlan.depositCents,
         installmentCount: input.paymentPlan.installmentCount,
         totalCents: input.totalCents,
+        priorDepositPaid: input.paymentPlan.priorDepositPaid,
+        firstDueDate: input.paymentPlan.firstDueDate,
       },
       ctx,
     ),

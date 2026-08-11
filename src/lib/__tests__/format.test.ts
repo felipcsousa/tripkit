@@ -14,6 +14,7 @@ import {
   isSameMonthAsInstant,
   parseLocalISODate,
   telHref,
+  validateStrictISODate,
 } from "../format"
 
 describe("formatBRLFromReais", () => {
@@ -240,5 +241,37 @@ describe("telHref", () => {
   })
   it("handles numbers with various separators", () => {
     expect(telHref("11-98888-9999")).toBe("tel:+5511988889999")
+  })
+})
+
+// Cycle 1 — T9: strict calendar-only validation. Round-trip catches
+// overflow days (e.g. 2026-02-31) that JavaScript's forgiving Date
+// constructor silently rolls into March.
+describe("validateStrictISODate", () => {
+  it("returns the input unchanged for valid calendar dates", () => {
+    expect(validateStrictISODate("2026-02-28")).toBe("2026-02-28")
+    // 2026 is NOT a leap year — 02-29 must reject.
+    expect(validateStrictISODate("2026-02-29")).toBeNull()
+    expect(validateStrictISODate("2024-02-29")).toBe("2024-02-29")
+    expect(validateStrictISODate("2025-01-31")).toBe("2025-01-31")
+    expect(validateStrictISODate("2026-12-31")).toBe("2026-12-31")
+    expect(validateStrictISODate("2026-04-30")).toBe("2026-04-30")
+  })
+
+  it("rejects impossible dates that JavaScript would silently roll over", () => {
+    expect(validateStrictISODate("2026-02-31")).toBeNull()
+    expect(validateStrictISODate("2025-02-29")).toBeNull()
+    expect(validateStrictISODate("2026-04-31")).toBeNull()
+    expect(validateStrictISODate("2026-13-01")).toBeNull()
+    expect(validateStrictISODate("2026-00-15")).toBeNull()
+    expect(validateStrictISODate("2026-01-00")).toBeNull()
+    expect(validateStrictISODate("2026-01-32")).toBeNull()
+  })
+
+  it("rejects malformed strings", () => {
+    expect(validateStrictISODate("15/07/2026")).toBeNull()
+    expect(validateStrictISODate("")).toBeNull()
+    expect(validateStrictISODate("not-a-date")).toBeNull()
+    expect(validateStrictISODate("2026-7-1")).toBeNull()
   })
 })

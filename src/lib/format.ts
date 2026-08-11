@@ -201,6 +201,41 @@ export function parseLocalISODate(isoDate: string): Date | null {
 }
 
 /**
+ * Cycle 1 — T9: strict calendar-only validation. Accepts the
+ * `YYYY-MM-DD` shape and rejects impossible dates like `2026-02-31`
+ * by round-tripping through `Date` and comparing the read-back
+ * year/month/day to the original.
+ *
+ * Why round-trip: `new Date("2026-02-31T12:00:00.000Z")` silently
+ * rolls to March 3 in JavaScript (JS Date is forgiving about
+ * overflow days). The round-trip catches that roll: we read back
+ * the UTC year/month/day and assert they match the input.
+ *
+ * Returns the input string unchanged when valid, `null` when invalid.
+ * The caller decides how to surface the error (Zod refinement,
+ * form-level error message, etc.). Mirrors `parseLocalISODate`'s
+ * "return null for malformed input" contract so the two helpers
+ * can be composed without type mismatch surprises.
+ */
+export function validateStrictISODate(isoDate: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null
+  const parsed = new Date(`${isoDate}T12:00:00.000Z`)
+  if (Number.isNaN(parsed.getTime())) return null
+  const year = parsed.getUTCFullYear()
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, "0")
+  const day = String(parsed.getUTCDate()).padStart(2, "0")
+  const reconstructed = `${year}-${month}-${day}`
+  return reconstructed === isoDate ? isoDate : null
+}
+
+/**
+ * Add `days` to a Date. Returns a fresh Date (does not mutate input).
+ */
+export function addDays(d: Date, days: number): Date {
+  return new Date(d.getTime() + days * 24 * 60 * 60 * 1000)
+}
+
+/**
  * Format an ISO date string (date-only or datetime) as `dd MMM` in
  * pt-BR (e.g. `07 jun`). Year is intentionally dropped — dates
  * inside a trip page or receivables row already live in the current
