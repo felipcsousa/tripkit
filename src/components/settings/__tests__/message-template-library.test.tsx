@@ -86,13 +86,23 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe("MessageTemplateLibrary — section header", () => {
-  it("renders the section header with editorial title (H2 under the settings layout H1)", () => {
+  it("renders the Mensagens PageHeader as an H2 with section-scale title (no competing H1, no editorial weight)", () => {
     render(<MessageTemplateLibrary templates={[agencyTemplate, nativeTemplate]} />)
     // The settings layout (`/settings/layout.tsx`) owns the page H1
     // `Configurações`. The library's PageHeader therefore renders as
-    // H2 — a section header under the shared layout, not a competing
-    // H1. The accessible name still identifies the Mensagens section.
-    expect(screen.getByRole("heading", { level: 2, name: /mensagens/i })).toBeInTheDocument()
+    // an H2 — a section header under the shared layout, not a
+    // competing H1. The header also opts into the smaller `section`
+    // scale so it visually sits below the editorial H1 instead of
+    // re-using Fraunces `text-5xl`.
+    const heading = screen.getByRole("heading", { level: 2, name: /mensagens/i })
+    expect(heading).toBeInTheDocument()
+    // Section scale: Manrope semibold at the `Title` role size.
+    expect(heading.className).toContain("text-base")
+    expect(heading.className).toContain("font-semibold")
+    // No editorial weight — that belongs to the layout H1 only.
+    expect(heading.className).not.toContain("font-display")
+    expect(heading.className).not.toContain("text-5xl")
+    expect(heading.className).not.toContain("text-2xl")
   })
 
   it("shows the yellow Criar template action when agency templates exist", () => {
@@ -139,12 +149,21 @@ describe("MessageTemplateLibrary — list ordering & sections", () => {
     ).toBeInTheDocument()
   })
 
-  it("agency row shows edit, duplicate, toggle and delete actions", () => {
+  it("agency row keeps Editar visible and groups secondary actions in overflow menu", async () => {
+    const user = userEvent.setup()
     render(<MessageTemplateLibrary templates={[agencyTemplate]} />)
+
     expect(screen.getByRole("button", { name: /editar/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /duplicar/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /desativar/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /excluir/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /mais ações para boas-vindas lead/i })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^duplicar$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /desativar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^excluir$/i })).not.toBeInTheDocument()
+
+    const trigger = screen.getByRole("button", { name: /mais ações para boas-vindas lead/i })
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: /^duplicar$/i })).toBeInTheDocument(),
+    )
   })
 })
 
@@ -200,12 +219,27 @@ describe("MessageTemplateLibrary — mutations", () => {
     })
   })
 
-  it("toggle active calls setTemplateActiveAction", async () => {
+  it("shows reativar for an inactive agency template in overflow menu", async () => {
+    const user = userEvent.setup()
+    render(<MessageTemplateLibrary templates={[inactiveAgencyTemplate]} />)
+    const trigger = screen.getByRole("button", { name: /mais ações para/i })
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: /reativar/i })).toBeInTheDocument(),
+    )
+  })
+
+  it("toggle active calls setTemplateActiveAction from overflow menu", async () => {
     const user = userEvent.setup()
     vi.mocked(setTemplateActiveAction).mockResolvedValue({ ok: true, data: true })
 
     render(<MessageTemplateLibrary templates={[agencyTemplate]} />)
-    await user.click(screen.getByRole("button", { name: /desativar/i }))
+    const trigger = screen.getByRole("button", { name: /mais ações para/i })
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: /desativar/i })).toBeInTheDocument(),
+    )
+    await user.click(screen.getByRole("menuitem", { name: /desativar/i }))
 
     await waitFor(() => {
       expect(setTemplateActiveAction).toHaveBeenCalledWith({
@@ -215,18 +249,17 @@ describe("MessageTemplateLibrary — mutations", () => {
     })
   })
 
-  it("shows reativar for an inactive agency template", () => {
-    render(<MessageTemplateLibrary templates={[inactiveAgencyTemplate]} />)
-    expect(screen.getByRole("button", { name: /reativar/i })).toBeInTheDocument()
-  })
-
   it("delete calls deleteTemplateAction after confirmation", async () => {
     const user = userEvent.setup()
     vi.mocked(deleteTemplateAction).mockResolvedValue({ ok: true, data: true })
 
     render(<MessageTemplateLibrary templates={[agencyTemplate]} />)
-    await user.click(screen.getByRole("button", { name: /excluir/i }))
-    // Confirm in the prompt
+    const trigger = screen.getByRole("button", { name: /mais ações para/i })
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: /^excluir$/i })).toBeInTheDocument(),
+    )
+    await user.click(screen.getByRole("menuitem", { name: /^excluir$/i }))
     await user.click(screen.getByRole("button", { name: /confirmar exclusão/i }))
 
     await waitFor(() => {

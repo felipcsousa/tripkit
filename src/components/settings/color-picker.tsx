@@ -11,12 +11,17 @@ type ColorPickerProps = {
   onChange: (hex: string) => void
   disabled?: boolean
 }
-
 /**
- * Curated palette aligned with the Sherdb design system. `#16A34A` has
- * WCAG luma 0.27 — the foreground contrast algorithm returns white text
- * (ratio ~3.28, fails AA small-text). It stays selectable; the parent form
- * surfaces a low-contrast warning when this (or any free-form) pair fails AA.
+ * Public-brand palette. The suggestions below are colors suitable for a
+ * travel agency's public form, NOT Sherdb's internal semantic colors
+ * (success green, warning rust, destructive red, info blue). Internal
+ * semantics must stay reserved for system feedback so the public page
+ * does not look like an error or status console.
+ *
+ * Each entry is paired with the strongest-AA foreground (white or
+ * near-ink) so the brand button never fails contrast. Free-form hex
+ * values remain supported; the parent form rejects any pair that does
+ * not reach WCAG AA.
  */
 const CURATED_SWATCHES: ReadonlyArray<{
   hex: `#${string}`
@@ -24,12 +29,12 @@ const CURATED_SWATCHES: ReadonlyArray<{
 }> = [
   { hex: "#FFCC24", name: "Amarelo Sherdb" },
   { hex: "#F5B800", name: "Amarelo profundo" },
-  { hex: "#16A34A", name: "Verde" },
-  { hex: "#B54708", name: "Rust" },
-  { hex: "#D92D20", name: "Vermelho" },
-  { hex: "#2563EB", name: "Azul" },
   { hex: "#111111", name: "Preto" },
   { hex: "#FCFAF4", name: "Off-white" },
+  { hex: "#3F3F3F", name: "Grafite" },
+  { hex: "#0F4C81", name: "Azul profundo" },
+  { hex: "#0B3D2E", name: "Verde floresta" },
+  { hex: "#7A2E0B", name: "Terracota" },
 ]
 
 export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps) {
@@ -75,14 +80,14 @@ export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps)
           <Popover.Trigger
             disabled={disabled}
             aria-label={`Cor atual ${value ?? "não definida"}. Abrir seletor de cor.`}
-            className="min-h-11 min-w-11 size-11 md:size-10 md:min-h-10 md:min-w-10 rounded-l-lg border border-border"
+            className="min-h-11 min-w-11 md:size-10 md:min-h-10 md:min-w-10 rounded-l-lg border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{ backgroundColor: value ?? "#FFCC24" }}
           />
           <Popover.Portal>
             <Popover.Positioner sideOffset={6} align="start">
               <Popover.Popup className="z-50 rounded-lg bg-popover p-3 shadow-md ring-1 ring-foreground/10 outline-none w-[252px]">
                 <div className="mb-3">
-                  <p className="mb-2 text-[11px] font-medium text-muted-foreground">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                     Sugestões
                   </p>
                   <div className="grid grid-cols-8 gap-1.5">
@@ -107,7 +112,7 @@ export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps)
                   </div>
                 </div>
                 <div className="border-t border-border pt-3">
-                  <p className="mb-2 text-[11px] font-medium text-muted-foreground">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                     Personalizada
                   </p>
                   <HexColorPicker
@@ -131,12 +136,12 @@ export function ColorPicker({ id, value, onChange, disabled }: ColorPickerProps)
           placeholder="#FFCC24"
           aria-describedby={isInvalid ? errorId : helperId}
           aria-invalid={isInvalid}
-          className="w-24 bg-background px-3 font-mono text-sm outline-none rounded-r-lg border border-l-0 border-border min-h-11 md:min-h-10"
+          className="w-24 bg-background px-3 font-mono text-sm outline-none rounded-r-lg border border-l-0 border-border min-h-11 md:min-h-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         />
       </div>
       {!isInvalid && (
         <p id={helperId} className="text-xs text-muted-foreground">
-          Escolha uma cor para destacar a marca no cabeçalho da página.
+          Use uma cor da paleta pública com contraste AA (4,5:1) para textos normais.
         </p>
       )}
       {isInvalid && (

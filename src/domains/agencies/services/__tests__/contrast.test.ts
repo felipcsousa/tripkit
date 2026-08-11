@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   computeAccentForeground,
+  contrastRatio,
   isLowContrastPair,
 } from "../contrast"
 
@@ -19,10 +20,23 @@ describe("computeAccentForeground", () => {
     expect(computeAccentForeground("#4ADE80")).toBe("#1A1A1A") // medium-light green (luma ~0.55)
   })
 
-  it("handles edge cases around luma 0.5", () => {
-    // #808080 = gray, luma ~0.18 → white
-    expect(computeAccentForeground("#808080")).toBe("#FFFFFF")
-    // #E0E0E0 = lighter, luma ~0.66 → black
+  it("returns the higher-contrast candidate for mid-luminance grays (max-contrast rule)", () => {
+    // The function picks the candidate with the higher contrast ratio
+    // against the background — NOT a luminance threshold. For mid-grays
+    // the off-black candidate wins because the off-black/background gap
+    // is larger than the white/background gap.
+    const bg = "#808080"
+    const fg = computeAccentForeground(bg)
+    // The selected candidate must have the higher contrast ratio.
+    const whiteContrast = contrastRatio("#FFFFFF", bg)
+    const offBlackContrast = contrastRatio("#1A1A1A", bg)
+    const picked = fg === "#FFFFFF" ? whiteContrast : offBlackContrast
+    const notPicked = fg === "#FFFFFF" ? offBlackContrast : whiteContrast
+    expect(picked).toBeGreaterThan(notPicked)
+    // Pin the chosen candidate for #808080 so a future regression to
+    // a luminance-threshold rule would fail.
+    expect(computeAccentForeground("#808080")).toBe("#1A1A1A")
+    // #E0E0E0 is light; off-black still wins.
     expect(computeAccentForeground("#E0E0E0")).toBe("#1A1A1A")
   })
 

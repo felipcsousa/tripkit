@@ -131,7 +131,7 @@ export function LogoUploader({
         onDrop={handleDrop}
         onDragOver={(e) => e.preventDefault()}
         disabled={disabled || pending}
-        className="flex w-full sm:w-40 aspect-square sm:aspect-auto sm:h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface-secondary p-5 text-center transition-colors hover:bg-muted disabled:opacity-60 disabled:cursor-not-allowed"
+        className="flex w-full sm:w-40 aspect-square sm:aspect-auto sm:h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface-secondary p-5 text-center transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 disabled:cursor-not-allowed"
         data-testid="logo-drop-zone"
       >
         {pending ? (

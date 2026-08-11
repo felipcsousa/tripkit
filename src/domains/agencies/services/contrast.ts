@@ -38,12 +38,13 @@ export function isLowContrastPair(fg: string, bg: string): boolean {
 }
 
 /**
- * Computes a contrasting foreground color (either #FFFFFF or #1A1A1A)
- * for a given background hex color, using WCAG relative luminance.
- *
- * Returns white if the background luminance is below 0.5, else off-black.
- * The off-black (#1A1A1A) matches the Sherdb warm palette.
+ * Computes the strongest accessible foreground color for a background.
+ * Public branding buttons use normal-size text, so the selected pair must
+ * meet WCAG AA (4.5:1), not merely appear dark or light by luminance.
  */
 export function computeAccentForeground(bg: string): `#${string}` {
-  return relativeLuminance(bg) < 0.5 ? "#FFFFFF" : "#1A1A1A"
+  const candidates = ["#FFFFFF", "#1A1A1A"] as const
+  return candidates.reduce((best, candidate) =>
+    contrastRatio(candidate, bg) > contrastRatio(best, bg) ? candidate : best
+  )
 }

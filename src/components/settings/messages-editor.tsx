@@ -64,14 +64,30 @@ function MessageField({
   const helperId = `${fieldId}-helper`
   const counterId = `${fieldId}-counter`
   const charCount = value.length
-  const isOver = charCount >= MAX_CHARS
+  const isOver = charCount > MAX_CHARS
 
   return (
     <div className="space-y-2" data-testid={`message-field-${fieldKey}`}>
-      <label htmlFor={fieldId} className="text-sm font-medium">
-        {label}
-      </label>
-      <p id={helperId} className="text-xs text-muted-foreground">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
+          {label}
+        </label>
+        <p
+          id={counterId}
+          aria-live="polite"
+          data-testid={`${fieldKey}-counter`}
+          className={`shrink-0 text-xs font-mono tabular-nums ${
+            isOver ? "text-destructive" : "text-muted-foreground"
+          }`}
+        >
+          {charCount}/{MAX_CHARS}
+        </p>
+      </div>
+      <p
+        id={helperId}
+        data-testid={`${fieldKey}-helper`}
+        className="text-xs text-muted-foreground"
+      >
         {helper}
       </p>
       <textarea
@@ -86,15 +102,6 @@ function MessageField({
         aria-invalid={isOver}
         className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 resize-y aria-[invalid=true]:border-destructive"
       />
-      <p
-        id={counterId}
-        aria-live="polite"
-        className={`text-xs font-mono tabular-nums text-right ${
-          isOver ? "text-destructive" : "text-muted-foreground"
-        }`}
-      >
-        {charCount}/{MAX_CHARS}
-      </p>
     </div>
   )
 }

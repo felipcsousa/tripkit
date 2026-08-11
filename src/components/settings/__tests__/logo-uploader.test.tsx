@@ -26,6 +26,16 @@ describe("LogoUploader", () => {
     expect(screen.getByText(/arraste ou clique/i)).toBeInTheDocument()
   })
 
+  it("shows a tokenized keyboard focus ring on the drop zone", () => {
+    render(
+      <LogoUploader displayUrl={null} onFileSelected={() => {}} onRemove={() => {}} />
+    )
+    expect(screen.getByTestId("logo-drop-zone")).toHaveClass(
+      "focus-visible:ring-2",
+      "focus-visible:ring-ring"
+    )
+  })
+
   it("renders logo image when displayUrl is set", () => {
     render(
       <LogoUploader

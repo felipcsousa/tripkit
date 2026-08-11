@@ -34,7 +34,7 @@ export default async function SettingsPage() {
     <div className="space-y-6 md:space-y-8">
       <PageHeader
         as="h2"
-        editorial
+        scale="section"
         title="Como o viajante te vê"
         description="Logo, cor de destaque e mensagens do formulário público de captação."
       />

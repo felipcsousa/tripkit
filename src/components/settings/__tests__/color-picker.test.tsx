@@ -26,6 +26,14 @@ describe("ColorPicker", () => {
     expect(swatch).toHaveAttribute("aria-haspopup", "dialog")
   })
 
+  it("shows a tokenized keyboard focus ring on the popover trigger", () => {
+    render(<ColorPicker value="#FFCC24" onChange={() => {}} />)
+    expect(screen.getByLabelText(/cor atual/i)).toHaveClass(
+      "focus-visible:ring-2",
+      "focus-visible:ring-ring"
+    )
+  })
+
   it("opens popover anchored to swatch when clicked", async () => {
     const user = userEvent.setup()
     render(<ColorPicker id="test-color" value="#FFCC24" onChange={() => {}} />)
@@ -69,29 +77,41 @@ describe("ColorPicker", () => {
     const dialog = await screen.findByRole("dialog")
     expect(dialog.querySelectorAll('button[aria-label^="Cor "]')).toHaveLength(8)
   })
-
-  it("calls onChange when clicking a curated swatch", async () => {
+  it("calls onChange when clicking a curated public-brand swatch", async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<ColorPicker value="#FFCC24" onChange={onChange} />)
     await user.click(screen.getByLabelText(/cor atual/i))
     const dialog = await screen.findByRole("dialog")
-    const blueSwatch = dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #2563EB"]')
-    expect(blueSwatch).not.toBeNull()
-    await user.click(blueSwatch!)
-    expect(onChange).toHaveBeenCalledWith("#2563EB")
+    const deepBlue = dialog.querySelector<HTMLButtonElement>(
+      'button[aria-label="Cor #0F4C81"]',
+    )
+    expect(deepBlue).not.toBeNull()
+    await user.click(deepBlue!)
+    expect(onChange).toHaveBeenCalledWith("#0F4C81")
   })
 
-  it("allows selecting the #16A34A swatch (low-contrast warning lives on the form)", async () => {
+  it("does not expose internal semantic colors in the public palette", async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<ColorPicker value="#FFCC24" onChange={onChange} />)
     await user.click(screen.getByLabelText(/cor atual/i))
     const dialog = await screen.findByRole("dialog")
-    const greenSwatch = dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #16A34A"]')
-    expect(greenSwatch).not.toBeNull()
-    expect(greenSwatch!).not.toBeDisabled()
-    await user.click(greenSwatch!)
-    expect(onChange).toHaveBeenCalledWith("#16A34A")
+    // Internal Sherdb semantics must never appear as public brand
+    // suggestions: success green, warning rust, destructive red,
+    // info blue. Each one would make the agency page read as
+    // system feedback.
+    expect(
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #16A34A"]'),
+    ).toBeNull()
+    expect(
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #B54708"]'),
+    ).toBeNull()
+    expect(
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #D92D20"]'),
+    ).toBeNull()
+    expect(
+      dialog.querySelector<HTMLButtonElement>('button[aria-label="Cor #2563EB"]'),
+    ).toBeNull()
   })
 })

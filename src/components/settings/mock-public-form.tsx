@@ -32,8 +32,8 @@ export function MockPublicForm({
   const copy = branding?.copy
 
   const buttonClass = hasAccent
-    ? "inline-flex h-9 w-full items-center justify-center rounded-md px-3 text-[13px] font-medium transition-colors bg-[var(--agency-accent)] text-[var(--agency-accent-fg)]"
-    : "inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground"
+    ? "inline-flex h-9 w-full items-center justify-center rounded-md px-3 text-sm font-medium transition-colors bg-[var(--agency-accent)] text-[var(--agency-accent-fg)]"
+    : "inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
 
   if (previewMode !== "form") {
     const message = resolveMessage(copy, previewMode, agencyName)
@@ -48,7 +48,7 @@ export function MockPublicForm({
       <div className="flex h-full flex-col bg-background">
         <PublicFormHeader agency={{ name: agencyName, branding }} />
         <div className="flex flex-1 flex-col items-start justify-center gap-3 px-5 py-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {title}
           </p>
           <p className="text-sm leading-relaxed text-foreground text-pretty">{message}</p>
@@ -81,31 +81,34 @@ export function MockPublicForm({
             </p>
           </div>
 
+          <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+            Exemplo ilustrativo
+          </p>
           <div className="space-y-2 rounded-lg border border-border bg-card p-4">
             <div>
-              <label className="text-[11px] font-medium text-muted-foreground">
+              <label className="text-xs font-medium text-muted-foreground">
                 Nome completo
               </label>
-              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] flex items-center text-foreground">
-                Maria Silva
+              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm flex items-center text-muted-foreground">
+                Maria da Silva
               </div>
             </div>
 
             <div>
-              <label className="text-[11px] font-medium text-muted-foreground">
+              <label className="text-xs font-medium text-muted-foreground">
                 Email
               </label>
-              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] flex items-center text-foreground">
-                maria@exemplo.com
+              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm flex items-center text-muted-foreground">
+                maria.silva@exemplo.com
               </div>
             </div>
 
             <div>
-              <label className="text-[11px] font-medium text-muted-foreground">
+              <label className="text-xs font-medium text-muted-foreground">
                 Telefone
               </label>
-              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] flex items-center text-foreground">
-                (11) 99999-9999
+              <div className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm flex items-center text-muted-foreground">
+                (11) 90000-0000
               </div>
             </div>
 

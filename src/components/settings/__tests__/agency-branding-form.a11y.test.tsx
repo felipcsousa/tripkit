@@ -79,7 +79,7 @@ describe("AgencyBrandingForm design system", () => {
     expect(save.className).toMatch(/bg-foreground/)
   })
 
-  it("uses hairline sections with Fraunces headings, not Panel cards", () => {
+  it("uses hairline sections with Manrope sub-headings, not Fraunces sub-headings", () => {
     const { container } = render(
       <AgencyBrandingForm
         agencyId="agency-1"
@@ -91,15 +91,14 @@ describe("AgencyBrandingForm design system", () => {
     const identity = screen.getByRole("heading", { name: /identidade visual/i })
     const messages = screen.getByRole("heading", { name: /mensagens ao viajante/i })
     expect(identity.tagName).toBe("H3")
-    expect(identity.className).toMatch(/font-display/)
-    expect(messages.className).toMatch(/font-display/)
+    // Display Frugality Rule: only the layout H1 wears Fraunces; sub-section
+    // headings on settings surfaces are Manrope.
+    expect(identity.className).not.toMatch(/font-display/)
+    expect(messages.className).not.toMatch(/font-display/)
     // Sections are hairline-separated <section>s, not Panel card chrome.
     expect(container.querySelector(".border-border-hairline")).not.toBeNull()
     expect(container.querySelector('[class*="rounded-2xl"][class*="bg-card"]')).toBeNull()
-    // Panel titles used text-[15px] font-semibold; editorial H2s do not.
-    expect(identity.className).not.toMatch(/text-\[15px\]/)
   })
-
   it("previews message states when switching preview tabs", async () => {
     const user = userEvent.setup()
     render(
@@ -118,13 +117,18 @@ describe("AgencyBrandingForm design system", () => {
         canEdit={true}
       />
     )
-    await user.click(screen.getByRole("tab", { name: /sucesso/i }))
-    // Preview surface (not the textarea) shows the custom success copy.
-    expect(screen.getByText(/interesse enviado/i)).toBeInTheDocument()
-    const previewCopy = screen.getByText("Mensagem custom de sucesso.", {
-      selector: "p",
-    })
-    expect(previewCopy).toBeInTheDocument()
+    // Before switching, the form tab is active and the custom success
+    // copy is not surfaced in the preview.
+    expect(
+      screen.queryByText("Mensagem custom de sucesso.", { selector: "p" })
+    ).not.toBeInTheDocument()
+    // Switching to the success tab surfaces the custom copy in the
+    // preview (the form textarea also holds it as its value, so scope
+    // to <p> and assert exactly one).
+    await user.click(screen.getByRole("tab", { name: /envio confirmado/i }))
+    expect(
+      screen.getAllByText("Mensagem custom de sucesso.", { selector: "p" })
+    ).toHaveLength(1)
   })
 
   it("offers Descartar when dirty", async () => {
@@ -258,7 +262,7 @@ describe("AgencyBrandingForm lastPublished discard", () => {
 })
 
 describe("AgencyBrandingForm low-contrast accent warning", () => {
-  it("shows contrast warning for low-contrast accent without disabling save", async () => {
+  it("blocks invalid low-contrast accent at the form boundary and surfaces a sanitized AA message", async () => {
     const user = userEvent.setup()
     render(
       <AgencyBrandingForm
@@ -273,16 +277,64 @@ describe("AgencyBrandingForm low-contrast accent warning", () => {
       />
     )
 
+    // Initial branding already violates AA; the helper text guides the
+    // operator and the save button stays available because the user
+    // hasn't tried to publish yet.
+    // Initial branding violates AA; the persistent verdict at the form
+    // surface names the consequence ("the publication will be blocked").
     expect(
-      screen.getByText(/pode deixar o botão difícil de ler/i)
+      screen.getByText(/esta cor não passa contraste aa com o texto do botão público/i)
     ).toBeInTheDocument()
 
-    // Warning must not block save: dirty → save remains enabled
+    // Typing in a field dirties the form; save still blocks and the
+    // verdict flips to the single rejection message (no toast, no
+    // scroll, no coexisting confirmation).
     const successField = screen.getByLabelText(
-      /mensagem de sucesso/i
+      /mensagem de sucesso/i,
     ) as HTMLTextAreaElement
     await user.type(successField, "x")
     const save = screen.getByRole("button", { name: /salvar alterações/i })
-    expect(save).not.toBeDisabled()
+    await user.click(save)
+    expect(
+      screen.getByText(/escolha uma cor que mantenha contraste aa/i)
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/pode deixar o botão difícil de ler/i)
+    ).not.toBeInTheDocument()
+  })
+
+  it("does not show both a rejection and a confirmation when a failing color is picked over a passing accent", async () => {
+    const user = userEvent.setup()
+    render(
+      <AgencyBrandingForm
+        agencyId="a"
+        agencyName="Test"
+        initialBranding={{
+          logo: null,
+          accent: { bg: "#FFCC24", fg: "#111111" }, // passes AA
+          copy: null,
+        }}
+        canEdit
+      />
+    )
+    // Stored accent passes: confirmation is shown.
+    expect(
+      screen.getByText(/contraste aa confirmado/i)
+    ).toBeInTheDocument()
+
+    // Pick a mid-luminance gray that fails AA with BOTH candidate
+    // foregrounds (#7d7d7d: white ≈ 4.12:1, off-black ≈ 4.23:1), so
+    // setAccent must reject it and surface the rejection.
+    const hexInput = screen.getByDisplayValue("#FFCC24")
+    await user.clear(hexInput)
+    await user.type(hexInput, "#7d7d7d")
+
+    // The rejection must replace the confirmation, not coexist with it.
+    expect(
+      screen.getByText(/escolha uma cor que mantenha contraste aa/i)
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/contraste aa confirmado/i)
+    ).not.toBeInTheDocument()
   })
 })

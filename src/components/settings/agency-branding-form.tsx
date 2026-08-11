@@ -52,15 +52,22 @@ const DEFAULT_MOCK_TRIP: MockTrip = {
   destination: "Lençóis, BA",
   date: "15 a 18 de novembro",
 }
+const PREVIEW_MODES: Array<{ id: PreviewMode; label: string; description: string }> = [
+  { id: "form", label: "Formulário", description: "Como o viajante vê o formulário antes de enviar." },
+  { id: "success", label: "Envio confirmado", description: "O que o viajante vê depois de enviar o formulário." },
+  { id: "closed", label: "Inscrições encerradas", description: "Como o viajante vê o link quando as vagas estão preenchidas." },
+  { id: "deadline_passed", label: "Prazo expirado", description: "Como o viajante vê o link depois do prazo de manifestação." },
+]
 
 const EMPTY_COPY: Messages = { success: null, closed: null, deadline_passed: null }
 
-const PREVIEW_MODES: Array<{ id: PreviewMode; label: string }> = [
-  { id: "form", label: "Formulário" },
-  { id: "success", label: "Sucesso" },
-  { id: "closed", label: "Encerrado" },
-  { id: "deadline_passed", label: "Prazo" },
-]
+// Shared copy for both the field-level rejection (setAccent) and the
+// save-time guard (onSave). Hoisted to keep the two paths in lockstep
+// so the user sees the same wording whether the pick was refused or
+// the published accent was blocked.
+const ACCENT_AA_REJECTION_MESSAGE =
+
+  "Escolha uma cor que mantenha contraste AA (4,5:1) para textos normais."
 
 export function AgencyBrandingForm({
   agencyId,
@@ -76,9 +83,9 @@ export function AgencyBrandingForm({
   const [pending, startTransition] = useTransition()
   const [savedFlash, setSavedFlash] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [contrastError, setContrastError] = useState<string | null>(null)
   const [detectedColor, setDetectedColor] = useState<string | null>(null)
   const [previewMode, setPreviewMode] = useState<PreviewMode>("form")
-
   const pristine = !isDirty
   const previewLogo = resolvePreviewLogo(branding, logoDraft)
   const previewBranding: PublicBranding = {
@@ -98,12 +105,15 @@ export function AgencyBrandingForm({
   }, [logoDraft])
 
   const setAccent = (bg: string) => {
+    const fg = computeAccentForeground(bg)
+    if (isLowContrastPair(fg, bg)) {
+      setContrastError(ACCENT_AA_REJECTION_MESSAGE)
+      return
+    }
+    setContrastError(null)
     setIsDirty(true)
     setDetectedColor(null)
-    setBranding((b) => ({
-      ...b,
-      accent: { bg, fg: computeAccentForeground(bg) },
-    }))
+    setBranding((b) => ({ ...b, accent: { bg, fg } }))
   }
 
   const setCopy = (copy: Messages) => {
@@ -148,6 +158,10 @@ export function AgencyBrandingForm({
 
   const onSave = () => {
     if (pristine || pending) return
+    if (branding.accent && isLowContrastPair(branding.accent.fg, branding.accent.bg)) {
+      setContrastError(ACCENT_AA_REJECTION_MESSAGE)
+      return
+    }
     setErrorMsg(null)
     startTransition(async () => {
       const currentDraft = logoDraft
@@ -216,14 +230,15 @@ export function AgencyBrandingForm({
         )}
 
         <section className="py-8 md:py-10">
-          <h3 className="font-display text-xl font-normal mb-5">Identidade visual</h3>
+          <h3 className="text-base font-semibold text-foreground mb-5">Identidade visual</h3>
           <div className="space-y-6 max-w-2xl">
             <div className="space-y-3">
               <div className="space-y-1">
                 <p className="text-sm font-medium">Logo</p>
                 <p className="text-xs text-muted-foreground">
-                  Imagem quadrada em PNG, JPG ou WEBP (até 500 KB). Aparece no
-                  cabeçalho do formulário público.
+                  Use imagem quadrada (recomendado) ou versão centralizada do
+                  seu logo. Logos wide aparecem cortados. PNG, JPG ou WEBP,
+                  até 500 KB.
                 </p>
               </div>
               <LogoUploader
@@ -246,14 +261,61 @@ export function AgencyBrandingForm({
                 onChange={setAccent}
                 disabled={!canEdit}
               />
-              {branding.accent &&
-                isLowContrastPair(branding.accent.fg, branding.accent.bg) && (
-                  <p role="status" className="text-xs text-muted-foreground">
-                    Esta cor pode deixar o botão difícil de ler no link público.
+              {(() => {
+                const accent = branding.accent ?? null
+                // A refused pick (setAccent returned early) must replace
+                // the confirmation, not coexist with it.
+                if (contrastError) {
+                  return (
+                    <p
+                      role="alert"
+                      aria-live="polite"
+                      data-testid="agency-accent-verdict"
+                      className="text-xs text-destructive"
+                    >
+                      {contrastError}
+                    </p>
+                  )
+                }
+                if (!accent) {
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Esta cor tinge o cabeçalho e o botão principal do
+                      formulário público. A publicação exige contraste
+                      AA (4,5:1) entre a cor e o texto do botão.
+                    </p>
+                  )
+                }
+                // Use the stored pair, not a recomputed foreground:
+                // recomputing here would let an invalid stored pair pass
+                // the verdict (e.g. fg=#FFFFFF on bg=#16A34A is a known
+                // AA failure, but computeAccentForeground(#16A34A)
+                // returns a darker fg that passes).
+                const lowContrast = isLowContrastPair(accent.fg, accent.bg)
+                if (lowContrast) {
+                  return (
+                    <p
+                      role="alert"
+                      aria-live="polite"
+                      data-testid="agency-accent-verdict"
+                      className="text-xs text-destructive"
+                    >
+                      Esta cor não passa contraste AA com o texto do botão
+                      público. A publicação será bloqueada.
+                    </p>
+                  )
+                }
+                return (
+                  <p
+                    data-testid="agency-accent-verdict"
+                    className="text-xs text-muted-foreground"
+                  >
+                    Contraste AA confirmado com o texto do botão público.
                   </p>
-                )}
+                )
+              })()}
               {detectedColor && detectedColor !== branding.accent?.bg && canEdit && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-3 border-t border-border-hairline pt-3">
                   <span
                     className="size-6 rounded-md border border-border"
                     style={{ backgroundColor: detectedColor }}
@@ -279,7 +341,7 @@ export function AgencyBrandingForm({
         </section>
 
         <section className="border-t border-border-hairline py-8 md:py-10">
-          <h3 className="font-display text-xl font-normal mb-2">Mensagens ao viajante</h3>
+          <h3 className="text-base font-semibold text-foreground mb-2">Mensagens ao viajante</h3>
           <p className="text-sm text-muted-foreground mb-5 max-w-2xl">
             Textos de confirmação e bloqueio no link público. Use a prévia à
             direita para ver cada estado.
@@ -332,10 +394,15 @@ export function AgencyBrandingForm({
           <p className="text-sm font-medium text-muted-foreground">Prévia</p>
           <p className="text-xs text-muted-foreground">Exemplo ilustrativo</p>
         </div>
+        <p id="agency-preview-description" className="sr-only">
+          Cada aba mostra o estado que o viajante vê no link público.
+          Use a aba para conferir o texto de cada cenário.
+        </p>
 
         <div
           role="tablist"
           aria-label="Estado da prévia"
+          aria-describedby="agency-preview-description"
           className="flex flex-wrap gap-1"
         >
           {PREVIEW_MODES.map((mode) => {
@@ -349,6 +416,7 @@ export function AgencyBrandingForm({
                 id={`agency-preview-tab-${mode.id}`}
                 aria-selected={selected}
                 aria-controls={panelId}
+                title={mode.description}
                 onClick={() => setPreviewMode(mode.id)}
                 className={cn(
                   "min-h-11 md:min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors",

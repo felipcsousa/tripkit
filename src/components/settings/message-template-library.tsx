@@ -2,13 +2,18 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { MessageSquareText, Plus, Loader2, RotateCcw } from "lucide-react"
+import { MessageSquareText, Plus, Loader2, MoreHorizontal, RotateCcw } from "lucide-react"
 
 import { PageHeader } from "@/components/layouts/page-header"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
-import { cn } from "@/lib/utils"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { showQuickSuccess, showError } from "@/lib/feedback"
 import {
   duplicateTemplateAction,
@@ -133,7 +138,7 @@ export function MessageTemplateLibrary({
       <div className="space-y-6 md:space-y-8">
         <PageHeader
           as="h2"
-          editorial
+          scale="section"
           title="Mensagens"
           description="Templates de WhatsApp para captação e cobrança."
         />
@@ -155,7 +160,7 @@ export function MessageTemplateLibrary({
     <div className="space-y-6 md:space-y-8">
       <PageHeader
         as="h2"
-        editorial
+        scale="section"
         title="Mensagens"
         description="Templates de WhatsApp para captação e cobrança."
         hidePrimaryAction={!hasAgencyTemplates}
@@ -283,13 +288,9 @@ function AgencyTemplateRow({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="truncate text-left text-sm font-medium text-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-11 md:min-h-0"
-          >
+          <span className="truncate text-sm font-medium text-foreground">
             {template.name}
-          </button>
+          </span>
           {!isActive && (
             <Badge
               variant="outline"
@@ -327,19 +328,46 @@ function AgencyTemplateRow({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1">
-          <ActionButton onClick={onEdit} disabled={busy}>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onEdit}
+            disabled={busy}
+            className="min-h-11 md:min-h-9"
+          >
             Editar
-          </ActionButton>
-          <ActionButton onClick={onDuplicate} disabled={busy}>
-            Duplicar
-          </ActionButton>
-          <ActionButton onClick={onToggleActive} disabled={busy}>
-            {isActive ? "Desativar" : "Reativar"}
-          </ActionButton>
-          <ActionButton onClick={onRequestDelete} disabled={busy} destructive>
-            Excluir
-          </ActionButton>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Mais ações para ${template.name}`}
+              disabled={busy}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onDuplicate} disabled={busy}>
+                Duplicar
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onToggleActive} disabled={busy}>
+                {isActive ? "Desativar" : "Reativar"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={onRequestDelete}
+                disabled={busy}
+              >
+                Excluir
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       )}
     </li>
@@ -387,26 +415,3 @@ function NativeTemplateRow({ template, busy, onDuplicate }: NativeTemplateRowPro
   )
 }
 
-function ActionButton({
-  children,
-  onClick,
-  disabled,
-  destructive,
-}: {
-  children: React.ReactNode
-  onClick: () => void
-  disabled?: boolean
-  destructive?: boolean
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn("min-h-11 md:min-h-9", destructive && "text-destructive hover:text-destructive")}
-    >
-      {children}
-    </Button>
-  )
-}
