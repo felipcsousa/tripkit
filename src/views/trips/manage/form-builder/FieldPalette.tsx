@@ -57,9 +57,9 @@ function PaletteButton({
         isDragging && "opacity-50 cursor-grabbing"
       )}
     >
-      <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+      <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       <span className="truncate">{label}</span>
-      <Plus className="ml-auto size-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" strokeWidth={1.75} />
+      <Plus className="ml-auto size-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
     </Button>
   )
 }
@@ -77,7 +77,7 @@ export function FieldPalette({ onAdd }: { onAdd: (type: FormFieldType) => void }
   return (
     <div className="space-y-1 px-2 py-3">
       <div className="relative px-2 pb-2 md:px-0 md:pb-0 md:pt-1">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
         <input
           type="search"
           value={query}
