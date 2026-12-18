@@ -4,7 +4,7 @@ Three cycles of the [locked design spec](../../../docs/superpowers/specs/2026-08
 
 ## Boundaries
 
-- Working tree: `/Users/felipesousa/orca/workspaces/tripkit/fix-create-payment-plan` (branch `felipcsousa/fix-create-payment-plan`).
+- Working tree: `~/orca/workspaces/tripkit/fix-create-payment-plan` (branch `felipcsousa/fix-create-payment-plan`).
 - No worktree for these cycles. Cycles run sequentially, one `task` agent per cycle, with verification per task.
 - Each task ends with `npm run check` (lint, typecheck, tests) green and a single conventional-prefix commit series.
 - `set -o pipefail` is **mandatory** before any `npm run check` / `vitest run` invocation. Bash otherwise returns `tail`'s zero status and reports a false pass when TypeScript fails.

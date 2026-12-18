@@ -64,7 +64,7 @@ with the Skill tool before starting the relevant work.
 
 Worktree policy:
 - Default to working in the primary worktree
-  (`/Users/felipesousa/Projetos/tripkit`).
+  (`~/Projetos/tripkit`).
 - Create a worktree only when the work is parallelizable, must run
   isolated from the active session, or follows the `using-git-worktrees`
   skill's safety verification.

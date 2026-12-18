@@ -10,13 +10,13 @@
 
 **Design doc:** `docs/plans/2026-06-30-guara-cloud-perf-stage-a-design.md` (already committed at `740215c`).
 
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/perf-guara-cloud` — branch `perf/guara-cloud-ram-cpu`. Baseline: 188 files / 1245 tests passing.
+**Worktree:** `~/Projetos/tripkit/.worktrees/perf-guara-cloud` — branch `perf/guara-cloud-ram-cpu`. Baseline: 188 files / 1245 tests passing.
 
 ---
 
 ## Conventions for this plan
 
-- **All commands run from the worktree root** (`/Users/felipesousa/Projetos/tripkit/.worktrees/perf-guara-cloud`).
+- **All commands run from the worktree root** (`~/Projetos/tripkit/.worktrees/perf-guara-cloud`).
 - **POSIX shell assumed.** The `start` script uses inline `VAR=value cmd` syntax. This is correct for the Guara Buildpack (Linux) and the dev's macOS; it would NOT work on Windows, which is out of scope.
 - **Comments:** the codebase heavily documents non-obvious decisions (see `src/proxy.ts`, `src/integrations/supabase/middleware.ts`, `src/lib/env.ts`). One concise comment is added on the `images` flag because disabling image optimization is counterintuitive and a future dev might "helpfully" re-enable it. `poweredByHeader` is self-explanatory and stays uncommented.
 - **The exact heap value (448) is tunable.** The guard test asserts a numeric cap exists, not the specific number, so future tuning won't break tests.

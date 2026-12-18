@@ -2,7 +2,7 @@
 
 ## Initial entry (2026-07-08)
 
-- **Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+- **Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 - **Branch:** `feat/design-alignment-audit`
 - **Spec:** `docs/superpowers/specs/2026-07-08-design-alignment-audit-design.md`
   (status flipped from `Draft (post-brainstorming, pre-plan)` to
@@ -256,7 +256,7 @@ were incorporated before execution begins:
 ## Slice 1 execution — Task 1.1 (Mono rule on `TripSummary`)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 ### TDD cycle
 
@@ -410,7 +410,7 @@ slice commit.
 ## Slice 2 execution — Tasks 2.1–2.6 (loading.tsx fidelity)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 ### Files modified
 
@@ -795,7 +795,7 @@ GREEN (after the fix):
 ## Slice 2 quality-review test tightening (2026-07-08)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 A quality-review pass on Slice 2 surfaced two tests whose
 assertions were tautological (always true) or redundant with
@@ -908,7 +908,7 @@ test files. No production code touched; test counts unchanged.
 ## Slice 3 execution — Tasks 3.1–3.5 (cleanup and consolidation)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 ### Files modified
 
@@ -1439,7 +1439,7 @@ verification — all four landed.
 ## Slice 4 execution — Tasks 4.1–4.7 (mobile / interaction chrome)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 This slice introduces `ResponsiveSurface` as a deep module, routes
 three Sheet-mounting consumers through it, fixes the bulk-action-bar
@@ -1852,7 +1852,7 @@ Task 4.7 — touch targets (verify-only with regression tests)
 ## Slice 4 quality-review fixes (2026-07-08)
 
 **Date:** 2026-07-08 (post-Slice-4 quality pass)
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 A focused quality pass on the Slice 4 deliverables surfaced four
 test-quality issues plus one missed lint warning. All are fixed
@@ -2003,7 +2003,7 @@ below; no production behavior changed.
 ## Slice 4 a11y nit cleanup — dropped unexplained `aria-input-field-name` disable (2026-07-08)
 
 **Date:** 2026-07-08 (post-Slice-4-quality-review pass)
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 Both axe calls in
 `src/components/ui/__tests__/responsive-surface.a11y.test.tsx`
@@ -2036,7 +2036,7 @@ because no triggering element exists to document.
 ## Slice 5 execution — Tasks 5.1–5.7 (typography polish)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 This slice reduces repeated uppercase tracked eyebrows to the
 documented maximum (one per logical section, or zero), converts the
@@ -2459,7 +2459,7 @@ to the Fraunces Headline role — the documented intent of Task
 ## Slice 5 quality-review important fixes (2026-07-08) — conservative pull-back
 
 **Date:** 2026-07-08 (post-Slice-5 quality pass)
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 A targeted quality-review pass on Slice 5 surfaced two
 decisions that drift beyond the locked Fraunces role
@@ -2650,7 +2650,7 @@ contract than the screen-wide count.
 ## Slice 6 execution — Tasks 6.1–6.3 (final guardrails)
 
 **Date:** 2026-07-08
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 This is the final guardrail slice. Verification commands run in
 order; no source code, schema, env, or domain layer was modified
@@ -2978,7 +2978,7 @@ authorized. **No report file was created in this pass.**
 
 ### Working tree status (final)
 
-- **Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+- **Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 - **Branch:** `feat/design-alignment-audit`
 - **Tracked changes:** 30 modified + 6 deleted = **36 files**
 - **Untracked (new):** **14 files** (13 new test files + 1 spec /
@@ -3146,7 +3146,7 @@ preferred; this journal lists the candidate split for context.
 ## Thermonuclear review findings addressed (2026-07-08)
 
 **Date:** 2026-07-08 (post-Slice 5)
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+**Worktree:** `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 
 Six findings from the thermo-nuclear code quality review were
 addressed in this pass. All production changes were TDD-cycled:

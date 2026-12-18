@@ -7,7 +7,7 @@
 ## Initial entry (2026-07-08)
 
 - **Date:** 2026-07-08
-- **Working tree:** `/Users/felipesousa/orca/workspaces/tripkit/product-gaps-review`
+- **Working tree:** `~/orca/workspaces/tripkit/product-gaps-review`
 - **Branch (planning):** `felipcsousa/product-gaps-review` — planning
   only; cycle branch `feat/operational-onboarding` is created at the
   start of execution per the `using-git-worktrees` skill.
@@ -1117,7 +1117,7 @@ approves the commit.
 ### Final verification — plan §E.4 commands and exact outcomes (2026-07-08)
 
 Run in order; all commands executed in
-`/Users/felipesousa/orca/workspaces/tripkit/product-gaps-review`.
+`~/orca/workspaces/tripkit/product-gaps-review`.
 
 | # | Command | Outcome |
 | - | ------- | ------- |

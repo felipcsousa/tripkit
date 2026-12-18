@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-06-15-agency-public-form-personalization-design.md`
 
-**Worktree:** `/Users/felipesousa/Projetos/tripkit/.worktrees/agency-public-form-personalization`
+**Worktree:** `~/Projetos/tripkit/.worktrees/agency-public-form-personalization`
 
 ---
 

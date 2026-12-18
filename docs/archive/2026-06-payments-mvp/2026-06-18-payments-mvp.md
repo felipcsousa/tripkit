@@ -16,7 +16,7 @@
 
 ### Task 1: Create worktree
 
-From `/Users/felipesousa/Projetos/tripkit` on `main`:
+From `~/Projetos/tripkit` on `main`:
 
 ```bash
 git fetch origin

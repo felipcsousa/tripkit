@@ -1,7 +1,7 @@
 # Dogfood rerun — design-critique-audit on medaka worktree
 
 Date: 2026-07-09  
-Workspace: `/Users/felipesousa/orca/workspaces/tripkit/medaka`  
+Workspace: `~/orca/workspaces/tripkit/medaka`  
 Branch: `felipcsousa/design-critique-audit`  
 Base URL: `http://localhost:3000`  
 Tester: dispatched WEBTESTER using `agent-browser`; screenshots captured with macOS `screencapture` after `agent-browser screenshot`/CDP screenshot consistently timed out.
@@ -10,7 +10,7 @@ Tester: dispatched WEBTESTER using `agent-browser`; screenshots captured with ma
 
 - Git branch at start: `felipcsousa/design-critique-audit` with HEAD `029178e fix(ui): customer 360 hairline layout and mono data`.
 - Port `3000` listener: node PID `33320`.
-- `lsof -a -p 33320 -d cwd` confirmed server cwd: `/Users/felipesousa/orca/workspaces/tripkit/medaka`.
+- `lsof -a -p 33320 -d cwd` confirmed server cwd: `~/orca/workspaces/tripkit/medaka`.
 - Browser hard-loaded `http://localhost:3000/login` and subsequent routes with `agent-browser open <absolute URL>` rather than relying on client-only soft navigation.
 
 ## Summary

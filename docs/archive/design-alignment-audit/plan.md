@@ -81,7 +81,7 @@ public marketing, no Form Builder IA).
 
 ## Worktree, branch, baseline
 
-- Worktree path: `/Users/felipesousa/Projetos/tripkit/.worktrees/design-alignment-audit`
+- Worktree path: `~/Projetos/tripkit/.worktrees/design-alignment-audit`
 - Branch: `feat/design-alignment-audit`
 - Baseline: `npm run test` ⇒ **227 test files / 1776 tests passed** on
   the cycle branch.

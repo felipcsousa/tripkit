@@ -16,10 +16,10 @@ permission:
   webfetch: allow
   external_directory:
     "*": allow
-    "/Users/felipesousa/Projetos/tripkit/**": allow
+    "~/Projetos/tripkit/**": allow
     "/var/folders/l3/7txcpkys3zb69smvmfqqfdr80000gn/T/opencode/**": allow
-    "/Users/felipesousa/.ssh/**": deny
-    "/Users/felipesousa/.gnupg/**": deny
+    "~/.ssh/**": deny
+    "~/.gnupg/**": deny
   bash:
     "*": allow
     "pwd": allow
