@@ -4,6 +4,12 @@ Back-office operacional para **agências de viagem que organizam viagens em grup
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript strict, Supabase (Postgres, Auth, RLS, RPCs), Tailwind CSS 4, primitivos base-ui/shadcn, Zod, Vitest + Testing Library.
 
+## Galeria
+
+![Tela de login do Sherdb](docs/screenshots/login.png)
+
+*Tela de login rodando localmente com Next.js.*
+
 ## O que resolve
 
 O operador de uma agência pequena ou média normalmente vive um patchwork de WhatsApp, planilha e memória. O Sherdb centraliza o ciclo de vida da viagem em grupo:
@@ -73,6 +79,35 @@ docs/                 INDEX, ADRs, auditorias, decisões e histórico de ciclos
 PRODUCT.md            visão de produto, público e princípios de design
 AGENTS.md             regras duráveis de desenvolvimento e documentação
 design.md             regras de composição visual do app autenticado
+```
+
+## Exemplos
+
+Fluxo de dados resumido:
+
+```mermaid
+flowchart LR
+  F["Formulário público /f/<agency>/<trip>"] --> S["Server action / API"]
+  S --> R[("Supabase Postgres + RLS")]
+  A["Área da agência"] --> D["Domínios: trips, leads, travelers, payments"]
+  D --> R
+```
+
+Serviço puro de recebíveis (testável sem banco):
+
+```ts
+import { summarizeReceivables } from "@/domains/payments/services/receivables"
+
+const resumo = summarizeReceivables(installments)
+// { activeCount, overdueCount, unpaidAmountCents, overdueAmountCents }
+```
+
+Comandos de exemplo:
+
+```bash
+npm run dev                  # app em http://localhost:3000
+npm run test -- receivables  # teste focado em um domínio
+npm run smoke:rls            # checagem das políticas RLS
 ```
 
 ## Documentação
